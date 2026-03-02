@@ -1,8 +1,8 @@
 import { ScatterplotLayer, ColumnLayer, ArcLayer } from '@deck.gl/layers'
-import { ScreenGridLayer } from '@deck.gl/aggregation-layers'
+import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import { FlyToInterpolator } from '@deck.gl/core'
 import type { LiveVehicle, ExceptionDetail, ExceptionType } from '../../data/warRoomApiService'
-import { CITY_COORDS } from '../../data/warRoomApiService'
+import { CITY_COORDS, clampPositionToIndia } from '../../data/warRoomApiService'
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -134,7 +134,7 @@ function bgScatter(
   return new ScatterplotLayer<LiveVehicle>({
     id: 'bg-vehicles',
     data: vehicles,
-    getPosition: d => d.position,
+    getPosition: d => clampPositionToIndia(d.position),
     getFillColor: d => highlightSet?.has(d.id)
       ? hlColor
       : [59, 130, 246, dimAlpha] as RGBA,
@@ -172,7 +172,7 @@ function pulseRings(
     out.push(new ScatterplotLayer<LiveVehicle>({
       id: `${idPrefix}-${i}`,
       data,
-      getPosition: d => d.position,
+      getPosition: d => clampPositionToIndia(d.position),
       getRadius: t * 700,
       getFillColor: [0, 0, 0, 0] as RGBA,
       getLineColor: [color[0], color[1], color[2], Math.round(180 * (1 - t))] as RGBA,
@@ -208,11 +208,11 @@ function growArcs(
   out.push(new ArcLayer<ArcDatum>({
     id: `arcs${idSuffix}`,
     data,
-    getSourcePosition: d => d.source,
-    getTargetPosition: d => [
+    getSourcePosition: d => clampPositionToIndia(d.source),
+    getTargetPosition: d => clampPositionToIndia([
       d.source[0] + (d.target[0] - d.source[0]) * arcT,
       d.source[1] + (d.target[1] - d.source[1]) * arcT,
-    ] as [number, number],
+    ] as [number, number]),
     getSourceColor: [srcColor[0], srcColor[1], srcColor[2], Math.round(srcColor[3] * fadeAlpha)] as RGBA,
     getTargetColor: [tgtColor[0], tgtColor[1], tgtColor[2], Math.round(tgtColor[3] * fadeAlpha)] as RGBA,
     getWidth: 2.5,
@@ -233,7 +233,7 @@ function growArcs(
     out.push(new ScatterplotLayer({
       id: `beacon-glow${idSuffix}`,
       data: tips,
-      getPosition: (d: any) => d.position,
+      getPosition: (d: any) => clampPositionToIndia(d.position),
       getFillColor: [tgtColor[0], tgtColor[1], tgtColor[2], 140] as RGBA,
       getRadius: 250,
       radiusMinPixels: 5,
@@ -244,7 +244,7 @@ function growArcs(
     out.push(new ScatterplotLayer({
       id: `beacon-core${idSuffix}`,
       data: tips,
-      getPosition: (d: any) => d.position,
+      getPosition: (d: any) => clampPositionToIndia(d.position),
       getFillColor: WHITE_GLOW,
       getRadius: 80,
       radiusMinPixels: 2,
@@ -283,7 +283,7 @@ function growCols(
       flatShading: true,
       elevationScale: 1,
       opacity: 1,
-      getPosition: d => d.position,
+      getPosition: d => clampPositionToIndia(d.position),
       getFillColor: d => colorFn(d),
       getElevation: d => (d.journeyCount / maxCount) * 220000 * colT,
       material: false,
@@ -301,7 +301,7 @@ function growCols(
       flatShading: true,
       elevationScale: 1,
       opacity: 1,
-      getPosition: d => d.position,
+      getPosition: d => clampPositionToIndia(d.position),
       getLineColor: [40, 40, 80, 255],
       getElevation: d => (d.journeyCount / maxCount) * 220000 * colT,
       material: false,
@@ -389,11 +389,11 @@ export function buildSlides(
         layers.push(new ArcLayer({
           id: 'web-arcs',
           data: webArcs,
-          getSourcePosition: (d: any) => d.source,
-          getTargetPosition: (d: any) => [
+          getSourcePosition: (d: any) => clampPositionToIndia(d.source),
+          getTargetPosition: (d: any) => clampPositionToIndia([
             d.source[0] + (d.target[0] - d.source[0]) * arcGrow,
             d.source[1] + (d.target[1] - d.source[1]) * arcGrow,
-          ] as [number, number],
+          ] as [number, number]),
           getSourceColor: [99, 102, 241, Math.round(140 * fadeIn)] as RGBA,
           getTargetColor: [14, 165, 233, Math.round(160 * fadeIn)] as RGBA,
           getWidth: (d: any) => 0.6 + (d.count / webMaxCount) * 3,
@@ -404,8 +404,8 @@ export function buildSlides(
         }))
       }
 
-      // Glowing node dots at city positions
-      const cityData = Object.entries(CITY_COORDS).map(([name, pos]) => ({ position: pos, name }))
+      // Glowing node dots at city positions (clamped to India)
+      const cityData = Object.entries(CITY_COORDS).map(([name, pos]) => ({ position: clampPositionToIndia(pos), name }))
       layers.push(new ScatterplotLayer({
         id: 'city-glow',
         data: cityData,
@@ -457,12 +457,14 @@ export function buildSlides(
     viewState: vs({ pitch: 12, zoom: 5, bearing: -8 }),
     buildLayers: (t) => [
       bgScatter(vehicles, new Set(withExc.map(v => v.id)), RED, 20),
-      new ScreenGridLayer({
+      new HeatmapLayer({
         id: 'exc-heat',
         data: withExc,
-        getPosition: (d: LiveVehicle) => d.position,
+        getPosition: (d: LiveVehicle) => clampPositionToIndia(d.position),
         getWeight: 1,
-        cellSizePixels: 55,
+        radiusPixels: 38,
+        intensity: 1.1,
+        threshold: 0.08,
         colorRange: [
           [239, 68, 68],
           [239, 68, 68],
@@ -471,7 +473,6 @@ export function buildSlides(
           [255, 255, 255],
         ] as [number, number, number][],
         opacity: Math.min(0.85, t * 0.85),
-        gpuAggregation: true,
       }),
       ...pulseRings(stoppageVeh.slice(0, 20), RED, t, 3, 'exc-pulse'),
     ],
@@ -558,7 +559,7 @@ export function buildSlides(
       new ScatterplotLayer<LiveVehicle>({
         id: 'bg-vehicles',
         data: vehicles,
-        getPosition: d => d.position,
+        getPosition: d => clampPositionToIndia(d.position),
         getFillColor: d => {
           if (d.status === 'stopped') return RED
           if (d.status === 'delayed') return ORANGE

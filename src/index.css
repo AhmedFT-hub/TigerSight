@@ -398,11 +398,6 @@ p.font-sans.text-sm-rem.font-normal[style*="font-size"][style*="var(--font-size-
   padding-right: 12px !important;
 }
 
-/* AppHeader — hide first icon (flame) in left icon group (browser preview change) */
-header > div:nth-child(2) > div > div:first-child {
-  display: none !important;
-}
-
 /* AppHeader dark theme + layout override */
 header,
 header.bg-\[var\(--bg-secondary\)\] {
@@ -473,10 +468,29 @@ header.bg-\[var\(--bg-secondary\)\] div.rounded-full:hover {
   background-color: #1a1a1a !important;
 }
 
-/* UserProfile container — reduce height */
+/* UserProfile container — fit in header (logout/profile trigger) */
 header div.bg-\[var\(--bg-primary\)\].box-border.content-stretch.flex.items-center[class*="rounded"][class*="gap"][class*="p-\[var"] {
-  padding: 4px 8px !important;
-  height: 40px !important;
+  padding: 2px 6px 2px 2px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+}
+
+/* User profile trigger wrapper in header — keep compact */
+header > div > div.relative.inline-flex.w-fit {
+  max-height: 36px !important;
+  align-items: center !important;
+}
+
+/* Avatar / avatar fallback inside header user trigger — size to fit */
+header > div > div.relative.inline-flex.w-fit [class*="rounded"]:first-child,
+header div.bg-\[var\(--bg-primary\)\].box-border.content-stretch.flex.items-center span.flex.items-center.justify-center {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  font-size: 12px !important;
+  padding: 0 !important;
 }
 
 /* UserProfileDropdown z-index + dark theme */
@@ -563,16 +577,6 @@ header svg {
   width: 100% !important;
   height: 100% !important;
   display: flex !important;
-}
-
-/* AppHeader icon container padding override */
-/* Targets the div with rounded-full and w-10 h-10 classes inside AppHeader */
-/* Changes padding from 14px (p-4) to 8px */
-header div.rounded-full.w-10.h-10 {
-  padding-top: 8px !important;
-  padding-bottom: 8px !important;
-  padding-left: 8px !important;
-  padding-right: 8px !important;
 }
 
 /* AvatarFallback span padding override */

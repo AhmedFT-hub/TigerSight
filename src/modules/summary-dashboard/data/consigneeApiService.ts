@@ -1,7 +1,7 @@
 import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
 import { getCompanyInfo } from './companyApiService'
 import { getPlaceById, getLatLngFromPlace } from './placeApiService'
-import type { NetworkConsignee } from './networkData'
+import { clampLngLatToIndia, type NetworkConsignee } from './networkData'
 
 export interface ConsigneeOption {
   value: string
@@ -70,7 +70,7 @@ export const fetchConsigneesWithLocations = async (
       const place = await getPlaceById(placeFteid)
       const coords = getLatLngFromPlace(place ?? null)
       if (!coords) continue
-      const { lat, lng } = coords
+      const [lng, lat] = clampLngLatToIndia(coords.lng, coords.lat)
       const geofence = place && typeof place.geofence === 'number' ? place.geofence : undefined
       const id = p.fteid
       const consignee: NetworkConsignee = {

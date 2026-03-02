@@ -75,7 +75,16 @@ const ROUTES = [
   'Pune-Nagpur NH65', 'Surat-Mumbai NH48', 'Indore-Bhopal NH46'
 ]
 
-const INDIA_BOUNDS = { minLat: 8.0, maxLat: 35.5, minLng: 68.5, maxLng: 97.0 }
+// India bounding box (lng/lat) — keep all mock points strictly inside land (conservative inland bounds)
+const INDIA_BOUNDS = { minLat: 8.5, maxLat: 35.0, minLng: 69.0, maxLng: 96.5 }
+
+/** Clamp [longitude, latitude] to India boundary. Exported for use in slides. */
+export function clampPositionToIndia([lng, lat]: [number, number]): [number, number] {
+  return [
+    Math.max(INDIA_BOUNDS.minLng, Math.min(INDIA_BOUNDS.maxLng, lng)),
+    Math.max(INDIA_BOUNDS.minLat, Math.min(INDIA_BOUNDS.maxLat, lat)),
+  ]
+}
 
 export const CITY_COORDS: Record<string, [number, number]> = {
   'Mumbai': [72.8777, 19.0760],
@@ -120,22 +129,19 @@ function generateVehicleNumber(): string {
 
 function generatePosition(near?: [number, number]): [number, number] {
   if (near) {
-    return [
-      near[0] + randomBetween(-2, 2),
-      near[1] + randomBetween(-2, 2)
-    ]
+    const jitter = 0.4
+    return clampPositionToIndia([
+      near[0] + randomBetween(-jitter, jitter),
+      near[1] + randomBetween(-jitter, jitter),
+    ])
   }
   return [
     randomBetween(INDIA_BOUNDS.minLng, INDIA_BOUNDS.maxLng),
-    randomBetween(INDIA_BOUNDS.minLat, INDIA_BOUNDS.maxLat)
+    randomBetween(INDIA_BOUNDS.minLat, INDIA_BOUNDS.maxLat),
   ]
 }
 
-let cachedVehicles: LiveVehicle[] | null = null
-
 function generateMockVehicles(count: number = 850): LiveVehicle[] {
-  if (cachedVehicles) return cachedVehicles
-
   const vehicles: LiveVehicle[] = []
   const exceptionTypes: ExceptionType[] = ['delays', 'long_stoppages', 'dock_delays', 'diversions']
 
@@ -146,10 +152,10 @@ function generateMockVehicles(count: number = 850): LiveVehicle[] {
     const destCoord = CITY_COORDS[destination] || generatePosition()
 
     const progress = Math.random()
-    const position: [number, number] = [
-      originCoord[0] + (destCoord[0] - originCoord[0]) * progress + randomBetween(-0.5, 0.5),
-      originCoord[1] + (destCoord[1] - originCoord[1]) * progress + randomBetween(-0.5, 0.5)
-    ]
+    const position: [number, number] = clampPositionToIndia([
+      originCoord[0] + (destCoord[0] - originCoord[0]) * progress + randomBetween(-0.3, 0.3),
+      originCoord[1] + (destCoord[1] - originCoord[1]) * progress + randomBetween(-0.3, 0.3),
+    ])
 
     const hasException = Math.random() < 0.15
     const exceptions: ExceptionType[] = hasException
@@ -180,7 +186,6 @@ function generateMockVehicles(count: number = 850): LiveVehicle[] {
     })
   }
 
-  cachedVehicles = vehicles
   return vehicles
 }
 

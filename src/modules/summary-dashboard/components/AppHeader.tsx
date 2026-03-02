@@ -20,13 +20,6 @@ const resolveCompanyLogo = (companyName: string): CompanyLogoName | null => {
 
 /* ── Inline SVG icons matching ft-design-system AppHeader ── */
 
-const GridIcon = ({ size = 20 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 21 21" fill="none">
-    <path d="M3 3h6v6H3zM12 3h6v6h-6zM12 12h6v6h-6zM3 12h6v6H3z"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
-
 const BellIcon = ({ size = 20 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <path d="M10.268 21C10.4435 21.304 10.696 21.5565 11 21.732C11.304 21.9075 11.6489 22 12 22C12.3511 22 12.696 21.9075 13 21.732C13.304 21.5565 13.5565 21.304 13.732 21M18 8C18 6.4087 17.3679 4.88258 16.2426 3.75736C15.1174 2.63214 13.5913 2 12 2C10.4087 2 8.88258 2.63214 7.75736 3.75736C6.63214 4.88258 6 6.4087 6 8C6 15 3 17 3 17H21C21 17 18 15 18 8Z"
@@ -151,23 +144,8 @@ export default function AppHeader() {
       boxSizing: 'border-box',
       flexShrink: 0,
     }}>
-      {/* ── LEFT: Grid icon + FT logo + company info ── */}
+      {/* ── LEFT: FT logo + company info ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-        {/* Grid icon circle */}
-        <div style={{
-          width: 40,
-          height: 40,
-          borderRadius: '50%',
-          backgroundColor: '#0a0a0a',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#a1a1aa',
-          flexShrink: 0,
-        }}>
-          <GridIcon size={20} />
-        </div>
-
         {/* FT logo */}
         <div style={{ height: 28, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           <Logo name="ft-white" width={163} height={28} />
@@ -277,36 +255,6 @@ export default function AppHeader() {
                 {initials}
               </div>
             </div>
-
-            {/* Logout button — always visible */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 14px',
-                borderRadius: 8,
-                border: '1px solid #262626',
-                backgroundColor: 'transparent',
-                cursor: 'pointer',
-                color: '#EF4444',
-                fontSize: 13,
-                fontWeight: 500,
-                whiteSpace: 'nowrap',
-                transition: 'background-color 0.15s, border-color 0.15s',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#141414'; e.currentTarget.style.borderColor = '#EF444440' }}
-              onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.borderColor = '#262626' }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16, flexShrink: 0 }}>
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-              Logout
-            </button>
 
             {/* ── Dropdown ── */}
             {isDropdownOpen && (

@@ -1,6 +1,7 @@
 import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
 import { getCompanyInfo } from './companyApiService'
 import { getCoordinatesFromPlaceAPI } from './placeApiService'
+import { clampLngLatToIndia } from './networkData'
 
 /** Place on branch: city lat/lng, or place fteid for Place API lookup */
 export interface BranchPlace {
@@ -267,7 +268,8 @@ export const fetchBranchesForNetworkStreaming = async (
     const branches = list.filter((b) => b.value && b.value !== '')
     const mapped = branches.map((b) => {
       const coords = BRANCH_COORDS[b.value] ?? [77.5946, 12.9716]
-      return { id: b.value, fteid: b.value, name: b.label, longitude: coords[0], latitude: coords[1] }
+      const [lng, lat] = clampLngLatToIndia(coords[0], coords[1])
+      return { id: b.value, fteid: b.value, name: b.label, longitude: lng, latitude: lat }
     })
     if (mapped.length > 0) onBatchWithCache(mapped)
     branchNetworkCache = { data: [...accumulated], ts: Date.now() }
@@ -311,12 +313,13 @@ export const fetchBranchesForNetworkStreaming = async (
         toResolve.map(async (branch, i) => {
           const coords = await resolveBranchCoordinates(branch)
           if (coords) {
+            const [lng, lat] = clampLngLatToIndia(coords.lng, coords.lat)
             return {
               id: branch.fteid,
               fteid: branch.fteid,
               name: branch.name,
-              longitude: coords.lng,
-              latitude: coords.lat,
+              longitude: lng,
+              latitude: lat,
               metadata: {
                 shortCode: branch.short_code ?? undefined,
                 companyName: branch.company?.name ?? undefined,
@@ -324,12 +327,16 @@ export const fetchBranchesForNetworkStreaming = async (
               },
             } as BranchForNetwork
           }
+          const [lng, lat] = clampLngLatToIndia(
+            BRANCH_COORDS[branch.fteid]?.[0] ?? defaultLng + (i * 0.01),
+            BRANCH_COORDS[branch.fteid]?.[1] ?? defaultLat + (i * 0.01),
+          )
           return {
             id: branch.fteid,
             fteid: branch.fteid,
             name: branch.name,
-            longitude: BRANCH_COORDS[branch.fteid]?.[0] ?? defaultLng + (i * 0.01),
-            latitude: BRANCH_COORDS[branch.fteid]?.[1] ?? defaultLat + (i * 0.01),
+            longitude: lng,
+            latitude: lat,
             metadata: {
               shortCode: branch.short_code ?? undefined,
               companyName: branch.company?.name ?? undefined,
@@ -352,18 +359,24 @@ export const fetchBranchesForNetworkStreaming = async (
         const defaultLng = 77.5946
         const defaultLat = 12.9716
         const offset = 0.02 // ~2km so multiple branches with same name don't overlap
-        const missingBranches: BranchForNetwork[] = missing.map((b, i) => ({
+        const missingBranches: BranchForNetwork[] = missing.map((b, i) => {
+          const [lng, lat] = clampLngLatToIndia(
+            defaultLng + (i % 5) * offset,
+            defaultLat + Math.floor(i / 5) * offset,
+          )
+          return {
           id: b.value,
           fteid: b.value,
           name: b.label,
-          longitude: defaultLng + (i % 5) * offset,
-          latitude: defaultLat + Math.floor(i / 5) * offset,
+          longitude: lng,
+          latitude: lat,
           metadata: {
             shortCode: undefined,
             companyName: undefined,
             coordinateSource: 'place_api',
           },
-        }))
+        }
+        })
         onBatchWithCache(missingBranches)
       }
     } catch {
@@ -377,7 +390,8 @@ export const fetchBranchesForNetworkStreaming = async (
     const branches = list.filter((b) => b.value && b.value !== '')
     const mapped = branches.map((b) => {
       const coords = BRANCH_COORDS[b.value] ?? [77.5946, 12.9716]
-      return { id: b.value, fteid: b.value, name: b.label, longitude: coords[0], latitude: coords[1] }
+      const [lng, lat] = clampLngLatToIndia(coords[0], coords[1])
+      return { id: b.value, fteid: b.value, name: b.label, longitude: lng, latitude: lat }
     })
     if (mapped.length > 0) onBatchWithCache(mapped)
     branchNetworkCache = { data: [...accumulated], ts: Date.now() }

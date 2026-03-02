@@ -8,6 +8,7 @@ import {
   getNetworkConsignees,
   getNetworkLanes,
   getNetworkTrips,
+  clampLngLatToIndia,
   type NetworkConsignee,
   type NetworkLane,
   type NetworkFacility,
@@ -117,32 +118,38 @@ export default function NetworkDashboard() {
   const facilities = useMemo(() => {
     const branchList =
       branches.length > 0
-        ? branches.map((b) => ({
-            id: b.id,
-            name: b.name,
-            type: 'branch' as const,
-            longitude: b.longitude,
-            latitude: b.latitude,
-            zone: 'all' as ZoneFilter,
-            status: 'active' as const,
-            health: 'green' as const,
-            throughput: 300,
-            ...(b.metadata && { metadata: b.metadata }),
-          }))
+        ? branches.map((b) => {
+            const [lng, lat] = clampLngLatToIndia(b.longitude, b.latitude)
+            return {
+              id: b.id,
+              name: b.name,
+              type: 'branch' as const,
+              longitude: lng,
+              latitude: lat,
+              zone: 'all' as ZoneFilter,
+              status: 'active' as const,
+              health: 'green' as const,
+              throughput: 300,
+              ...(b.metadata && { metadata: b.metadata }),
+            }
+          })
         : []
     const placeList =
       places.length > 0
-        ? places.map((p) => ({
-            id: p.id,
-            name: p.name,
-            type: 'warehouse' as const,
-            longitude: p.longitude,
-            latitude: p.latitude,
-            zone: 'all' as ZoneFilter,
-            status: 'active' as const,
-            health: 'green' as const,
-            throughput: 300,
-          }))
+        ? places.map((p) => {
+            const [lng, lat] = clampLngLatToIndia(p.longitude, p.latitude)
+            return {
+              id: p.id,
+              name: p.name,
+              type: 'warehouse' as const,
+              longitude: lng,
+              latitude: lat,
+              zone: 'all' as ZoneFilter,
+              status: 'active' as const,
+              health: 'green' as const,
+              throughput: 300,
+            }
+          })
         : []
     return [...branchList, ...placeList]
   }, [branches, places])
@@ -201,7 +208,8 @@ export default function NetworkDashboard() {
         const destLat = j.destination_latitude
         const destLng = j.destination_longitude
         if (destLat == null || destLng == null) return
-        const key = j.consignee_fteid ?? `${destLng.toFixed(4)}-${destLat.toFixed(4)}`
+        const [lng, lat] = clampLngLatToIndia(destLng, destLat)
+        const key = j.consignee_fteid ?? `${lng.toFixed(4)}-${lat.toFixed(4)}`
         const prev = consigneeMap.get(key)
         if (prev) {
           prev.count += 1
@@ -209,8 +217,8 @@ export default function NetworkDashboard() {
         } else {
           consigneeMap.set(key, {
             name: j.destination_city ?? 'Destination',
-            lat: destLat,
-            lng: destLng,
+            lat,
+            lng,
             count: 1,
             delayedCount: isDelayed(j) ? 1 : 0,
           })
@@ -231,7 +239,8 @@ export default function NetworkDashboard() {
         const origLat = j.origin_latitude
         const origLng = j.origin_longitude
         if (origLat == null || origLng == null) return
-        const key = `${origLng.toFixed(4)}-${origLat.toFixed(4)}`
+        const [lng, lat] = clampLngLatToIndia(origLng, origLat)
+        const key = `${lng.toFixed(4)}-${lat.toFixed(4)}`
         const prev = consigneeMap.get(key)
         if (prev) {
           prev.count += 1
@@ -239,8 +248,8 @@ export default function NetworkDashboard() {
         } else {
           consigneeMap.set(key, {
             name: j.origin_city ?? 'Origin',
-            lat: origLat,
-            lng: origLng,
+            lat,
+            lng,
             count: 1,
             delayedCount: isDelayed(j) ? 1 : 0,
           })
@@ -361,14 +370,17 @@ export default function NetworkDashboard() {
       })
     }
     if (locationFilter === 'consignees') {
-      return allConsignees.map((c) => ({
-        id: c.id,
-        name: c.name,
-        type: 'consignee' as const,
-        longitude: c.longitude,
-        latitude: c.latitude,
-        throughput: c.activeShipments,
-      }))
+      return allConsignees.map((c) => {
+        const [lng, lat] = clampLngLatToIndia(c.longitude, c.latitude)
+        return {
+          id: c.id,
+          name: c.name,
+          type: 'consignee' as const,
+          longitude: lng,
+          latitude: lat,
+          throughput: c.activeShipments,
+        }
+      })
     }
     return facilities
   }, [facilities, allConsignees, locationFilter])

@@ -2,6 +2,17 @@
  * Network tab: facility types, zones, and data for the geospatial network view.
  */
 
+/** India bounding box — keep all map points strictly inside (no sea/outside). */
+const INDIA_BOUNDS = { minLat: 8.1, maxLat: 35.3, minLng: 68.2, maxLng: 97.2 }
+
+/** Clamp longitude and latitude to India boundary. Use for any coordinate shown on the map. */
+export function clampLngLatToIndia(lng: number, lat: number): [number, number] {
+  return [
+    Math.max(INDIA_BOUNDS.minLng, Math.min(INDIA_BOUNDS.maxLng, lng)),
+    Math.max(INDIA_BOUNDS.minLat, Math.min(INDIA_BOUNDS.maxLat, lat)),
+  ]
+}
+
 export type FacilityType = 'plant' | 'warehouse' | 'dc' | 'consignee' | 'port' | 'branch'
 export type ZoneFilter = 'all' | 'north' | 'south' | 'east' | 'west'
 export type NetworkFacilityTypeFilter = 'plant' | 'warehouse' | 'dc' | 'consignee' | 'branch'
@@ -159,13 +170,17 @@ function mockTrips(facilities: NetworkFacility[], lanes: NetworkLane[]): Network
     const from = l.from
     const to = l.to
     const t = 0.3 + (i * 0.15)
+    const [lng, lat] = clampLngLatToIndia(
+      from[0] + (to[0] - from[0]) * t,
+      from[1] + (to[1] - from[1]) * t,
+    )
     return {
       id: `trip-${i}`,
       facilityId: l.facilityId,
       laneId: l.id,
       vehicleNo: `MH-${12 + i}-AB-${1000 + i}`,
-      longitude: from[0] + (to[0] - from[0]) * t,
-      latitude: from[1] + (to[1] - from[1]) * t,
+      longitude: lng,
+      latitude: lat,
       path: [from, to],
       status: i % 3 === 0 ? 'delayed' : 'on_time',
       progressPct: t * 100,

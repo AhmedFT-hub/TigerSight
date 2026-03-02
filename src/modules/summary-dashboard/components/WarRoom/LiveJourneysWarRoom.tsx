@@ -12,9 +12,6 @@ import type {
   LiveVehicle,
   ExceptionDetail,
 } from '../../data/warRoomApiService'
-import TigerSightPanel from '../TigerSightPanel'
-import { analyzeOverview } from '../../data/tigerSightEngine'
-
 function LiveBadge({ vehicleCount, isPaused }: { vehicleCount: number; isPaused: boolean }) {
   const [time, setTime] = useState(() => new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }))
 
@@ -94,11 +91,6 @@ export default function LiveJourneysWarRoom() {
   const slides: SlideConfig[] = useMemo(() => {
     if (vehicles.length === 0) return []
     return buildSlides(vehicles, exceptions)
-  }, [vehicles, exceptions])
-
-  const tigerSightInsight = useMemo(() => {
-    if (vehicles.length === 0) return null
-    return analyzeOverview({ vehicles, exceptions })
   }, [vehicles, exceptions])
 
   const currentSlide = slides[currentIndex] ?? null
@@ -234,18 +226,6 @@ export default function LiveJourneysWarRoom() {
 
         <SlideOverlay slide={currentSlide} slideIndex={currentIndex} />
         <LiveBadge vehicleCount={vehicles.length} isPaused={effectivePaused} />
-
-        {/* TigerSight AI — top center bar */}
-        <div style={{
-          position: 'absolute',
-          top: 16,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: 'min(90%, 1200px)',
-          zIndex: 15,
-        }}>
-          <TigerSightPanel compact defaultCollapsed insight={tigerSightInsight} isLoading={isLoading} />
-        </div>
       </div>
     </div>
   )

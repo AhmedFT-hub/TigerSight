@@ -43,10 +43,10 @@ export default function BranchSearchDropdown({
           width: '100%',
           padding: '8px 12px',
           borderRadius: '6px',
-          border: '1px solid var(--border-primary)',
+          border: '1px solid #1a1a1a',
           fontSize: '13px',
-          background: 'var(--bg-primary)',
-          color: 'var(--text-primary)',
+          background: '#0a0a0a',
+          color: '#f4f4f5',
         }}
       />
       {open && (
@@ -59,13 +59,13 @@ export default function BranchSearchDropdown({
             margin: 0,
             padding: '4px 0',
             listStyle: 'none',
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--border-primary)',
+            background: '#0a0a0a',
+            border: '1px solid #1a1a1a',
             borderRadius: '6px',
             maxHeight: '200px',
             overflow: 'auto',
             zIndex: 1000,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
           }}
         >
           <li>
@@ -84,7 +84,7 @@ export default function BranchSearchDropdown({
                 background: 'transparent',
                 cursor: 'pointer',
                 fontSize: '13px',
-                color: 'var(--text-secondary)',
+                color: '#a1a1aa',
               }}
             >
               Clear selection
@@ -104,10 +104,10 @@ export default function BranchSearchDropdown({
                   padding: '8px 12px',
                   textAlign: 'left',
                   border: 'none',
-                  background: selectedId === b.id ? 'var(--bg-hover)' : 'transparent',
+                  background: selectedId === b.id ? '#1a1a1a' : 'transparent',
                   cursor: 'pointer',
                   fontSize: '13px',
-                  color: 'var(--text-primary)',
+                  color: '#f4f4f5',
                 }}
               >
                 {b.name}

@@ -3,6 +3,7 @@
  * Used by Network map (facility geofence) and Journeys at-risk (location geofence).
  */
 import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
+import { clampLngLatToIndia } from './networkData'
 
 export interface PlaceResponse {
   fteid?: string
@@ -210,12 +211,13 @@ export async function fetchPlacesForNetworkStreaming(
         if (!fteid || typeof fteid !== 'string') continue
         const coords = getLatLngFromPlace(p as PlaceResponse)
         if (!coords) continue
+        const [lng, lat] = clampLngLatToIndia(coords.lng, coords.lat)
         batch.push({
           id: fteid,
           fteid,
           name,
-          longitude: coords.lng,
-          latitude: coords.lat,
+          longitude: lng,
+          latitude: lat,
         })
       }
       if (batch.length > 0) onBatchWithCache(batch)

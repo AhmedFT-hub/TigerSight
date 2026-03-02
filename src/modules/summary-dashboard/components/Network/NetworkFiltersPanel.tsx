@@ -31,7 +31,7 @@ export default function NetworkFiltersPanel({
       <div style={{
         fontSize: '10px',
         fontWeight: 600,
-        color: 'rgba(255,255,255,0.25)',
+        color: '#71717a',
         textTransform: 'uppercase',
         letterSpacing: '0.1em',
         paddingLeft: '2px',
@@ -39,7 +39,7 @@ export default function NetworkFiltersPanel({
         Show
       </div>
 
-      {/* Location filter buttons */}
+      {/* Location filter buttons — black theme */}
       <div style={{ display: 'flex', gap: '6px' }}>
         {FILTER_OPTIONS.map(({ value, label, icon }) => {
           const isActive = locationFilter === value
@@ -56,8 +56,8 @@ export default function NetworkFiltersPanel({
                 gap: '6px',
                 padding: '12px 8px',
                 borderRadius: '10px',
-                border: `1px solid ${isActive ? 'rgba(129,140,248,0.3)' : 'rgba(255,255,255,0.05)'}`,
-                background: isActive ? 'rgba(129,140,248,0.1)' : 'rgba(255,255,255,0.02)',
+                border: `1px solid ${isActive ? '#404040' : '#1a1a1a'}`,
+                background: isActive ? '#141414' : '#0a0a0a',
                 cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
@@ -67,7 +67,7 @@ export default function NetworkFiltersPanel({
                 height="18"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke={isActive ? '#A5B4FC' : 'rgba(255,255,255,0.3)'}
+                stroke={isActive ? '#f4f4f5' : '#71717a'}
                 strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -78,7 +78,7 @@ export default function NetworkFiltersPanel({
               <span style={{
                 fontSize: '10px',
                 fontWeight: isActive ? 600 : 500,
-                color: isActive ? '#C7D2FE' : 'rgba(255,255,255,0.4)',
+                color: isActive ? '#f4f4f5' : '#a1a1aa',
                 transition: 'color 0.2s',
               }}>
                 {label}
@@ -94,7 +94,7 @@ export default function NetworkFiltersPanel({
           <div style={{
             fontSize: '10px',
             fontWeight: 600,
-            color: 'rgba(255,255,255,0.25)',
+            color: '#71717a',
             textTransform: 'uppercase',
             letterSpacing: '0.1em',
             paddingLeft: '2px',
@@ -115,8 +115,8 @@ export default function NetworkFiltersPanel({
                   gap: '6px',
                   padding: '8px 12px',
                   borderRadius: '8px',
-                  border: `1px solid ${showAtRiskOnly ? 'rgba(249,115,22,0.3)' : 'rgba(255,255,255,0.05)'}`,
-                  background: showAtRiskOnly ? 'rgba(249,115,22,0.08)' : 'rgba(255,255,255,0.02)',
+                  border: `1px solid ${showAtRiskOnly ? 'rgba(239,68,68,0.35)' : '#1a1a1a'}`,
+                  background: showAtRiskOnly ? 'rgba(239,68,68,0.08)' : '#0a0a0a',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}
@@ -125,15 +125,15 @@ export default function NetworkFiltersPanel({
                   width: '10px',
                   height: '10px',
                   borderRadius: '3px',
-                  border: `1.5px solid ${showAtRiskOnly ? '#F97316' : 'rgba(255,255,255,0.15)'}`,
-                  background: showAtRiskOnly ? '#F97316' : 'transparent',
+                  border: `1.5px solid ${showAtRiskOnly ? '#EF4444' : '#404040'}`,
+                  background: showAtRiskOnly ? '#EF4444' : 'transparent',
                   transition: 'all 0.15s',
                   flexShrink: 0,
                 }} />
                 <span style={{
                   fontSize: '11px',
                   fontWeight: showAtRiskOnly ? 600 : 400,
-                  color: showAtRiskOnly ? '#FDBA74' : 'rgba(255,255,255,0.45)',
+                  color: showAtRiskOnly ? '#FCA5A5' : '#a1a1aa',
                 }}>
                   At Risk
                 </span>
@@ -151,8 +151,8 @@ export default function NetworkFiltersPanel({
                   gap: '6px',
                   padding: '8px 12px',
                   borderRadius: '8px',
-                  border: `1px solid ${showDelayedOnly ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.05)'}`,
-                  background: showDelayedOnly ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.02)',
+                  border: `1px solid ${showDelayedOnly ? 'rgba(239,68,68,0.35)' : '#1a1a1a'}`,
+                  background: showDelayedOnly ? 'rgba(239,68,68,0.08)' : '#0a0a0a',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}
@@ -161,7 +161,7 @@ export default function NetworkFiltersPanel({
                   width: '10px',
                   height: '10px',
                   borderRadius: '3px',
-                  border: `1.5px solid ${showDelayedOnly ? '#EF4444' : 'rgba(255,255,255,0.15)'}`,
+                  border: `1.5px solid ${showDelayedOnly ? '#EF4444' : '#404040'}`,
                   background: showDelayedOnly ? '#EF4444' : 'transparent',
                   transition: 'all 0.15s',
                   flexShrink: 0,
@@ -169,7 +169,7 @@ export default function NetworkFiltersPanel({
                 <span style={{
                   fontSize: '11px',
                   fontWeight: showDelayedOnly ? 600 : 400,
-                  color: showDelayedOnly ? '#FCA5A5' : 'rgba(255,255,255,0.45)',
+                  color: showDelayedOnly ? '#FCA5A5' : '#a1a1aa',
                 }}>
                   Delayed
                 </span>

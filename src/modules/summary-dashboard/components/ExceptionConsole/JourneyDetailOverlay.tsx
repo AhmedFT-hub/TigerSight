@@ -240,11 +240,11 @@ export default function JourneyDetailOverlay({
       width: '440px',
       maxWidth: 'calc(100% - 40px)',
       zIndex: 20,
-      borderRadius: '20px',
-      background: 'linear-gradient(160deg, rgba(0,0,0,0.95), rgba(0,0,0,0.98))',
-      backdropFilter: 'blur(32px) saturate(1.6)',
-      WebkitBackdropFilter: 'blur(32px) saturate(1.6)',
-      border: '1px solid #1a1a1a',
+      borderRadius: '14px',
+      background: 'rgba(8,8,12,0.75)',
+      backdropFilter: 'blur(24px)',
+      WebkitBackdropFilter: 'blur(24px)',
+      border: '1px solid rgba(255,255,255,0.06)',
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
@@ -252,7 +252,7 @@ export default function JourneyDetailOverlay({
       opacity: isOpen ? 1 : 0,
       transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease',
       pointerEvents: isOpen ? 'auto' : 'none',
-      boxShadow: '0 24px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04), inset 0 1px 0 rgba(255,255,255,0.06)',
+      boxShadow: '0 12px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.02) inset',
     }}>
       {/* ── Header ── */}
       <div style={{
