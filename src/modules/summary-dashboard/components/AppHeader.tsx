@@ -236,7 +236,7 @@ export default function AppHeader() {
 
         {/* User profile section */}
         {isAuthenticated && user && (
-          <div ref={profileRef} style={{ position: 'relative', display: 'inline-flex' }}>
+          <div ref={profileRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 12 }}>
             {/* Trigger: company logo + avatar */}
             <div style={{
               display: 'flex',
@@ -277,6 +277,36 @@ export default function AppHeader() {
                 {initials}
               </div>
             </div>
+
+            {/* Logout button — always visible */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 14px',
+                borderRadius: 8,
+                border: '1px solid #262626',
+                backgroundColor: 'transparent',
+                cursor: 'pointer',
+                color: '#EF4444',
+                fontSize: 13,
+                fontWeight: 500,
+                whiteSpace: 'nowrap',
+                transition: 'background-color 0.15s, border-color 0.15s',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#141414'; e.currentTarget.style.borderColor = '#EF444440' }}
+              onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.borderColor = '#262626' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16, flexShrink: 0 }}>
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              Logout
+            </button>
 
             {/* ── Dropdown ── */}
             {isDropdownOpen && (
@@ -386,7 +416,7 @@ export default function AppHeader() {
                 {/* Divider */}
                 <div style={{ height: 1, backgroundColor: '#1a1a1a', margin: '0 20px' }} />
 
-                {/* Logout */}
+                {/* Logout in dropdown too */}
                 <div style={{ padding: '12px 20px 0' }}>
                   <button
                     type="button"
