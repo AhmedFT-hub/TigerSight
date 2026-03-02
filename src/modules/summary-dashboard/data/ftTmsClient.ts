@@ -81,7 +81,7 @@ export const ftTmsFetch = async (pathOrUrl: string, options: RequestInit = {}): 
     const headers: Record<string, string> = {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'Source': 'web',
+      'Source': 'lego-ui',
       ...(options.headers || {})
     }
 
