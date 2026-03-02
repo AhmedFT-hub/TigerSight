@@ -565,10 +565,14 @@ header svg {
   display: flex !important;
 }
 
-/* AppHeader — hide grid icon (browser preview change: element removed) */
+/* AppHeader icon container padding override */
 /* Targets the div with rounded-full and w-10 h-10 classes inside AppHeader */
+/* Changes padding from 14px (p-4) to 8px */
 header div.rounded-full.w-10.h-10 {
-  display: none !important;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 
 /* AvatarFallback span padding override */

@@ -138,10 +138,11 @@ export default function ExceptionFeedPanel({
   }, [dimensionTab, transporterCounts, branchCounts, routeCounts])
 
   const criticalJourneys = useMemo(() => {
+    // Show all journeys of the active exception category, sorted by severity then duration
+    const severityOrder: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 }
     return [...exceptions]
-      .filter(e => e.severity === 'critical' || e.severity === 'high')
-      .sort((a, b) => b.durationMins - a.durationMins)
-      .slice(0, 10)
+      .sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity] || b.durationMins - a.durationMins)
+      .slice(0, 15)
   }, [exceptions])
 
   const panelTitle = activeCategoryFilter
@@ -357,7 +358,7 @@ export default function ExceptionFeedPanel({
           </div>
         )}
 
-        {/* CRITICAL JOURNEYS */}
+        {/* JOURNEYS for this exception category */}
         <div style={{ minWidth: 0 }}>
           <div style={{
             display: 'flex',
@@ -368,7 +369,7 @@ export default function ExceptionFeedPanel({
             fontWeight: 700,
             color: '#f0f0f0',
           }}>
-            CRITICAL JOURNEYS
+            {activeCategoryFilter ? `${CATEGORY_TITLE[activeCategoryFilter].toUpperCase()} JOURNEYS` : 'CRITICAL JOURNEYS'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {(criticalJourneys.length > 0 ? criticalJourneys : exceptions.slice(0, 8)).map(exc => {

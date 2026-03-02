@@ -5,7 +5,7 @@ const FT_TMS_BASE = 'https://api.freighttiger.com'
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, token, X-Org-Id, X-User-Role, X-User-Id, X-FT-ORGID, X-FT-USERID, X-Branch-Id, x-ft-unique-id, x-ft-appid, x-ft-branch-fteid')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, token, Source, X-Org-Id, X-User-Role, X-User-Id, X-FT-ORGID, X-FT-USERID, X-Branch-Id, x-ft-unique-id, x-ft-appid, x-ft-branch-fteid')
   res.setHeader('Access-Control-Expose-Headers', 'Authorization, token')
 
   if (req.method === 'OPTIONS') {
@@ -25,6 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const allowedHeaders = [
     'content-type', 'accept',
     'authorization', 'token',
+    'source',
     'x-org-id', 'x-user-role', 'x-user-id',
     'x-ft-orgid', 'x-ft-userid', 'x-branch-id',
     'x-ft-unique-id', 'x-ft-appid', 'x-ft-branch-fteid',
