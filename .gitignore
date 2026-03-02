@@ -27,3 +27,7 @@ Thumbs.db
 # Temporary files
 *.tmp
 .cache/
+.vercel
+
+# Claude Code
+.claude/

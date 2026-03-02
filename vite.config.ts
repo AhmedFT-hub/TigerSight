@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
   const ftTmsUniqueId = env.FT_TMS_UNIQUE_ID || ''
   const ftTmsAppId = env.FT_TMS_APP_ID || 'web'
   const ftTmsBranchFteid = env.FT_TMS_BRANCH_FTEID || ''
-  const clientBaseUrl = mode === 'development' ? '/__ft_tms' : ftTmsApiBaseUrl
+  const clientBaseUrl = mode === 'development' ? '/__ft_tms' : '/api/ft-tms'
 
   return {
     plugins: [react()],
@@ -61,6 +61,31 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
           rewrite: (proxyPath) => proxyPath.replace(/^\/__planning/, '')
+        },
+        '/__journey_snapshot_qa': {
+          target: 'http://journey-snapshot-service.qa.freighttiger.com',
+          changeOrigin: true,
+          secure: false,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__journey_snapshot_qa/, ''),
+          configure: (proxyServer) => {
+            proxyServer.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('Origin', 'https://www.freighttiger.com')
+              proxyReq.setHeader('Referer', 'https://www.freighttiger.com/')
+            })
+          }
+        },
+        '/__ringg_ai': {
+          target: 'https://prod-api.ringg.ai',
+          changeOrigin: true,
+          secure: true,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__ringg_ai/, ''),
+          configure: (proxyServer) => {
+            proxyServer.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('X-API-KEY', 'f387931f-e111-49a9-a870-1d8c8c83d22e')
+              proxyReq.removeHeader('origin')
+              proxyReq.removeHeader('referer')
+            })
+          }
         }
       } : {
         '/__planning': {
@@ -68,6 +93,31 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
           rewrite: (proxyPath) => proxyPath.replace(/^\/__planning/, '')
+        },
+        '/__journey_snapshot_qa': {
+          target: 'http://journey-snapshot-service.qa.freighttiger.com',
+          changeOrigin: true,
+          secure: false,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__journey_snapshot_qa/, ''),
+          configure: (proxyServer) => {
+            proxyServer.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('Origin', 'https://www.freighttiger.com')
+              proxyReq.setHeader('Referer', 'https://www.freighttiger.com/')
+            })
+          }
+        },
+        '/__ringg_ai': {
+          target: 'https://prod-api.ringg.ai',
+          changeOrigin: true,
+          secure: true,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__ringg_ai/, ''),
+          configure: (proxyServer) => {
+            proxyServer.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('X-API-KEY', 'f387931f-e111-49a9-a870-1d8c8c83d22e')
+              proxyReq.removeHeader('origin')
+              proxyReq.removeHeader('referer')
+            })
+          }
         }
       }
     },

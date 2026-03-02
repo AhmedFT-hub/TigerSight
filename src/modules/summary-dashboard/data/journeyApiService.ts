@@ -424,6 +424,120 @@ export const fetchJourneyMetricsFromAPI = async (globalFilters: GlobalFilters): 
 }
 
 /**
+ * Fetch journeys at risk - journeys with delays, alerts, or exceptions
+ */
+export const fetchJourneysAtRiskMetrics = async (globalFilters: GlobalFilters): Promise<TabData> => {
+  // Fetch all journey data first
+  const allJourneyData = await fetchJourneyMetricsFromAPI(globalFilters)
+  
+  // Transform to focus on at-risk journeys only
+  return transformToAtRiskData(allJourneyData)
+}
+
+/**
+ * Transform journey data to highlight at-risk journeys
+ */
+function transformToAtRiskData(journeyData: TabData): TabData {
+  // Filter lifecycle stages to only show stages with risks
+  const atRiskStages: LifecycleStage[] = journeyData.lifecycleStages
+    .map(stage => {
+      // Filter metrics to only show at-risk ones (delays, exceptions, alerts)
+      const atRiskMetrics: MetricData[] = stage.metrics.filter(metric => {
+        // Include metrics with warning or critical status
+        if (metric.statusType === 'warning' || metric.statusType === 'critical') {
+          return true
+        }
+        // Include delayed journeys
+        if (metric.label.toLowerCase().includes('delayed') || 
+            metric.label.toLowerCase().includes('late')) {
+          return true
+        }
+        return false
+      })
+
+      // Always include exceptions and status (these are risk indicators)
+      const exceptions = stage.exceptions || []
+      const status = stage.status || []
+
+      // Only include stage if it has at-risk metrics, exceptions, or status
+      if (atRiskMetrics.length === 0 && exceptions.length === 0 && status.length === 0) {
+        return null
+      }
+
+      return {
+        ...stage,
+        metrics: atRiskMetrics,
+        exceptions,
+        status
+      }
+    })
+    .filter((stage): stage is LifecycleStage => stage !== null)
+
+  // Calculate at-risk KPIs
+  let totalAtRisk = 0
+  let delayedCount = 0
+  let exceptionsCount = 0
+  let alertsCount = 0
+
+  journeyData.lifecycleStages.forEach(stage => {
+    stage.metrics.forEach(metric => {
+      if (metric.statusType === 'warning' || metric.statusType === 'critical') {
+        totalAtRisk += metric.count
+        if (metric.label.toLowerCase().includes('delayed') || 
+            metric.label.toLowerCase().includes('late')) {
+          delayedCount += metric.count
+        }
+      }
+    })
+    
+    if (stage.exceptions) {
+      stage.exceptions.forEach(exception => {
+        exceptionsCount += exception.count
+        alertsCount += exception.count
+      })
+    }
+  })
+
+  const atRiskKPIs: MetricData[] = [
+    {
+      metricId: 'journeys-at-risk.total',
+      label: 'Total At-Risk',
+      count: totalAtRisk,
+      statusType: 'critical',
+      target: { path: MODULE_URLS.journeys, defaultFilters: { has_exceptions: 'true', is_delayed: 'true' } }
+    },
+    {
+      metricId: 'journeys-at-risk.delayed',
+      label: 'Delayed',
+      count: delayedCount,
+      statusType: 'warning',
+      target: { path: MODULE_URLS.journeys, defaultFilters: { is_delayed: 'true' } }
+    },
+    {
+      metricId: 'journeys-at-risk.exceptions',
+      label: 'With Exceptions',
+      count: exceptionsCount,
+      statusType: 'critical',
+      target: { path: MODULE_URLS.journeys, defaultFilters: { has_exceptions: 'true' } }
+    },
+    {
+      metricId: 'journeys-at-risk.alerts',
+      label: 'Active Alerts',
+      count: alertsCount,
+      statusType: 'critical',
+      target: { path: MODULE_URLS.journeys, defaultFilters: { active_alerts: ['route_deviation', 'long_stoppage', 'eway_bill'] } }
+    }
+  ]
+
+  return {
+    id: 'journeys-at-risk',
+    label: 'Journeys At-Risk',
+    quickKPIs: atRiskKPIs,
+    lifecycleStages: atRiskStages
+  }
+}
+
+/**
  * Combine journey data with indents data
  */
 function combineJourneyAndIndentsData(journeyData: TabData, indentsData: any[]): TabData {

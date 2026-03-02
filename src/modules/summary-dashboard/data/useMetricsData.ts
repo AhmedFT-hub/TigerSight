@@ -29,6 +29,7 @@ export const useMetricsData = (
       globalFilters.locationId,
       globalFilters.transporterId,
       globalFilters.priority?.slice().sort().join(',') ?? '',
+      globalFilters.shipmentTripType ?? '',
       globalFilters.dateRange.start.toISOString(),
       globalFilters.dateRange.end.toISOString()
     ],

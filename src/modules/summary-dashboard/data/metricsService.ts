@@ -398,6 +398,12 @@ export const fetchTabMetrics = async (
     return fetchJourneyMetrics(globalFilters)
   }
 
+  // Use real API for journeys-at-risk tab (filtered for at-risk journeys)
+  if (tab === 'journeys-at-risk') {
+    const { fetchJourneysAtRiskMetrics } = await import('./journeyApiService')
+    return fetchJourneysAtRiskMetrics(globalFilters)
+  }
+
   // For orders tab, try to use real API if we have a selected branch
   if (tab === 'orders') {
     try {
@@ -446,12 +452,31 @@ export const fetchTabMetrics = async (
     }
   }
 
-  // Use real API for shipments tab
+  // FTL tab uses journey snapshot API (same as journeys/Active Journeys)
   if (tab === 'shipments') {
     if (import.meta.env.DEV) {
-      console.log('[fetchTabMetrics] Calling shipments API for tab:', tab)
+      console.log('[fetchTabMetrics] Calling journey snapshot API for FTL tab')
     }
-    return fetchShipmentMetrics(globalFilters)
+    return fetchJourneyMetrics(globalFilters)
+  }
+
+  // PTL tab reuses shipments API with PTL trip type filter
+  if (tab === 'ptl') {
+    if (import.meta.env.DEV) {
+      console.log('[fetchTabMetrics] Calling shipments API for PTL tab')
+    }
+    const ptlFilters: GlobalFilters = { ...globalFilters, shipmentTripType: 'ptl' }
+    return fetchShipmentMetrics(ptlFilters)
+  }
+
+  // Tabs that use their own data/APIs and don't need metrics lifecycle data
+  if (tab === 'exceptions' || tab === 'network' || tab === 'war-room' || tab === 'cockpit') {
+    return {
+      id: tab,
+      label: tab === 'exceptions' ? 'Exceptions' : tab === 'network' ? 'Network' : tab === 'war-room' ? 'War Room' : 'Cockpit',
+      quickKPIs: [],
+      lifecycleStages: [],
+    }
   }
 
   throw new Error(`No real API implementation for tab: ${tab}`)

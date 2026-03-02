@@ -1,0 +1,9 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/ft-tms/:path*", "destination": "/api/ft-tms" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

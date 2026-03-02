@@ -1,7 +1,7 @@
 import { Button, Icon, SegmentedTabs as FTSegmentedTabs, SegmentedTabItem, QuickFilters, QuickFilter, FilterOption } from 'ft-design-system'
 import type { TabId, TabData } from '../types/metrics'
 
-export type ViewMode = 'grid' | 'table'
+export type ViewMode = 'grid' | 'table' | 'map'
 export type PriorityFilter = 'high' | 'standard' | 'low'
 export type PrioritySelection = PriorityFilter[]
 
@@ -76,7 +76,7 @@ export default function TabControls({
           onChange={handleViewModeChange}
           variant="icon-only"
           style={{
-            backgroundColor: 'var(--bg-secondary)',
+            backgroundColor: '#0a0a0a',
             padding: 'var(--spacing-x1) var(--spacing-x2)',
             borderRadius: 'var(--radius-lg)',
             gap: 'var(--spacing-x1)',
@@ -152,7 +152,25 @@ export default function TabControls({
     )
   }
 
-  // Journeys and Invoices tabs: Filter button only
+  // Journeys tab: Filter button only (map is always shown)
+  if (activeTab === 'journeys') {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
+        <Button
+          variant="text"
+          icon="filter"
+          iconPosition="only"
+          onClick={handleFilterClick}
+          style={{
+            height: 'var(--component-height-lg)',
+            width: 'var(--component-height-lg)',
+          }}
+        />
+      </div>
+    )
+  }
+
+  // Invoices tab: Filter button only
   return (
     <div style={{ display: 'flex', alignItems: 'center' }}>
       <Button

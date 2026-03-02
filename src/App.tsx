@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Loader } from 'ft-design-system'
 import SummaryDashboardPage from './modules/summary-dashboard/pages/SummaryDashboardPage'
+import JourneysAtRiskPage from './modules/summary-dashboard/pages/JourneysAtRiskPage'
 import LoginPage from './modules/summary-dashboard/pages/LoginPage'
 import TestComponent from './TestComponent'
 import { useAuth } from './modules/summary-dashboard/auth/AuthContext'
@@ -95,7 +96,7 @@ function ProtectedRoute({ children }: { children: React.ReactElement }) {
             alignItems: 'center',
             justifyContent: 'center',
             padding: 'var(--spacing-x4)',
-            backgroundColor: 'var(--bg-primary)',
+            backgroundColor: '#000000',
             zIndex: 9999
           }}
         >
@@ -158,6 +159,10 @@ function App() {
               <SummaryDashboardPage />
             </ProtectedRoute>
           }
+        />
+        <Route
+          path="/v10/journeys-at-risk"
+          element={<Navigate to="/v10/summarydashboard?tab=journeys-at-risk" replace />}
         />
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />

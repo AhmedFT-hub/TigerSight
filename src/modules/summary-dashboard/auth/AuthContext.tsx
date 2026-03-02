@@ -3,6 +3,8 @@ import { TokenManager, UserContext } from './tokenManager'
 import { AuthApiService, authUtils } from './authApiService'
 import { realApiService } from '../data/realApiService'
 import { clearCompanyCache } from '../data/companyApiService'
+import { clearBranchNetworkCache } from '../data/branchApiService'
+import { clearPlacesListCache } from '../data/placeApiService'
 
 export interface LoginCredentials {
   username: string
@@ -106,11 +108,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             TokenManager.clearAuth()
           }
         } else if (TokenManager.hasRefreshToken()) {
-          // Try to refresh token on app load
-          refreshToken().catch(() => {
-            // If refresh fails, clear auth state
-            TokenManager.clearAuth()
-          })
+          // Try to refresh token on app load (inline to avoid reference-before-declaration)
+          const rt = TokenManager.getRefreshToken()
+          if (rt) {
+            AuthApiService.refreshToken(rt)
+              .then(response => {
+                const { tokens, userContext } = authUtils.convertRefreshResponse(response)
+                TokenManager.setTokens(tokens)
+                setToken(tokens.accessToken)
+                if (userContext) {
+                  TokenManager.setUserContext(userContext)
+                  setUser(userContext)
+                }
+              })
+              .catch(() => {
+                TokenManager.clearAuth()
+              })
+          }
         } else {
           // No valid auth data - ensure clean state
           TokenManager.clearAuth()
@@ -125,29 +139,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     initializeAuth()
   }, [])
-
-  /**
-   * Set up token refresh timer
-   */
-  useEffect(() => {
-    if (!token || !user) return
-
-    const timeUntilExpiry = TokenManager.getTimeUntilExpiry()
-
-    // Set up refresh timer 5 minutes before expiry
-    const refreshTime = timeUntilExpiry - (5 * 60 * 1000)
-
-    if (refreshTime > 0) {
-      const timeoutId = setTimeout(() => {
-        refreshToken().catch((err) => {
-          console.error('Automatic token refresh failed:', err)
-          logout()
-        })
-      }, refreshTime)
-
-      return () => clearTimeout(timeoutId)
-    }
-  }, [token, user])
 
   /**
    * Login function
@@ -326,10 +317,47 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Clear local storage and state
     TokenManager.clearAuth()
     clearCompanyCache()
+    clearBranchNetworkCache()
+    clearPlacesListCache()
     setToken(null)
     setUser(null)
     setError(null)
   }, [])
+
+  /**
+   * Set up token refresh timer — must be after refreshToken and logout are defined
+   */
+  useEffect(() => {
+    if (!token || !user) return
+
+    const timeUntilExpiry = TokenManager.getTimeUntilExpiry()
+
+    // If token is already expired or about to expire, refresh immediately
+    if (timeUntilExpiry <= 0 && TokenManager.hasRefreshToken()) {
+      refreshToken().catch((err) => {
+        console.error('Immediate token refresh failed:', err)
+        logout()
+      })
+      return
+    }
+
+    // Set up refresh timer 2 minutes before expiry (TokenManager already has 5-min buffer)
+    const refreshTime = Math.max(0, timeUntilExpiry - (2 * 60 * 1000))
+
+    if (refreshTime > 0) {
+      if (import.meta.env.DEV) {
+        console.log(`[AuthContext] Token refresh scheduled in ${Math.round(refreshTime / 1000)}s`)
+      }
+      const timeoutId = setTimeout(() => {
+        refreshToken().catch((err) => {
+          console.error('Automatic token refresh failed:', err)
+          logout()
+        })
+      }, refreshTime)
+
+      return () => clearTimeout(timeoutId)
+    }
+  }, [token, user, refreshToken, logout])
 
   /**
    * Clear error function

@@ -1,4 +1,4 @@
-export type TabId = 'orders' | 'journeys' | 'shipments' | 'invoices'
+export type TabId = 'orders' | 'journeys' | 'journeys-at-risk' | 'shipments' | 'ptl' | 'invoices' | 'war-room' | 'cockpit' | 'exceptions' | 'network'
 
 export type StatusType = 'neutral' | 'warning' | 'critical' | 'positive'
 
@@ -61,4 +61,6 @@ export interface GlobalFilters {
   }
   entityType?: string
   priority?: Array<'high' | 'standard' | 'low'>
+  /** Shipments tab: filter by trip type (FTL or PTL) */
+  shipmentTripType?: 'ftl' | 'ptl'
 }

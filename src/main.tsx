@@ -27,7 +27,7 @@ if (!document.getElementById(tokenStyleId)) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <FTProvider theme="light" injectCSS={false}>
+    <FTProvider theme="night" injectCSS={false}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <BrowserRouter>

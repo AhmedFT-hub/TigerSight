@@ -6,22 +6,21 @@ import { TokenManager, AuthTokens, UserContext } from './tokenManager'
 import CryptoJS from 'crypto-js'
 
 // Helper to build API URL - avoids circular dependency with ftTmsClient
+const isProxyBaseUrl = (url: string) =>
+  url.startsWith('/__ft_tms') || url.startsWith('/api/ft-tms')
+
 const buildAuthApiUrl = (path: string): string => {
   const envBaseUrl = import.meta.env.VITE_FT_TMS_API_BASE_URL
-  // If proxy is configured (starts with /__ft_tms), use it
-  if (envBaseUrl && envBaseUrl.startsWith('/__ft_tms')) {
+  if (envBaseUrl && isProxyBaseUrl(envBaseUrl)) {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
-    // Path should be: /__ft_tms/api/authentication/v1/auth/login
     return `${envBaseUrl}${normalizedPath}`
   }
-  // Otherwise use direct URL
   return path.startsWith('http') ? path : `https://api.freighttiger.com${path}`
 }
 
-// Helper for non-auth API URLs (e.g., desks)
 const buildApiUrl = (path: string): string => {
   const envBaseUrl = import.meta.env.VITE_FT_TMS_API_BASE_URL
-  if (envBaseUrl && envBaseUrl.startsWith('/__ft_tms')) {
+  if (envBaseUrl && isProxyBaseUrl(envBaseUrl)) {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
     return `${envBaseUrl}${normalizedPath}`
   }
@@ -127,11 +126,9 @@ export class AuthApiService {
   // Without proxy or production: https://api.freighttiger.com/api/authentication/v1/auth/login
   private static getBaseUrl(): string {
     const envBaseUrl = import.meta.env.VITE_FT_TMS_API_BASE_URL
-    // If proxy is configured (starts with /__ft_tms), use it
-    if (envBaseUrl && envBaseUrl.startsWith('/__ft_tms')) {
+    if (envBaseUrl && isProxyBaseUrl(envBaseUrl)) {
       return buildAuthApiUrl('/api/authentication/v1/auth/login')
     }
-    // Otherwise use direct URL (may have CORS issues)
     return import.meta.env.VITE_FT_TMS_AUTH_URL || 'https://api.freighttiger.com/api/authentication/v1/auth/login'
   }
   private static readonly UNIQUE_ID = import.meta.env.VITE_FT_TMS_UNIQUE_ID || ''
@@ -346,51 +343,99 @@ export class AuthApiService {
    */
   static async refreshToken(refreshToken: string): Promise<RefreshTokenResponse> {
     try {
-      const storedUserId = TokenManager.getUserContext()?.userId
-      let userId = storedUserId
-      if (!userId) {
-        const accessToken = TokenManager.getAccessToken()
-        if (accessToken) {
-          try {
-            const payload = accessToken.split('.')[1]
-            if (payload) {
-              const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
-              const decoded = JSON.parse(atob(normalized))
-              const ucv = decoded?.ucv || {}
-              userId = String(ucv.id || decoded.sub || decoded.userId || '')
-            }
-          } catch {
-            // Ignore decode errors; refresh will fail if userId is required.
-          }
-        }
+      const currentToken = TokenManager.getAccessToken()
+
+      const headers: Record<string, string> = {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      }
+      // FT API expects the current token in the `token` header (same as refreshDeskToken)
+      if (currentToken) {
+        headers['token'] = currentToken
       }
 
-      const headers = this.getHeaders()
-      if (userId) {
-        headers['x-ft-userid'] = userId
+      // Use the correct refresh endpoint — NOT getBaseUrl() which points to /login
+      const url = buildAuthApiUrl('/api/authentication/v1/auth/refresh')
+      if (import.meta.env.DEV) {
+        console.log('[AuthApiService] Calling refreshToken API:', { url })
       }
 
-      const response = await fetch(`${this.getBaseUrl()}/refresh`, {
+      const response = await fetch(url, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          refreshToken
+          refresh_token: refreshToken,
+          app_id: this.APP_ID
         })
       })
 
-      const data = await this.handleResponse<RefreshTokenResponse>(response)
+      const data = await this.handleResponse<any>(response)
 
-      // Validate response structure
-      if (!data.accessToken) {
-        throw new AuthenticationError('Invalid response from refresh token API')
+      // Parse response flexibly — API may return auth_token or accessToken
+      const accessToken = data.auth_token
+        || data.access_token
+        || data.accessToken
+        || data.token
+        || data.data?.auth_token
+        || data.data?.access_token
+        || data.data?.accessToken
+      const newRefreshToken = data.refresh_token
+        || data.refreshToken
+        || data.data?.refresh_token
+        || data.data?.refreshToken
+      const expiresIn = data.expires_in
+        || data.expiresIn
+        || data.data?.expires_in
+        || data.data?.expiresIn
+        || 3600
+      const tokenType = data.token_type || data.tokenType || data.data?.token_type || 'Bearer'
+
+      if (!accessToken) {
+        throw new AuthenticationError('Invalid response from refresh token API: missing access token')
       }
 
-      return data
+      // Decode new token for user context
+      let userData: RefreshTokenResponse['user'] | undefined
+      try {
+        const tokenParts = accessToken.split('.')
+        if (tokenParts.length === 3) {
+          const payload = tokenParts[1].replace(/-/g, '+').replace(/_/g, '/')
+          const decoded = JSON.parse(atob(payload))
+          const ucv = decoded?.ucv || {}
+          const firstName = ucv.firstname || ucv.firstName || ''
+          const lastName = ucv.lastname || ucv.lastName || ''
+          userData = {
+            id: String(ucv.id || decoded.sub || ''),
+            email: ucv.email || '',
+            name: firstName && lastName ? `${firstName} ${lastName}` : (ucv.name || firstName || ''),
+            organizationId: String(ucv.companyId || ucv.entity_guid?.replace('COM-', '') || ''),
+            branchId: String(ucv.groupId || ucv.desk_parent_fteid?.replace('COM-', '') || ''),
+            role: ucv.role_fteid || decoded.role || 'user',
+            permissions: ucv.permissions || []
+          }
+        }
+      } catch {
+        // Ignore decode errors for user data — token itself is still valid
+      }
+
+      const result: RefreshTokenResponse = {
+        accessToken,
+        refreshToken: newRefreshToken,
+        expiresIn: typeof expiresIn === 'number' ? expiresIn : parseInt(expiresIn, 10),
+        tokenType,
+        user: userData,
+      }
+
+      if (import.meta.env.DEV) {
+        console.log('[AuthApiService] Token refreshed successfully, new token length:', accessToken.length)
+      }
+
+      return result
     } catch (error) {
       if (error instanceof AuthenticationError) {
         throw error
       }
-      throw new AuthenticationError('Network error during token refresh')
+      throw new AuthenticationError(`Network error during token refresh: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
   }
 

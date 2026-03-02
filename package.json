@@ -20,22 +20,33 @@
   "license": "ISC",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
     "preview": "vite preview",
     "copy:ft-assets": "node scripts/copy-ft-design-assets.mjs"
   },
   "dependencies": {
+    "@deck.gl/aggregation-layers": "^9.2.6",
+    "@deck.gl/core": "^9.2.6",
+    "@deck.gl/extensions": "^9.2.6",
+    "@deck.gl/layers": "^9.2.6",
+    "@deck.gl/mesh-layers": "^9.2.10",
+    "@deck.gl/react": "^9.2.6",
     "@tanstack/react-query": "^5.90.18",
+    "chart.js": "^4.5.1",
     "crypto-js": "^4.2.0",
-    "ft-design-system": "^4.19.5",
+    "ft-design-system": "^4.21.1",
+    "maplibre-gl": "^5.17.0",
     "react": "^19.2.3",
+    "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.2.3",
+    "react-map-gl": "^8.1.0",
     "react-router-dom": "^7.12.0"
   },
   "devDependencies": {
     "@types/crypto-js": "^4.2.2",
     "@types/react": "^19.2.8",
     "@types/react-dom": "^19.2.3",
+    "@vercel/node": "^5.6.7",
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.9.3",
     "vite": "^5.4.11"

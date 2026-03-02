@@ -11,6 +11,7 @@ interface UseOrdersTableDataParams {
   globalFilters: GlobalFilters
   page?: number
   pageSize?: number
+  enabled?: boolean
 }
 
 interface UseOrdersTableDataResult {
@@ -31,6 +32,7 @@ export function useOrdersTableData({
   globalFilters,
   page = 1,
   pageSize = 1000,
+  enabled = true,
 }: UseOrdersTableDataParams): UseOrdersTableDataResult {
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [summary, setSummary] = useState<OrderSummary | null>(null)
@@ -91,8 +93,9 @@ export function useOrdersTableData({
   }
 
   useEffect(() => {
+    if (!enabled) return
     loadData()
-  }, [filterKey])
+  }, [filterKey, enabled])
 
   return {
     orders,

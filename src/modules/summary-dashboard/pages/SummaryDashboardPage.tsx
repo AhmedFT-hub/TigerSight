@@ -1,14 +1,20 @@
 import { useState, useCallback, useMemo, useEffect } from 'react'
-import { Typography, Row, Col, Spacer, Card, QuickFilters, QuickFilter, FilterOption, Loader } from 'ft-design-system'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Typography, Row, Col, Spacer, Card, Loader } from 'ft-design-system'
 import type { TabId, GlobalFilters } from '../types/metrics'
 import AppHeader from '../components/AppHeader'
 import TitleBar from '../components/TitleBar'
-import SegmentedTabs from '../components/SegmentedTabs'
-import TabControls, { type ViewMode, type PriorityFilter, type PrioritySelection } from '../components/TabControls'
+import type { ViewMode, PriorityFilter, PrioritySelection } from '../components/TabControls'
 import NewLifecycleBoard from '../components/NewLifecycleBoard'
 import OrdersTableView from '../components/OrdersTableView'
 import FilterPane from '../components/FilterPane'
 import OrderDetailsDrawer from '../components/OrderDetailsDrawer'
+import JourneyRiskDashboard from '../components/JourneyRiskDashboard'
+import JourneysMapView from '../components/JourneysMapView'
+import LiveJourneysWarRoom from '../components/WarRoom/LiveJourneysWarRoom'
+import CockpitDashboard from '../components/Cockpit/CockpitDashboard'
+import ExceptionCommandConsole from '../components/ExceptionConsole/ExceptionCommandConsole'
+import NetworkDashboard from '../components/Network/NetworkDashboard'
 import { useMetricsData } from '../data/useMetricsData'
 import { usePermissions } from '../hooks/usePermissions'
 import { useOrdersTableData } from '../hooks/useOrdersTableData'
@@ -17,7 +23,9 @@ import { useAppLoader } from '../../../AppLoaderContext'
 const ALL_TABS: { id: TabId; label: string }[] = [
   { id: 'orders', label: 'Orders' },
   { id: 'journeys', label: 'FTL' },
-  { id: 'shipments', label: 'PTL' },
+  { id: 'journeys-at-risk', label: 'Journeys At-Risk' },
+  { id: 'shipments', label: 'FTL' },
+  { id: 'ptl', label: 'PTL' },
   { id: 'invoices', label: 'Invoices' },
 ]
 
@@ -31,14 +39,87 @@ const getDefaultDateRange = () => {
 export default function SummaryDashboardPage() {
   const { availableTabs, canAccessTab } = usePermissions()
   const { setAppLoading } = useAppLoader()
-  const [hasInitialLoadCompleted, setHasInitialLoadCompleted] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  
+  // Check if this is the initial load after login (not a navigation from another internal route)
+  const isInitialLoad = useMemo(() => {
+    const hasLoadedBefore = sessionStorage.getItem('summary-dashboard-initial-load-completed')
+    const isFromInternalRoute = location.state?.from?.startsWith('/v10/')
+    return !hasLoadedBefore && !isFromInternalRoute
+  }, [location.state])
+  
+  const [hasInitialLoadCompleted, setHasInitialLoadCompleted] = useState(!isInitialLoad)
+  
   const tabs = useMemo(() => {
     return ALL_TABS.filter((tab) => canAccessTab(tab.id))
   }, [canAccessTab])
 
+  // Pulse secondary tabs: Orders, FTL (shipments), PTL (shown when Pulse is active)
+  const pulseSecondaryTabs = useMemo(() => {
+    return tabs.filter((tab) => tab.id === 'orders' || tab.id === 'shipments' || tab.id === 'ptl')
+  }, [tabs])
+
   const defaultTab = tabs[0]?.id || 'journeys'
-  const [activeTab, setActiveTab] = useState<TabId>(defaultTab)
-  const [viewMode, setViewMode] = useState<ViewMode>('grid')
+  const defaultPulseTab = pulseSecondaryTabs[0]?.id || 'orders'
+  
+  // Check if URL indicates tab. Active Journeys defaults to map (journeys); chip filter toggles to journeys-at-risk
+  const initialTab = useMemo(() => {
+    if (location.pathname === '/v10/journeys-at-risk' || location.pathname.startsWith('/v10/journeys-at-risk')) {
+      return 'journeys-at-risk' as TabId
+    }
+    const searchParams = new URLSearchParams(location.search)
+    const tabParam = searchParams.get('tab')
+    if (tabParam === 'war-room') return 'war-room' as TabId
+    if (tabParam === 'cockpit') return 'cockpit' as TabId
+    if (tabParam === 'exceptions') return 'exceptions' as TabId
+    if (tabParam === 'network') return 'network' as TabId
+    if (tabParam === 'journeys') return 'journeys' as TabId
+    if (tabParam === 'journeys-at-risk' && canAccessTab('journeys-at-risk')) return 'journeys-at-risk' as TabId
+    if (tabParam === 'orders' && canAccessTab('orders')) return 'orders' as TabId
+    if (tabParam === 'shipments' && canAccessTab('shipments')) return 'shipments' as TabId
+    if (tabParam === 'ptl' && canAccessTab('ptl')) return 'ptl' as TabId
+    // Default to exceptions tab
+    return 'exceptions' as TabId
+  }, [location.pathname, location.search, defaultTab, defaultPulseTab, pulseSecondaryTabs, canAccessTab])
+  
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab)
+  
+  // Update active tab when URL changes
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.search)
+    
+    if (location.pathname === '/v10/journeys-at-risk' || location.pathname.startsWith('/v10/journeys-at-risk')) {
+      setActiveTab('journeys-at-risk')
+    } else if (location.pathname === '/v10/summarydashboard' || location.pathname.startsWith('/v10/summarydashboard')) {
+      const tabParam = searchParams.get('tab')
+      if (tabParam === 'war-room') {
+        setActiveTab('war-room')
+      } else if (tabParam === 'cockpit') {
+        setActiveTab('cockpit')
+      } else if (tabParam === 'exceptions') {
+        setActiveTab('exceptions')
+      } else if (tabParam === 'network') {
+        setActiveTab('network')
+      } else if (tabParam === 'journeys') {
+        setActiveTab('journeys')
+      } else if (tabParam === 'journeys-at-risk' && canAccessTab('journeys-at-risk')) {
+        setActiveTab('journeys-at-risk')
+      } else if (tabParam === 'orders' && canAccessTab('orders')) {
+        setActiveTab('orders')
+      } else if (tabParam === 'shipments' && canAccessTab('shipments')) {
+        setActiveTab('shipments')
+      } else if (tabParam === 'ptl' && canAccessTab('ptl')) {
+        setActiveTab('ptl')
+      } else if (!tabParam) {
+        setActiveTab('exceptions')
+      }
+    }
+  }, [location.pathname, location.search, defaultTab, defaultPulseTab, pulseSecondaryTabs, activeTab, canAccessTab])
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    // Default to 'grid' for orders, 'grid' for journeys
+    return 'grid'
+  })
   const [priorityFilter, setPriorityFilter] = useState<PrioritySelection>([])
   const [selectedFilters, setSelectedFilters] = useState<Set<'inbound' | 'outbound' | 'ftl' | 'ptl' | 'delivery-delayed'>>(new Set())
   const [selectedOutboundOption, setSelectedOutboundOption] = useState<string | null>(null)
@@ -60,6 +141,12 @@ export default function SummaryDashboardPage() {
   const { tabData, isLoading, error, refetch } = useMetricsData(activeTab, globalFilters)
 
   useEffect(() => {
+    // Only show loader on true initial load (after login), not on navigation between tabs
+    if (!isInitialLoad) {
+      // Not initial load, skip loader logic
+      return
+    }
+
     if (!hasInitialLoadCompleted && isLoading) {
       setAppLoading(true)
       return
@@ -68,8 +155,10 @@ export default function SummaryDashboardPage() {
     if (!hasInitialLoadCompleted && !isLoading) {
       setHasInitialLoadCompleted(true)
       setAppLoading(false)
+      // Mark initial load as completed in session storage
+      sessionStorage.setItem('summary-dashboard-initial-load-completed', 'true')
     }
-  }, [hasInitialLoadCompleted, isLoading, setAppLoading])
+  }, [hasInitialLoadCompleted, isLoading, setAppLoading, isInitialLoad])
 
   // Fetch orders data for quick filter counts (only when orders tab is active)
   const { summary: ordersSummary } = useOrdersTableData({
@@ -78,15 +167,42 @@ export default function SummaryDashboardPage() {
     globalFilters,
     page: 1,
     pageSize: 1, // We only need the summary, not the actual orders
+    enabled: activeTab === 'orders',
   })
 
   const handleTabChange = useCallback((tabId: TabId) => {
     setActiveTab(tabId)
     setGlobalFilters((prev) => ({
       ...prev,
-      priority: tabId === 'shipments' && priorityFilter.length > 0 ? priorityFilter : undefined
+      priority: tabId === 'shipments' && priorityFilter.length > 0 ? priorityFilter : undefined,
+      shipmentTripType: tabId === 'shipments' ? prev.shipmentTripType : undefined
     }))
-  }, [priorityFilter])
+    
+    // Update URL when switching tabs (for module nav sync)
+    if (tabId === 'war-room') {
+      navigate('/v10/summarydashboard?tab=war-room', { replace: true })
+    } else if (tabId === 'cockpit') {
+      navigate('/v10/summarydashboard?tab=cockpit', { replace: true })
+    } else if (tabId === 'exceptions') {
+      navigate('/v10/summarydashboard?tab=exceptions', { replace: true })
+    } else if (tabId === 'network') {
+      navigate('/v10/summarydashboard?tab=network', { replace: true })
+    } else if (tabId === 'journeys-at-risk') {
+      navigate('/v10/summarydashboard?tab=journeys-at-risk', { replace: true })
+    } else if (tabId === 'journeys') {
+      navigate('/v10/summarydashboard?tab=journeys', { replace: true })
+    } else if (tabId === 'orders') {
+      navigate('/v10/summarydashboard?tab=orders', { replace: true })
+    } else if (tabId === 'shipments') {
+      navigate('/v10/summarydashboard?tab=shipments', { replace: true })
+    } else if (tabId === 'ptl') {
+      navigate('/v10/summarydashboard?tab=ptl', { replace: true })
+    } else if (location.pathname === '/v10/journeys-at-risk') {
+      navigate('/v10/summarydashboard', { replace: true })
+    } else if (tabId !== 'journeys' && new URLSearchParams(location.search).get('tab') === 'journeys') {
+      navigate('/v10/summarydashboard', { replace: true })
+    }
+  }, [priorityFilter, navigate, location.pathname])
 
   const handleFiltersChange = useCallback((filters: Partial<GlobalFilters>) => {
     setGlobalFilters((prev) => ({ ...prev, ...filters }))
@@ -228,12 +344,19 @@ export default function SummaryDashboardPage() {
   }
 
   return (
-    <div>
+    <>
       <AppHeader />
 
       <TitleBar
         globalFilters={globalFilters}
         onFiltersChange={handleFiltersChange}
+        pulseSecondaryTabs={(activeTab === 'orders' || activeTab === 'shipments' || activeTab === 'ptl') ? pulseSecondaryTabs : []}
+        activePulseTab={pulseSecondaryTabs.length > 0 && (activeTab === 'orders' || activeTab === 'shipments' || activeTab === 'ptl') ? activeTab : pulseSecondaryTabs[0]?.id}
+        onPulseTabChange={handleTabChange}
+        journeysAtRiskFilter={activeTab === 'journeys-at-risk'}
+        onJourneysAtRiskFilterChange={(showAtRisk) => handleTabChange(showAtRisk ? 'journeys-at-risk' : 'journeys')}
+        shipmentTripType={activeTab === 'shipments' ? globalFilters.shipmentTripType : undefined}
+        onShipmentTripTypeChange={(tripType) => handleFiltersChange({ shipmentTripType: tripType })}
       />
 
       <FilterPane
@@ -250,73 +373,28 @@ export default function SummaryDashboardPage() {
         onClose={handleCloseDrawer}
       />
 
-      <div style={{ padding: 'var(--spacing-x6) var(--spacing-x5)' }}>
-        <Row align="middle" justify="center" style={{ marginBottom: 'var(--spacing-x6)', flexWrap: 'nowrap', width: '100%' }}>
-          <Col style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'flex-start', width: 'fit-content', gap: 'var(--spacing-x4)', flexWrap: 'nowrap', maxWidth: '327px' }}>
-            <SegmentedTabs
-              tabs={tabs}
-              activeTab={activeTab}
-              onTabChange={handleTabChange}
-            />
-          </Col>
-          <Col style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', width: '100%', gap: '12px' }}>
-            {activeTab === 'orders' && (
-              <QuickFilters onFilterClick={handleQuickFilterClick}>
-                <QuickFilter 
-                  id="inbound" 
-                  label="Inbound" 
-                  count={quickFilterCounts.inbound}
-                  selected={selectedFilters.has('inbound')}
-                />
-                <QuickFilter 
-                  id="outbound" 
-                  label="Outbound" 
-                  count={quickFilterCounts.outbound}
-                  selected={selectedFilters.has('outbound')}
-                  selectedOption={selectedOutboundOption || undefined}
-                >
-                  <FilterOption 
-                    id="ftl" 
-                    label="FTL" 
-                    count={quickFilterCounts.ftl}
-                  />
-                  <FilterOption 
-                    id="ptl" 
-                    label="PTL" 
-                    count={quickFilterCounts.ptl}
-                  />
-                </QuickFilter>
-                <QuickFilter 
-                  id="delivery-delayed" 
-                  label="Delivery delayed" 
-                  count={quickFilterCounts.deliveryDelayed}
-                  type="warning"
-                  selected={selectedFilters.has('delivery-delayed')}
-                />
-              </QuickFilters>
-            )}
-            <TabControls
-              activeTab={activeTab}
-              viewMode={viewMode}
-              priorityFilter={priorityFilter}
-              tabData={tabData}
-              onViewModeChange={handleViewModeChange}
-              onPriorityFilterChange={handlePriorityFilterChange}
-              onFilterClick={handleFilterClick}
-            />
-          </Col>
-        </Row>
-
-
+      <div style={{ padding: 0, backgroundColor: '#000000', minHeight: 'calc(100vh - 140px)' }}>
         <Row>
           <Col span={24}>
-            {activeTab === 'orders' && viewMode === 'table' ? (
+            {activeTab === 'war-room' ? (
+              <LiveJourneysWarRoom />
+            ) : activeTab === 'cockpit' ? (
+              <CockpitDashboard />
+            ) : activeTab === 'exceptions' ? (
+              <ExceptionCommandConsole />
+            ) : activeTab === 'network' ? (
+              <NetworkDashboard />
+            ) : activeTab === 'journeys-at-risk' ? (
+              <JourneyRiskDashboard globalFilters={globalFilters} />
+            ) : activeTab === 'orders' && viewMode === 'table' ? (
               <OrdersTableView
                 selectedFilters={selectedFilters}
                 selectedOutboundOption={selectedOutboundOption}
                 globalFilters={globalFilters}
                 onOpenDetails={handleOpenOrderDetails}
               />
+            ) : activeTab === 'journeys' ? (
+              <JourneysMapView globalFilters={globalFilters} />
             ) : (
               <NewLifecycleBoard
                 tabData={tabData}
@@ -328,9 +406,7 @@ export default function SummaryDashboardPage() {
             )}
           </Col>
         </Row>
-
-
       </div>
-    </div>
+    </>
   )
 }

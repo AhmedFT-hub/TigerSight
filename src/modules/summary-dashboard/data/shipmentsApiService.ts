@@ -198,6 +198,11 @@ const fetchShipmentSpecificBucketSummary = async (
       })
     }
 
+    // Add trip type filter for FTL/PTL
+    if (globalFilters.shipmentTripType) {
+      params.append('trip_type', globalFilters.shipmentTripType.toUpperCase())
+    }
+
     const response = await ftTmsFetch(`${baseUrl}?${params.toString()}`)
     const data: ShipmentSpecificSummaryApiResponse = await response.json()
 
@@ -325,6 +330,11 @@ export const fetchShipmentMetricsFromAPI = async (globalFilters: GlobalFilters):
     globalFilters.priority.forEach((priority) => {
       params.append('priority', priority)
     })
+  }
+
+  // Add trip type filter for FTL/PTL (if API supports it)
+  if (globalFilters.shipmentTripType) {
+    params.append('trip_type', globalFilters.shipmentTripType.toUpperCase())
   }
 
   const url = `${baseUrl}?${params.toString()}`

@@ -6,8 +6,14 @@ import type { TabId } from '../types/metrics'
 const TAB_PERMISSION_MAP: Record<TabId, string[]> = {
   orders: ['view_orders', 'orders.view'],
   journeys: ['view_journeys', 'journeys.view'],
+  'journeys-at-risk': ['view_journeys', 'journeys.view'],
   shipments: ['view_shipments', 'shipments.view'],
+  ptl: ['view_shipments', 'shipments.view'],
   invoices: ['view_invoices', 'invoices.view'],
+  'war-room': [],
+  cockpit: [],
+  exceptions: [],
+  network: ['view_journeys', 'journeys.view'],
 }
 
 /**

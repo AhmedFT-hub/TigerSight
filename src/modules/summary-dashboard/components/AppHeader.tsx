@@ -141,7 +141,6 @@ export default function AppHeader() {
     ? {
         name: userName,
         role: userRole,
-        // Try multiple prop names to see which one works
         location: branchName || undefined,
         branch: branchName || undefined,
         branchName: branchName || undefined,

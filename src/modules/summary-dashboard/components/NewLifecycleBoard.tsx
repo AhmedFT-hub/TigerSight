@@ -23,7 +23,7 @@ interface SectionState {
   exceptions: boolean
 }
 
-const thinBorder = 'calc(var(--spacing-x1) / 4) solid var(--border-primary)'
+const thinBorder = 'calc(var(--spacing-x1) / 4) solid #1a1a1a'
 
 // Group metrics by groupKey for universal sub-section support
 interface MetricGroup {
@@ -154,7 +154,7 @@ function SectionToggle({
       display: 'flex',
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: 'var(--bg-primary)',
+      backgroundColor: '#000000',
       borderBottom: thinBorder
     }}>
       <Button
@@ -196,7 +196,7 @@ function HeaderRow({
     <div style={{
       display: 'flex',
       borderBottom: thinBorder,
-      backgroundColor: 'var(--bg-primary)'
+      backgroundColor: '#000000'
     }}>
       {stages.map((stage, index) => {
         const iconName = getStageIcon(stage.title)
@@ -314,7 +314,7 @@ function MilestonesRow({
                 padding: 'var(--spacing-x3)',
                 borderRadius: 'var(--radius-md)',
                 border: thinBorder,
-                backgroundColor: 'var(--bg-secondary)',
+                backgroundColor: '#0a0a0a',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 'var(--spacing-x2)'
@@ -334,7 +334,7 @@ function MilestonesRow({
                     {isGrouped && groupIdx > 0 && (
                       <div style={{
                         height: '1px',
-                        backgroundColor: 'var(--border-secondary)',
+                        backgroundColor: '#1a1a1a',
                         marginTop: 'var(--spacing-x4)',
                         marginBottom: 'var(--spacing-x4)'
                       }} />

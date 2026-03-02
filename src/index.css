@@ -1,4 +1,130 @@
-/* FT Design System base styles only */
+/* ─── Theme variables ─── */
+
+:root {
+  /* New theme tokens — light */
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #2563eb;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #3b82f6;
+  --chart-1: #f16a50;
+  --chart-2: #299d82;
+  --chart-3: #253c48;
+  --chart-4: #f1c26d;
+  --chart-5: #f99d58;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #3f3f46;
+  --sidebar-primary: #18181b;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #f4f4f5;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #3b82f6;
+  --font-sans: Geist, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4", serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --radius: 0.5rem;
+  --shadow-2xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-xs: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+
+  /* Backward-compatible aliases — light */
+  --bg-primary: var(--background);
+  --bg-secondary: var(--card);
+  --bg-tertiary: var(--muted);
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --text-primary: var(--foreground);
+  --text-secondary: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-secondary: var(--muted-foreground);
+  --color-tertiary: #a1a1aa;
+  --border-primary: var(--border);
+  --border-secondary: var(--input);
+  --border-muted: rgba(0, 0, 0, 0.06);
+  --primary-500: var(--primary);
+}
+
+html.dark {
+  /* New theme tokens — dark (pure black)
+     Using html.dark for higher specificity than :root
+     so ft-design-system's dynamic cssVariables don't override */
+  --background: #000000;
+  --foreground: #f4f4f5;
+  --card: #000000;
+  --card-foreground: #fafafa;
+  --popover: #000000;
+  --popover-foreground: #fafafa;
+  --primary: #2563eb;
+  --primary-foreground: #18181b;
+  --secondary: #141414;
+  --secondary-foreground: #fafafa;
+  --muted: #0a0a0a;
+  --muted-foreground: #a1a1aa;
+  --accent: #141414;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1a1a1a;
+  --input: #1a1a1a;
+  --ring: #3b82f6;
+  --chart-1: #265dd9;
+  --chart-2: #2eaf80;
+  --chart-3: #f28526;
+  --chart-4: #b052e0;
+  --chart-5: #e82669;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #f4f4f5;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #141414;
+  --sidebar-accent-foreground: #f4f4f5;
+  --sidebar-border: #1a1a1a;
+  --sidebar-ring: #3b82f6;
+  --shadow-2xs: 0 1px 2px 0 rgb(255 255 255 / 0.05);
+  --shadow-xs: 0 1px 3px 0 rgb(0 0 0 / 0.5), 0 1px 2px -1px rgb(0 0 0 / 0.5);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.5), 0 1px 2px -1px rgb(0 0 0 / 0.5);
+  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.75);
+
+  /* Backward-compatible aliases — dark */
+  --bg-primary: #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-tertiary: #141414;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --color-primary: #3b82f6;
+  --color-secondary: #a1a1aa;
+  --color-tertiary: #71717a;
+  --border-primary: #1a1a1a;
+  --border-secondary: #1a1a1a;
+  --border-muted: rgba(255, 255, 255, 0.08);
+  --primary-500: #3b82f6;
+}
 
 html, body, #root {
   height: 100%;
@@ -11,8 +137,23 @@ body {
   font-family: var(--font-family-primary, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color: var(--text-primary);
-  background-color: var(--bg-primary);
+  color: #f4f4f5;
+  background-color: #000000;
+}
+
+/* Global dark theme enforcement for ft-design-system components */
+/* Force all bg-[var(--bg-*)] Tailwind classes to resolve to black */
+html.dark .bg-\[var\(--bg-secondary\)\] {
+  background-color: #000000 !important;
+}
+html.dark .bg-\[var\(--bg-primary\)\] {
+  background-color: #000000 !important;
+}
+html.dark .bg-\[var\(--bg-tertiary\)\] {
+  background-color: #141414 !important;
+}
+html.dark .border-\[var\(--border-primary\)\] {
+  border-color: #1a1a1a !important;
 }
 
 /* Component-specific overrides for FT Design System integration */
@@ -257,12 +398,13 @@ p.font-sans.text-sm-rem.font-normal[style*="font-size"][style*="var(--font-size-
   padding-right: 12px !important;
 }
 
-/* AppHeader height override */
-/* Targets the header element inside AppHeader component */
-/* Changes height from 56px to 64px */
-/* Changes width from 812px to 100% (full viewport width) */
-/* Uses viewport width to break out of constrained parent containers */
-/* Sets high z-index to ensure header and its dropdowns appear above TitleBar and other content */
+/* AppHeader — hide first icon (flame) in left icon group (browser preview change) */
+header > div:nth-child(2) > div > div:first-child {
+  display: none !important;
+}
+
+/* AppHeader dark theme + layout override */
+header,
 header.bg-\[var\(--bg-secondary\)\] {
   height: 64px !important;
   width: 100vw !important;
@@ -274,16 +416,91 @@ header.bg-\[var\(--bg-secondary\)\] {
   margin-left: 0 !important;
   margin-right: 0 !important;
   z-index: 10000 !important;
+  background-color: #000000 !important;
+  border-bottom: 1px solid #1a1a1a !important;
 }
 
-/* UserProfileDropdown z-index fix */
-/* Ensures the user profile dropdown appears above TitleBar, date picker, and other UI elements */
-/* Must be higher than datepicker portal (9999) and other dropdowns */
-/* Targets dropdowns inside header - using multiple selectors for better coverage */
+/* AppHeader — force all children to use black bg variable */
+header *,
+header.bg-\[var\(--bg-secondary\)\] * {
+  --bg-secondary: #000000;
+  --bg-primary: #000000;
+  --border-primary: #1a1a1a;
+}
+
+/* Force bg-[var(...)] Tailwind classes inside header to black */
+header .bg-\[var\(--bg-secondary\)\],
+header .bg-\[var\(--bg-primary\)\],
+header [class*="bg-\[var(--bg"] {
+  background-color: #000000 !important;
+}
+
+header div[class*="border"] {
+  border-color: #1a1a1a !important;
+}
+
+header p,
+header span:not(.icon):not([class*="bg-"]),
+header h1,
+header h2,
+header h3,
+header.bg-\[var\(--bg-secondary\)\] p,
+header.bg-\[var\(--bg-secondary\)\] span:not(.icon):not([class*="bg-"]),
+header.bg-\[var\(--bg-secondary\)\] h1,
+header.bg-\[var\(--bg-secondary\)\] h2,
+header.bg-\[var\(--bg-secondary\)\] h3 {
+  color: #f4f4f5 !important;
+}
+
+header svg:not([class*="logo"]),
+header.bg-\[var\(--bg-secondary\)\] svg:not([class*="logo"]) {
+  color: #a1a1aa !important;
+}
+
+header svg path,
+header.bg-\[var\(--bg-secondary\)\] svg path {
+  fill: currentColor;
+}
+
+/* AppHeader icon hover circles — dark variant */
+header div.rounded-full,
+header.bg-\[var\(--bg-secondary\)\] div.rounded-full {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+header div.rounded-full:hover,
+header.bg-\[var\(--bg-secondary\)\] div.rounded-full:hover {
+  background-color: #1a1a1a !important;
+}
+
+/* UserProfile container — reduce height */
+header div.bg-\[var\(--bg-primary\)\].box-border.content-stretch.flex.items-center[class*="rounded"][class*="gap"][class*="p-\[var"] {
+  padding: 4px 8px !important;
+  height: 40px !important;
+}
+
+/* UserProfileDropdown z-index + dark theme */
 header div.bg-\[var\(--bg-primary\)\].flex.flex-col.items-center.overflow-hidden,
 header > div > div.relative > div.bg-\[var\(--bg-primary\)\],
 header div.relative.inline-flex.w-fit > div.bg-\[var\(--bg-primary\)\] {
   z-index: 10001 !important;
+  background-color: #0a0a0a !important;
+  border: 1px solid #1a1a1a !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+}
+
+header div.bg-\[var\(--bg-primary\)\] p,
+header div.bg-\[var\(--bg-primary\)\] span,
+header div.bg-\[var\(--bg-primary\)\] button {
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+
+header div.bg-\[var\(--bg-primary\)\] button.bg-\[var\(--bg-primary\)\] {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+header div.bg-\[var\(--bg-primary\)\] button.bg-\[var\(--bg-primary\)\]:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* Ensure any absolute positioned element in header dropdown container has high z-index */
@@ -334,8 +551,7 @@ header div.bg-\[var\(--bg-primary\)\] button.bg-\[var\(--bg-primary\)\].box-bord
 }
 
 /* TitleBar z-index - ensure it's below the header */
-/* Targets the TitleBar container div that comes after the header */
-div[style*="backgroundColor: var(--bg-primary)"][style*="padding: var(--spacing-x5)"] {
+div[style*="backgroundColor"][style*="padding: var(--spacing-x5)"] {
   position: relative !important;
   z-index: 1 !important;
 }
@@ -349,14 +565,10 @@ header svg {
   display: flex !important;
 }
 
-/* AppHeader icon container padding override */
+/* AppHeader — hide grid icon (browser preview change: element removed) */
 /* Targets the div with rounded-full and w-10 h-10 classes inside AppHeader */
-/* Changes padding from 14px (p-4) to 8px */
 header div.rounded-full.w-10.h-10 {
-  padding-top: 8px !important;
-  padding-bottom: 8px !important;
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+  display: none !important;
 }
 
 /* AvatarFallback span padding override */
@@ -433,7 +645,7 @@ header span.flex.items-center.justify-center.font-medium {
 .ft-auth-progress {
   width: 100%;
   height: 6px;
-  background: var(--border-muted, #e5e7eb);
+  background: var(--border-muted);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -441,7 +653,7 @@ header span.flex.items-center.justify-center.font-medium {
 .ft-auth-progress__bar {
   width: 0%;
   height: 100%;
-  background: var(--primary, #1d4ed8);
+  background: var(--primary);
   animation: ft-auth-progress-fill 3s linear forwards;
 }
 
@@ -460,6 +672,10 @@ header span.flex.items-center.justify-center.font-medium {
 /* Targets the div.flex container inside Calendar component (main flex container) */
 /* Adds gap: 16px to the flex container */
 /* Based on element path: div#datepicker-portal-container > div.fixed z-[9999] > div.bg-[var(--bg-primary)]... > div.flex */
+#datepicker-portal-container div.fixed > div,
+#datepicker-portal-container div.bg-\[var\(--bg-primary\)\] {
+  background-color: var(--bg-secondary) !important;
+}
 #datepicker-portal-container div.fixed > div > div.flex:not(.flex-col) {
   gap: 16px !important;
 }
@@ -505,3 +721,60 @@ header span.flex.items-center.justify-center.font-medium {
 svg[width="14"][height="14"] {
   color: var(--color-secondary) !important;
 }
+
+/* SegmentedTabItem span width override */
+/* Targets the span element inside SegmentedTabItem component */
+/* Changes width from 89.4688px to fit-content */
+/* This ensures the tab label text doesn't have a fixed width constraint */
+/* Prevents text wrapping so labels stay on one line */
+/* Targets buttons with specific SegmentedTabItem classes: flex, items-center, justify-center, h-[32px], rounded */
+div[class*="bg-[var(--bg-secondary)]"][class*="rounded"] button[class*="flex"][class*="items-center"][class*="justify-center"][class*="h-[32px]"] > span {
+  width: fit-content !important;
+  white-space: nowrap !important;
+}
+
+/* DeckGL view-default-view positioning */
+/* Targets the div#view-default-view element created by DeckGL */
+/* Ensure map fills its container properly */
+div#deckgl-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+div#deckgl-wrapper > div#view-default-view,
+div#view-default-view[style*="position: absolute"],
+div#view-default-view {
+  left: 0px !important;
+  top: 0px !important;
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute !important;
+}
+
+/* Beacon animation for red markers on map */
+/* Creates a pulsing ripple effect around red vehicle markers */
+@keyframes beacon-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(2);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+/* Target red markers in DeckGL scatterplot layer */
+/* Note: DeckGL renders markers as canvas elements, so we use a custom approach */
+/* We'll add beacon effect via DeckGL's custom layer or overlay divs */
+
+/* Orbital graph animations */
+@keyframes orbital-pulse { 0%,100% { opacity:1 } 50% { opacity:0.5 } }
+@keyframes orbital-ping { 75%,100% { transform:scale(2); opacity:0 } }
+@keyframes orbital-spin { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }

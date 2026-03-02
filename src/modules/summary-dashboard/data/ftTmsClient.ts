@@ -2,6 +2,7 @@ import { TokenManager, type UserContext } from '../auth/tokenManager'
 import { AuthApiService, AuthenticationError, PermissionError, authUtils } from '../auth/authApiService'
 
 const DEFAULT_BASE_URL = '/__ft_tms'
+const PROD_PROXY_BASE_URL = '/api/ft-tms'
 
 const normalizeBaseUrl = (baseUrl: string) => baseUrl.replace(/\/+$/, '')
 
@@ -59,7 +60,7 @@ export const buildFtTmsUrl = (pathOrUrl: string) => {
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
     return pathOrUrl
   }
-  if (pathOrUrl.startsWith(DEFAULT_BASE_URL)) {
+  if (pathOrUrl.startsWith(DEFAULT_BASE_URL) || pathOrUrl.startsWith(PROD_PROXY_BASE_URL)) {
     return pathOrUrl
   }
 
