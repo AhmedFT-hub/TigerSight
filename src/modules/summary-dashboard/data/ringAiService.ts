@@ -153,7 +153,7 @@ export async function triggerAiCall(request: TriggerCallRequest): Promise<Trigge
       },
       call_time: {
         call_start_time: '00:00',
-        call_end_time: '23:00',
+        call_end_time: '23:59',
         timezone: 'Asia/Kolkata',
       },
     },
