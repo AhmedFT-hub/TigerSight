@@ -20,9 +20,27 @@ const DARK_MAP_STYLE = {
       tileSize: 256,
       attribution: '',
     },
+    'openfreemap': {
+      type: 'vector' as const,
+      url: 'https://tiles.openfreemap.org/planet',
+    },
   },
   layers: [
     { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
+    {
+      id: '3d-buildings',
+      source: 'openfreemap',
+      'source-layer': 'building',
+      type: 'fill-extrusion' as const,
+      minzoom: 15,
+      filter: ['!=', ['get', 'hide_3d'], true],
+      paint: {
+        'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'render_height'], 0, '#1a1a2e', 200, '#2d2b55', 400, '#3a3578'],
+        'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, ['*', ['get', 'render_height'], 3]],
+        'fill-extrusion-base': ['case', ['>=', ['get', 'zoom'], 16], ['get', 'render_min_height'], 0],
+        'fill-extrusion-opacity': 0.7,
+      },
+    },
   ],
 }
 
