@@ -52,29 +52,48 @@ const INITIAL_VIEW = {
   pitch: 0,
   bearing: 0,
   minZoom: 3,
-  maxZoom: 15,
+  maxZoom: 18,
 }
 
-function buildMapStyle(isDark: boolean) {
+function buildMapStyle(isDark: boolean, show3dBuildings: boolean) {
   const variant = isDark ? 'dark_all' : 'light_all'
-  return {
-    version: 8 as const,
-    sources: {
-      'raster-tiles': {
-        type: 'raster' as const,
-        tiles: [
-          `https://a.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
-          `https://b.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
-          `https://c.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
-        ],
-        tileSize: 256,
-        attribution: '',
-      },
+  const sources: Record<string, any> = {
+    'raster-tiles': {
+      type: 'raster',
+      tiles: [
+        `https://a.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
+        `https://b.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
+        `https://c.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
+      ],
+      tileSize: 256,
+      attribution: '',
     },
-    layers: [
-      { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
-    ],
   }
+  const layers: any[] = [
+    { id: 'base-tiles', type: 'raster', source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
+  ]
+
+  if (show3dBuildings) {
+    sources['openmaptiles'] = {
+      type: 'vector',
+      url: 'https://api.maptiler.com/tiles/v3/tiles.json?key=FbIqqkFPygJJTVjJRkvF',
+    }
+    layers.push({
+      id: '3d-buildings',
+      source: 'openmaptiles',
+      'source-layer': 'building',
+      type: 'fill-extrusion',
+      minzoom: 14,
+      paint: {
+        'fill-extrusion-color': isDark ? '#1a1a2e' : '#ddd',
+        'fill-extrusion-height': ['get', 'render_height'],
+        'fill-extrusion-base': ['get', 'render_min_height'],
+        'fill-extrusion-opacity': isDark ? 0.7 : 0.5,
+      },
+    })
+  }
+
+  return { version: 8 as const, sources, layers }
 }
 
 // FT DS-derived severity colors: danger family for critical/high, warning for medium, neutral for low
@@ -364,7 +383,7 @@ export default function ExceptionNetworkMap({
   tigerSightActive = false,
 }: ExceptionNetworkMapProps) {
   const { isDark } = useTheme()
-  const MAP_STYLE = useMemo(() => buildMapStyle(isDark), [isDark])
+  const MAP_STYLE = useMemo(() => buildMapStyle(isDark, show3dBuildings), [isDark, show3dBuildings])
   const [webglReady, setWebglReady] = useState(false)
   const showHeatmap = true
   const showVehicles = true
@@ -374,6 +393,7 @@ export default function ExceptionNetworkMap({
   const [alertTooltip, setAlertTooltip] = useState<{ x: number; y: number; alert: JourneyAlert; kind: 'stoppage' | 'deviation' | 'transit_delay' } | null>(null)
   const [showTooltips, setShowTooltips] = useState(true)
   const [use3dTruck, setUse3dTruck] = useState(true)
+  const [show3dBuildings, setShow3dBuildings] = useState(false)
   const [showMapControls, setShowMapControls] = useState(false)
   const mapControlsRef = useRef<HTMLDivElement>(null)
   const pulseRef = useRef(0)
@@ -3196,7 +3216,7 @@ export default function ExceptionNetworkMap({
             </div>
 
             {/* Toggle: 3D Truck */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
               <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Truck</span>
               <button
                 onClick={() => setUse3dTruck(prev => !prev)}
@@ -3210,6 +3230,27 @@ export default function ExceptionNetworkMap({
                   width: 16, height: 16, borderRadius: '50%', background: '#fff',
                   position: 'absolute', top: 2,
                   left: use3dTruck ? 18 : 2,
+                  transition: 'left 0.2s',
+                  boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                }} />
+              </button>
+            </div>
+
+            {/* Toggle: 3D Buildings */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Buildings</span>
+              <button
+                onClick={() => setShow3dBuildings(prev => !prev)}
+                style={{
+                  width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer',
+                  background: show3dBuildings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)',
+                  position: 'relative', transition: 'background 0.2s',
+                }}
+              >
+                <div style={{
+                  width: 16, height: 16, borderRadius: '50%', background: '#fff',
+                  position: 'absolute', top: 2,
+                  left: show3dBuildings ? 18 : 2,
                   transition: 'left 0.2s',
                   boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                 }} />
