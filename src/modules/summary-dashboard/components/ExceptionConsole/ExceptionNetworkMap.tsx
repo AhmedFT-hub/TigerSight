@@ -76,7 +76,8 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean) {
   if (show3dBuildings) {
     sources['openmaptiles'] = {
       type: 'vector',
-      url: 'https://api.maptiler.com/tiles/v3/tiles.json?key=FbIqqkFPygJJTVjJRkvF',
+      tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'],
+      maxzoom: 14,
     }
     layers.push({
       id: '3d-buildings',
@@ -86,8 +87,8 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean) {
       minzoom: 14,
       paint: {
         'fill-extrusion-color': isDark ? '#1a1a2e' : '#ddd',
-        'fill-extrusion-height': ['get', 'render_height'],
-        'fill-extrusion-base': ['get', 'render_min_height'],
+        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': isDark ? 0.7 : 0.5,
       },
     })
