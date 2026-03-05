@@ -2,6 +2,7 @@ import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
 import { getCompanyInfo } from './companyApiService'
 import { getPlaceById, getLatLngFromPlace } from './placeApiService'
 import { clampLngLatToIndia, type NetworkConsignee } from './networkData'
+import { persistentCache, CacheTTL } from './apiCache'
 
 export interface ConsigneeOption {
   value: string
@@ -23,38 +24,65 @@ export interface ConsigneeApiResponse {
   size: number
 }
 
+/** Concurrency-limited Promise.all — runs at most `limit` promises at a time. */
+async function parallelLimit<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const results: T[] = []
+  let idx = 0
+  const run = async () => {
+    while (idx < tasks.length) {
+      const i = idx++
+      results[i] = await tasks[i]()
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, () => run()))
+  return results
+}
+
+/** Fetch raw consignee partners from API (cached 2hr in localStorage). */
+const fetchConsigneePartnersRaw = async (): Promise<ConsigneeApiResponse['data']> => {
+  return persistentCache.dedup<ConsigneeApiResponse['data']>(
+    'consignee:partners:raw',
+    CacheTTL.MASTER_CONSIGNEES,
+    async () => {
+      const companyInfo = await getCompanyInfo()
+      if (!companyInfo) return []
+
+      const baseUrl = buildFtTmsUrl('/api/eqs/v1/company/partners')
+      const params = new URLSearchParams({
+        parent_fteid: companyInfo.fteid,
+        filter: JSON.stringify({ partner_type: 'CEE' }),
+        sort: '-updated_at',
+        page: '1',
+        size: '100',
+        q: ''
+      })
+
+      const response = await ftTmsFetch(`${baseUrl}?${params}`)
+      const result: ConsigneeApiResponse = await response.json()
+      if (!result.success || !result.data) return []
+      return result.data
+    }
+  )
+}
+
 /**
  * Fetch consignee partners (CEE) with locations from the place API for the Network map.
- * Resolves each partner's place_fteid via getPlaceById; uses place lat, lng, geofence.
- * Calls onConsignee(consignee) as soon as each location is resolved so the map can plot incrementally.
+ * Resolves place coordinates in parallel (6 concurrent). Cached in localStorage (2hr).
  */
 export const fetchConsigneesWithLocations = async (
   onConsignee?: (consignee: NetworkConsignee) => void
 ): Promise<NetworkConsignee[]> => {
+  // Check persistent cache for resolved locations
+  const cached = persistentCache.get<NetworkConsignee[]>('consignee:locations')
+  if (cached && cached.length > 0) {
+    cached.forEach(c => onConsignee?.(c))
+    return cached
+  }
+
   try {
-    const companyInfo = await getCompanyInfo()
-    if (!companyInfo) {
-      return []
-    }
+    const rawConsignees = await fetchConsigneePartnersRaw()
+    if (rawConsignees.length === 0) return []
 
-    const baseUrl = buildFtTmsUrl('/api/eqs/v1/company/partners')
-    const params = new URLSearchParams({
-      parent_fteid: companyInfo.fteid,
-      filter: JSON.stringify({ partner_type: 'CEE' }),
-      sort: '-updated_at',
-      page: '1',
-      size: '100',
-      q: ''
-    })
-
-    const response = await ftTmsFetch(`${baseUrl}?${params}`)
-    const result: ConsigneeApiResponse = await response.json()
-
-    if (!result.success || !result.data || result.data.length === 0) {
-      return []
-    }
-
-    const rawConsignees = result.data
     const filteredConsignees = rawConsignees.filter((consignee) => {
       if (consignee.is_active === true) return true
       const status = String(consignee.status || '').toLowerCase()
@@ -63,30 +91,38 @@ export const fetchConsigneesWithLocations = async (
     })
     const list = filteredConsignees.length > 0 ? filteredConsignees : rawConsignees
 
+    // Resolve coordinates in parallel (6 concurrent to avoid overwhelming API)
     const withLocations: NetworkConsignee[] = []
-    for (const p of list) {
-      const placeFteid = p.place_fteid || null
-      if (!placeFteid) continue
-      const place = await getPlaceById(placeFteid)
-      const coords = getLatLngFromPlace(place ?? null)
-      if (!coords) continue
-      const [lng, lat] = clampLngLatToIndia(coords.lng, coords.lat)
-      const geofence = place && typeof place.geofence === 'number' ? place.geofence : undefined
-      const id = p.fteid
-      const consignee: NetworkConsignee = {
-        id,
-        name: p.name || id,
-        city: p.name || id,
-        longitude: lng,
-        latitude: lat,
-        facilityId: id,
-        activeShipments: 0,
-        delayRisk: 'low',
-        avgTransitTimeHours: 0,
-        ...(geofence != null && { geofence }),
-      }
-      withLocations.push(consignee)
-      onConsignee?.(consignee)
+    const tasks = list
+      .filter(p => p.place_fteid)
+      .map(p => async () => {
+        const place = await getPlaceById(p.place_fteid!)
+        const coords = getLatLngFromPlace(place ?? null)
+        if (!coords) return null
+        const [lng, lat] = clampLngLatToIndia(coords.lng, coords.lat)
+        const geofence = place && typeof place.geofence === 'number' ? place.geofence : undefined
+        const consignee: NetworkConsignee = {
+          id: p.fteid,
+          name: p.name || p.fteid,
+          city: p.name || p.fteid,
+          longitude: lng,
+          latitude: lat,
+          facilityId: p.fteid,
+          activeShipments: 0,
+          delayRisk: 'low',
+          avgTransitTimeHours: 0,
+          ...(geofence != null && { geofence }),
+        }
+        withLocations.push(consignee)
+        onConsignee?.(consignee)
+        return consignee
+      })
+
+    await parallelLimit(tasks, 6)
+
+    // Persist resolved locations
+    if (withLocations.length > 0) {
+      persistentCache.set('consignee:locations', withLocations, CacheTTL.MASTER_CONSIGNEES)
     }
     return withLocations
   } catch (error) {
@@ -96,49 +132,22 @@ export const fetchConsigneesWithLocations = async (
 }
 
 export const fetchConsignees = async (): Promise<ConsigneeOption[]> => {
-  try {
-    const companyInfo = await getCompanyInfo()
-    if (!companyInfo) {
-      throw new Error('No company info available for consignee fetch')
-    }
-
-    const baseUrl = buildFtTmsUrl('/api/eqs/v1/company/partners')
-    const params = new URLSearchParams({
-      parent_fteid: companyInfo.fteid,
-      filter: JSON.stringify({ partner_type: 'CEE' }),
-      sort: '-updated_at',
-      page: '1',
-      size: '100',
-      q: ''
-    })
-
-    const response = await ftTmsFetch(`${baseUrl}?${params}`)
-    const result: ConsigneeApiResponse = await response.json()
-
-    if (!result.success || !result.data) {
-      throw new Error('API returned empty consignee data')
-    }
-
-    const rawConsignees = result.data
-    const filteredConsignees = rawConsignees.filter((consignee) => {
-      if (consignee.is_active === true) return true
-      const status = String(consignee.status || '').toLowerCase()
-      if (status === 'active') return true
-      // If the API doesn't provide status fields, keep the record.
-      return !consignee.status && typeof consignee.is_active !== 'boolean'
-    })
-
-    const finalConsignees = filteredConsignees.length > 0 ? filteredConsignees : rawConsignees
-    if (import.meta.env.DEV && filteredConsignees.length === 0 && rawConsignees.length > 0) {
-      console.warn('[fetchConsignees] No active status found; falling back to all consignees')
-    }
-
-    return finalConsignees.map((consignee) => ({
-      value: consignee.fteid,
-      label: consignee.name
-    }))
-  } catch (error) {
-    console.error('Error fetching consignees:', error)
-    throw error
+  const rawConsignees = await fetchConsigneePartnersRaw()
+  if (rawConsignees.length === 0) {
+    throw new Error('API returned empty consignee data')
   }
+
+  const filteredConsignees = rawConsignees.filter((consignee) => {
+    if (consignee.is_active === true) return true
+    const status = String(consignee.status || '').toLowerCase()
+    if (status === 'active') return true
+    return !consignee.status && typeof consignee.is_active !== 'boolean'
+  })
+
+  const finalConsignees = filteredConsignees.length > 0 ? filteredConsignees : rawConsignees
+
+  return finalConsignees.map((consignee) => ({
+    value: consignee.fteid,
+    label: consignee.name
+  }))
 }

@@ -1,19 +1,23 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import Redis from 'ioredis'
 
-const callResults = new Map<string, { payload: unknown; receivedAt: number }>()
+const KEY_PREFIX = 'ringg_call:'
+const TTL_SECONDS = 30 * 60 // 30 minutes
 
-const MAX_AGE_MS = 30 * 60 * 1000 // 30 minutes
+let redis: Redis | null = null
 
-function pruneOldEntries() {
-  const now = Date.now()
-  for (const [key, value] of callResults) {
-    if (now - value.receivedAt > MAX_AGE_MS) {
-      callResults.delete(key)
-    }
+function getRedis(): Redis {
+  if (!redis) {
+    redis = new Redis(process.env.REDIS_URL!, {
+      maxRetriesPerRequest: 1,
+      connectTimeout: 5000,
+      lazyConnect: true,
+    })
   }
+  return redis
 }
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
@@ -22,6 +26,9 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).end()
   }
 
+  const db = getRedis()
+
+  // POST — Ringg sends call result here
   if (req.method === 'POST') {
     const body = req.body
     const callId =
@@ -31,18 +38,33 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
       body?.data?.callId
 
     if (!callId) {
-      console.warn('[ringg-webhook] POST received without call_id:', JSON.stringify(body).slice(0, 500))
+      console.warn('[ringg-webhook] POST without call_id:', JSON.stringify(body).slice(0, 500))
       return res.status(200).json({ status: 'received', warning: 'no call_id found' })
     }
 
-    callResults.set(callId, { payload: body, receivedAt: Date.now() })
-    console.log(`[ringg-webhook] Stored result for call_id=${callId}`)
+    // Merge with existing data so call_completed + analysis webhooks combine
+    const existing = await db.get(`${KEY_PREFIX}${callId}`)
+    let merged = body
+    if (existing) {
+      try {
+        const prev = JSON.parse(existing)
+        merged = { ...prev, ...body }
+      } catch { /* use body as-is */ }
+    }
 
-    pruneOldEntries()
+    // Track which webhook events we've received
+    const eventType = body?.event_type || body?.type || 'unknown'
+    const receivedEvents: string[] = merged._received_events || []
+    if (!receivedEvents.includes(eventType)) receivedEvents.push(eventType)
+    merged._received_events = receivedEvents
+
+    await db.set(`${KEY_PREFIX}${callId}`, JSON.stringify(merged), 'EX', TTL_SECONDS)
+    console.log(`[ringg-webhook] Stored ${eventType} for call_id=${callId} (events: ${receivedEvents.join(', ')})`)
 
     return res.status(200).json({ status: 'received', call_id: callId })
   }
 
+  // GET — Frontend polls for call result
   if (req.method === 'GET') {
     const callId = req.query.call_id as string
 
@@ -50,17 +72,23 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'call_id query parameter is required' })
     }
 
-    const entry = callResults.get(callId)
+    const raw = await db.get(`${KEY_PREFIX}${callId}`)
 
-    if (!entry) {
+    if (!raw) {
       return res.status(200).json({ status: 'pending', call_id: callId })
     }
+
+    const payload = JSON.parse(raw)
+    const receivedEvents: string[] = payload._received_events || []
+    const hasAnalysis = receivedEvents.includes('client_analysis_completed') ||
+                        receivedEvents.includes('platform_analysis_completed') ||
+                        payload.analysis_data != null
 
     return res.status(200).json({
       status: 'completed',
       call_id: callId,
-      data: entry.payload,
-      received_at: new Date(entry.receivedAt).toISOString(),
+      data: payload,
+      has_analysis: hasAnalysis,
     })
   }
 

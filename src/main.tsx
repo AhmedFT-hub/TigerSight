@@ -7,6 +7,7 @@ import 'ft-design-system/styles.css'
 import App from './App'
 import './index.css'
 import { AuthProvider } from './modules/summary-dashboard/auth/AuthContext'
+import { ThemeProvider, useTheme } from './modules/summary-dashboard/context/ThemeContext'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,16 +26,25 @@ if (!document.getElementById(tokenStyleId)) {
   document.head.appendChild(style)
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <FTProvider theme="night" injectCSS={false}>
+function ThemedApp() {
+  const { isDark } = useTheme()
+  return (
+    <FTProvider theme={isDark ? 'night' : 'light'} injectCSS={false}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <BrowserRouter>
+          <BrowserRouter basename="/v10/agentic/control-tower">
             <App />
           </BrowserRouter>
         </AuthProvider>
       </QueryClientProvider>
     </FTProvider>
+  )
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <ThemeProvider>
+      <ThemedApp />
+    </ThemeProvider>
   </React.StrictMode>,
 )

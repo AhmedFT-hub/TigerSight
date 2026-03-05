@@ -3,8 +3,15 @@ import { AuthApiService, AuthenticationError, PermissionError, authUtils } from 
 
 const DEFAULT_BASE_URL = '/__ft_tms'
 const PROD_PROXY_BASE_URL = '/api/ft-tms'
+const VERCEL_PROD_HOST = 'tiger-sight.vercel.app'
 
 const normalizeBaseUrl = (baseUrl: string) => baseUrl.replace(/\/+$/, '')
+
+const isExternalHost = () =>
+  typeof window !== 'undefined' &&
+  !window.location.hostname.includes('localhost') &&
+  !window.location.hostname.includes('127.0.0.1') &&
+  !window.location.hostname.includes(VERCEL_PROD_HOST)
 
 const isMockUserContext = (context: UserContext | null) =>
   context?.userId === 'test-user-123' || context?.orgId === 'company-123'
@@ -50,7 +57,13 @@ export const resolveUserContext = (token?: string | null): UserContext | null =>
 const getFtTmsBaseUrl = () => {
   const envBaseUrl = import.meta.env.VITE_FT_TMS_API_BASE_URL
   if (envBaseUrl && envBaseUrl.trim().length > 0) {
-    return normalizeBaseUrl(envBaseUrl)
+    const base = normalizeBaseUrl(envBaseUrl)
+    // When running on a proxied domain (e.g., freighttiger.com), the proxy only
+    // forwards page routes, not /api/* paths. Use absolute Vercel URL instead.
+    if (base.startsWith('/') && isExternalHost()) {
+      return `https://${VERCEL_PROD_HOST}${base}`
+    }
+    return base
   }
 
   return DEFAULT_BASE_URL
@@ -61,6 +74,10 @@ export const buildFtTmsUrl = (pathOrUrl: string) => {
     return pathOrUrl
   }
   if (pathOrUrl.startsWith(DEFAULT_BASE_URL) || pathOrUrl.startsWith(PROD_PROXY_BASE_URL)) {
+    // On external hosts, prefix relative proxy paths with the Vercel origin
+    if (isExternalHost()) {
+      return `https://${VERCEL_PROD_HOST}${pathOrUrl}`
+    }
     return pathOrUrl
   }
 
@@ -160,9 +177,10 @@ export const ftTmsFetch = async (pathOrUrl: string, options: RequestInit = {}): 
     }
   }
 
+  const isCrossOrigin = url.startsWith('http') && !url.includes(window.location.hostname)
   let response = await fetch(url, {
     ...options,
-    credentials: 'include',
+    credentials: isCrossOrigin ? 'omit' : 'include',
     headers: applyAuthHeaders(token)
   })
 
@@ -179,7 +197,7 @@ export const ftTmsFetch = async (pathOrUrl: string, options: RequestInit = {}): 
         })
         response = await fetch(url, {
           ...options,
-          credentials: 'include',
+          credentials: isCrossOrigin ? 'omit' : 'include',
           headers: applyAuthHeaders(refreshResponse.auth_token || currentDeskToken),
           ...( { __retried: true } as unknown as RequestInit )
         })
@@ -203,7 +221,7 @@ export const ftTmsFetch = async (pathOrUrl: string, options: RequestInit = {}): 
         }
         response = await fetch(url, {
           ...options,
-          credentials: 'include',
+          credentials: isCrossOrigin ? 'omit' : 'include',
           headers: applyAuthHeaders(tokens.accessToken),
           ...( { __retried: true } as unknown as RequestInit )
         })

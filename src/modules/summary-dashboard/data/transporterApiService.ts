@@ -1,5 +1,6 @@
 import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
 import { getCompanyInfo } from './companyApiService'
+import { persistentCache, CacheTTL } from './apiCache'
 
 // Transporter API types
 export interface TransporterData {
@@ -61,20 +62,18 @@ export interface TransporterOption {
 }
 
 /**
- * Fetch transporters from the API
+ * Fetch transporters from the API (cached 2hr in localStorage).
  * @param ptlOnly - Whether to fetch only PTL transporters (for shipments)
  */
 export const fetchTransporters = async (ptlOnly = false): Promise<TransporterOption[]> => {
-  try {
-    // Get current user's company info
+  const cacheKey = `transporter:list:${ptlOnly ? 'ptl' : 'all'}`
+  return persistentCache.dedup<TransporterOption[]>(cacheKey, CacheTTL.MASTER_TRANSPORTERS, async () => {
     const companyInfo = await getCompanyInfo()
-
     if (!companyInfo) {
       throw new Error('No company info available for transporter fetch')
     }
 
     const baseUrl = buildFtTmsUrl('/api/eqs/v1/company/partners')
-    // Build filter object based on whether PTL transporters are needed
     const filterObj = ptlOnly
       ? { partner_type: 'TRN', tags: 'PTL' }
       : { partner_type: 'TRN' }
@@ -89,28 +88,21 @@ export const fetchTransporters = async (ptlOnly = false): Promise<TransporterOpt
     })
 
     const response = await ftTmsFetch(`${baseUrl}?${params.toString()}`)
-
     const data: TransporterApiResponse = await response.json()
 
     if (!data.success) {
       throw new Error('API returned failure status')
     }
 
-    // Transform data to dropdown options
     const options: TransporterOption[] = data.data.map(transporter => ({
       value: transporter.fteid,
       label: transporter.name,
       fteid: transporter.fteid
     }))
 
-    // Add "All Transporters" option at the beginning
     return [
       { value: '', label: 'All Transporters', fteid: '' },
       ...options
     ]
-
-  } catch (error) {
-    console.error('Failed to fetch transporters:', error)
-    throw error
-  }
+  })
 }

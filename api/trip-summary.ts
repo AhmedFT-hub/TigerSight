@@ -1,0 +1,101 @@
+/* ── Vercel Serverless API: POST /api/trip-summary ──
+ *
+ * Proxies LLM requests server-side so the API key is never exposed to the browser.
+ * The frontend sends { systemPrompt, userPrompt } and this endpoint calls LiteLLM.
+ *
+ * Environment variables (set in Vercel dashboard):
+ *   LITELLM_API_URL   — LiteLLM base URL (default: http://localhost:4000)
+ *   LITELLM_MODEL     — model name (default: llama3:8b)
+ *   LITELLM_API_KEY   — bearer token for LiteLLM (optional)
+ */
+
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+
+const LITELLM_URL = process.env.LITELLM_API_URL || 'https://litellm.int.freighttiger.com/v1'
+const LITELLM_MODEL = process.env.LITELLM_MODEL || 'gpt-4o-mini'
+const LITELLM_API_KEY = process.env.LITELLM_API_KEY || 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
+const TIMEOUT_MS = 10_000
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' })
+  }
+
+  const { systemPrompt, userPrompt } = req.body || {}
+
+  if (!systemPrompt || !userPrompt) {
+    return res.status(400).json({ error: 'Missing systemPrompt or userPrompt' })
+  }
+
+  try {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    if (LITELLM_API_KEY) {
+      headers['Authorization'] = `Bearer ${LITELLM_API_KEY}`
+    }
+
+    const response = await fetch(`${LITELLM_URL}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: LITELLM_MODEL,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: 500,
+      }),
+      signal: controller.signal,
+    })
+
+    clearTimeout(timeoutId)
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '')
+      return res.status(502).json({
+        error: `LLM API error: ${response.status}`,
+        detail: errText,
+      })
+    }
+
+    const data = await response.json()
+    const content = data.choices?.[0]?.message?.content
+
+    if (!content) {
+      return res.status(502).json({ error: 'Empty response from LLM' })
+    }
+
+    // Parse JSON from LLM response
+    const jsonMatch = content.match(/\{[\s\S]*\}/)
+    if (!jsonMatch) {
+      return res.status(502).json({ error: 'No JSON in LLM response', raw: content })
+    }
+
+    const summary = JSON.parse(jsonMatch[0])
+
+    return res.status(200).json({
+      summary: {
+        tripSummary: summary.tripSummary || '',
+        currentStatus: summary.currentStatus || '',
+        keyIssues: Array.isArray(summary.keyIssues) ? summary.keyIssues : [],
+        nextMovement: summary.nextMovement || '',
+        riskLevel: ['LOW', 'MEDIUM', 'HIGH'].includes(summary.riskLevel)
+          ? summary.riskLevel
+          : 'MEDIUM',
+      },
+      generatedAt: new Date().toISOString(),
+    })
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    const isTimeout = message.includes('abort')
+    return res.status(isTimeout ? 504 : 500).json({
+      error: isTimeout ? 'LLM request timed out' : 'Internal server error',
+      detail: message,
+    })
+  }
+}

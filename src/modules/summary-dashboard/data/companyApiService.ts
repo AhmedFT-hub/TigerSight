@@ -1,5 +1,6 @@
 import { realApiService } from './realApiService'
 import { TokenManager } from '../auth/tokenManager'
+import { persistentCache, CacheTTL } from './apiCache'
 
 export interface CompanyInfo {
   fteid: string
@@ -142,25 +143,21 @@ export const getCurrentUserCompany = async (): Promise<CompanyInfo | null> => {
 }
 
 /**
- * Cache for company info to avoid repeated API calls
- */
-let cachedCompanyInfo: CompanyInfo | null = null
-
-/**
- * Get company info with caching
+ * Get company info with persistent caching + in-flight dedup.
+ * First check: memory, then localStorage (4hr TTL), then API.
  */
 export const getCompanyInfo = async (): Promise<CompanyInfo | null> => {
-  if (cachedCompanyInfo) {
-    return cachedCompanyInfo
-  }
-
-  cachedCompanyInfo = await getCurrentUserCompany()
-  return cachedCompanyInfo
+  return persistentCache.dedup<CompanyInfo | null>(
+    'company:info',
+    CacheTTL.MASTER_COMPANY,
+    () => getCurrentUserCompany()
+  )
 }
 
 /**
  * Clear company cache (useful for logout/login scenarios)
  */
 export const clearCompanyCache = (): void => {
-  cachedCompanyInfo = null
+  // persistentCache.clearAll() handles localStorage; this is for targeted clear
+  persistentCache.clearAll()
 }

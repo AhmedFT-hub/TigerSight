@@ -15,6 +15,7 @@ import LiveJourneysWarRoom from '../components/WarRoom/LiveJourneysWarRoom'
 import CockpitDashboard from '../components/Cockpit/CockpitDashboard'
 import ExceptionCommandConsole from '../components/ExceptionConsole/ExceptionCommandConsole'
 import NetworkDashboard from '../components/Network/NetworkDashboard'
+import AgentsDashboard from '../components/Agents/AgentsDashboard'
 import { useMetricsData } from '../data/useMetricsData'
 import { usePermissions } from '../hooks/usePermissions'
 import { useOrdersTableData } from '../hooks/useOrdersTableData'
@@ -45,12 +46,13 @@ export default function SummaryDashboardPage() {
   // Check if this is the initial load after login (not a navigation from another internal route)
   const isInitialLoad = useMemo(() => {
     const hasLoadedBefore = sessionStorage.getItem('summary-dashboard-initial-load-completed')
-    const isFromInternalRoute = location.state?.from?.startsWith('/v10/')
+    const isFromInternalRoute = location.state?.from?.startsWith('/')
     return !hasLoadedBefore && !isFromInternalRoute
   }, [location.state])
   
   const [hasInitialLoadCompleted, setHasInitialLoadCompleted] = useState(!isInitialLoad)
-  
+
+
   const tabs = useMemo(() => {
     return ALL_TABS.filter((tab) => canAccessTab(tab.id))
   }, [canAccessTab])
@@ -65,7 +67,7 @@ export default function SummaryDashboardPage() {
   
   // Check if URL indicates tab. Active Journeys defaults to map (journeys); chip filter toggles to journeys-at-risk
   const initialTab = useMemo(() => {
-    if (location.pathname === '/v10/journeys-at-risk' || location.pathname.startsWith('/v10/journeys-at-risk')) {
+    if (location.pathname === '/journeys-at-risk' || location.pathname.startsWith('/journeys-at-risk')) {
       return 'journeys-at-risk' as TabId
     }
     const searchParams = new URLSearchParams(location.search)
@@ -74,6 +76,7 @@ export default function SummaryDashboardPage() {
     if (tabParam === 'cockpit') return 'cockpit' as TabId
     if (tabParam === 'exceptions') return 'exceptions' as TabId
     if (tabParam === 'network') return 'network' as TabId
+    if (tabParam === 'agents' || tabParam?.startsWith('agents-')) return tabParam as TabId
     if (tabParam === 'journeys') return 'journeys' as TabId
     if (tabParam === 'journeys-at-risk' && canAccessTab('journeys-at-risk')) return 'journeys-at-risk' as TabId
     if (tabParam === 'orders' && canAccessTab('orders')) return 'orders' as TabId
@@ -89,9 +92,9 @@ export default function SummaryDashboardPage() {
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search)
     
-    if (location.pathname === '/v10/journeys-at-risk' || location.pathname.startsWith('/v10/journeys-at-risk')) {
+    if (location.pathname === '/journeys-at-risk' || location.pathname.startsWith('/journeys-at-risk')) {
       setActiveTab('journeys-at-risk')
-    } else if (location.pathname === '/v10/summarydashboard' || location.pathname.startsWith('/v10/summarydashboard')) {
+    } else if (location.pathname === '/summarydashboard' || location.pathname.startsWith('/summarydashboard')) {
       const tabParam = searchParams.get('tab')
       if (tabParam === 'war-room') {
         setActiveTab('war-room')
@@ -101,6 +104,8 @@ export default function SummaryDashboardPage() {
         setActiveTab('exceptions')
       } else if (tabParam === 'network') {
         setActiveTab('network')
+      } else if (tabParam === 'agents' || tabParam?.startsWith('agents-')) {
+        setActiveTab(tabParam as TabId)
       } else if (tabParam === 'journeys') {
         setActiveTab('journeys')
       } else if (tabParam === 'journeys-at-risk' && canAccessTab('journeys-at-risk')) {
@@ -180,27 +185,29 @@ export default function SummaryDashboardPage() {
     
     // Update URL when switching tabs (for module nav sync)
     if (tabId === 'war-room') {
-      navigate('/v10/summarydashboard?tab=war-room', { replace: true })
+      navigate('/summarydashboard?tab=war-room', { replace: true })
     } else if (tabId === 'cockpit') {
-      navigate('/v10/summarydashboard?tab=cockpit', { replace: true })
+      navigate('/summarydashboard?tab=cockpit', { replace: true })
     } else if (tabId === 'exceptions') {
-      navigate('/v10/summarydashboard?tab=exceptions', { replace: true })
+      navigate('/summarydashboard?tab=exceptions', { replace: true })
     } else if (tabId === 'network') {
-      navigate('/v10/summarydashboard?tab=network', { replace: true })
+      navigate('/summarydashboard?tab=network', { replace: true })
+    } else if (tabId === 'agents' || tabId.startsWith('agents-')) {
+      navigate(`/summarydashboard?tab=${tabId}`, { replace: true })
     } else if (tabId === 'journeys-at-risk') {
-      navigate('/v10/summarydashboard?tab=journeys-at-risk', { replace: true })
+      navigate('/summarydashboard?tab=journeys-at-risk', { replace: true })
     } else if (tabId === 'journeys') {
-      navigate('/v10/summarydashboard?tab=journeys', { replace: true })
+      navigate('/summarydashboard?tab=journeys', { replace: true })
     } else if (tabId === 'orders') {
-      navigate('/v10/summarydashboard?tab=orders', { replace: true })
+      navigate('/summarydashboard?tab=orders', { replace: true })
     } else if (tabId === 'shipments') {
-      navigate('/v10/summarydashboard?tab=shipments', { replace: true })
+      navigate('/summarydashboard?tab=shipments', { replace: true })
     } else if (tabId === 'ptl') {
-      navigate('/v10/summarydashboard?tab=ptl', { replace: true })
-    } else if (location.pathname === '/v10/journeys-at-risk') {
-      navigate('/v10/summarydashboard', { replace: true })
+      navigate('/summarydashboard?tab=ptl', { replace: true })
+    } else if (location.pathname === '/journeys-at-risk') {
+      navigate('/summarydashboard', { replace: true })
     } else if (tabId !== 'journeys' && new URLSearchParams(location.search).get('tab') === 'journeys') {
-      navigate('/v10/summarydashboard', { replace: true })
+      navigate('/summarydashboard', { replace: true })
     }
   }, [priorityFilter, navigate, location.pathname])
 
@@ -373,7 +380,7 @@ export default function SummaryDashboardPage() {
         onClose={handleCloseDrawer}
       />
 
-      <div style={{ padding: 0, backgroundColor: '#000000', minHeight: 'calc(100vh - 140px)' }}>
+      <div style={{ padding: 0, backgroundColor: 'var(--background)', minHeight: 'calc(100vh - 140px)' }}>
         <Row>
           <Col span={24}>
             {activeTab === 'war-room' ? (
@@ -384,6 +391,8 @@ export default function SummaryDashboardPage() {
               <ExceptionCommandConsole />
             ) : activeTab === 'network' ? (
               <NetworkDashboard />
+            ) : activeTab === 'agents' || activeTab.startsWith('agents-') ? (
+              <AgentsDashboard activeTab={activeTab} onTabChange={handleTabChange} />
             ) : activeTab === 'journeys-at-risk' ? (
               <JourneyRiskDashboard globalFilters={globalFilters} />
             ) : activeTab === 'orders' && viewMode === 'table' ? (
@@ -407,6 +416,7 @@ export default function SummaryDashboardPage() {
           </Col>
         </Row>
       </div>
+
     </>
   )
 }

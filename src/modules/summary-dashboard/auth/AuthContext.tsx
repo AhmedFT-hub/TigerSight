@@ -1,10 +1,64 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react'
 import { TokenManager, UserContext } from './tokenManager'
 import { AuthApiService, authUtils } from './authApiService'
+import { resolveUserContext } from '../data/ftTmsClient'
 import { realApiService } from '../data/realApiService'
 import { clearCompanyCache } from '../data/companyApiService'
 import { clearBranchNetworkCache } from '../data/branchApiService'
 import { clearPlacesListCache } from '../data/placeApiService'
+import { apiCache, persistentCache } from '../data/apiCache'
+
+/**
+ * Scan localStorage for any JWT token from the parent FT portal.
+ * Only used when running on an external host (e.g., freighttiger.com).
+ */
+const scanForExistingJwt = (): { token: string; userContext: UserContext } | null => {
+  try {
+    const knownKeys = ['ft_login_token', 'ft_access_token', 'ft_desk_token']
+    // Also scan common FT portal keys
+    const candidateKeys = [
+      ...knownKeys,
+      'auth_token', 'token', 'access_token', 'user_token',
+      'ft_auth_token', 'jwt_token', 'id_token'
+    ]
+
+    // Check known + common keys first, then scan everything else
+    const allKeys = new Set<string>(candidateKeys)
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key) allKeys.add(key)
+    }
+
+    for (const key of allKeys) {
+      const value = localStorage.getItem(key)
+      if (!value || value.length < 50) continue
+      // Quick JWT check: 3 base64 parts separated by dots
+      const parts = value.split('.')
+      if (parts.length !== 3) continue
+      try {
+        // Verify it decodes to valid JSON
+        const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+        JSON.parse(atob(normalized))
+      } catch {
+        continue
+      }
+      // Decode user context from this JWT
+      const ctx = resolveUserContext(value)
+      if (ctx && ctx.orgId && ctx.orgId !== '' && ctx.userId !== 'unknown') {
+        return { token: value, userContext: ctx }
+      }
+    }
+  } catch (err) {
+    console.warn('[AuthContext] Error scanning for existing JWT:', err)
+  }
+  return null
+}
+
+const isExternalHost = () =>
+  typeof window !== 'undefined' &&
+  !window.location.hostname.includes('localhost') &&
+  !window.location.hostname.includes('127.0.0.1') &&
+  !window.location.hostname.includes('tiger-sight.vercel.app')
 
 export interface LoginCredentials {
   username: string
@@ -124,6 +178,40 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               .catch(() => {
                 TokenManager.clearAuth()
               })
+          }
+        } else if (isExternalHost()) {
+          // On external hosts (e.g., freighttiger.com), scan localStorage for
+          // JWT tokens from the parent portal and auto-authenticate
+          const found = scanForExistingJwt()
+          if (found) {
+            console.log('[AuthContext] Auto-login: found existing JWT from parent portal')
+            TokenManager.setTokens({
+              accessToken: found.token,
+              expiresAt: (() => {
+                try {
+                  const p = found.token.split('.')[1]
+                  const d = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')))
+                  return d.exp ? d.exp * 1000 : Date.now() + (60 * 60 * 1000)
+                } catch { return Date.now() + (60 * 60 * 1000) }
+              })(),
+              tokenType: 'Bearer'
+            })
+            TokenManager.setUserContext(found.userContext)
+            setToken(found.token)
+            setUser(found.userContext)
+
+            // If there's a stored return URL (set before redirect to login),
+            // navigate to it so the user lands on the control tower dashboard
+            const returnUrl = localStorage.getItem('ft_ct_return_url')
+            if (returnUrl) {
+              localStorage.removeItem('ft_ct_return_url')
+              // Only redirect if we're not already on the target path
+              if (!window.location.pathname.includes('/summarydashboard')) {
+                window.location.href = returnUrl
+              }
+            }
+          } else {
+            TokenManager.clearAuth()
           }
         } else {
           // No valid auth data - ensure clean state
@@ -319,6 +407,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     clearCompanyCache()
     clearBranchNetworkCache()
     clearPlacesListCache()
+    apiCache.clearAll()
+    persistentCache.clearAll()
     setToken(null)
     setUser(null)
     setError(null)

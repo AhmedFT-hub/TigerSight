@@ -1,4 +1,6 @@
 import { ftTmsFetch } from './ftTmsClient'
+import { apiCache, CacheTTL } from './apiCache'
+import { fetchSearchJourneys } from './exceptionCommandService'
 
 export interface LiveVehicleLocation {
   journeyId: string
@@ -22,6 +24,8 @@ export interface LiveVehicleLocation {
   destLng?: number
   /** Bearing in degrees (0 = north, 90 = east) toward destination */
   bearing?: number
+  /** Delay in minutes from search API analytics */
+  delayMinutes?: number
 }
 
 /** Shape returned by /api/journey-snapshot/v1/journeys/live-lite */
@@ -35,6 +39,10 @@ interface LiveLiteItem {
   eta: string
   sla: string
   alerts?: Array<{ alert_name: string; alert_type: string; alert_id: string }>
+  /** delay_in_minutes — may be number, numeric string, or empty string */
+  delay_in_minutes?: unknown
+  analytics?: unknown
+  [key: string]: unknown
 }
 
 const INDIA_POLY: [number, number][] = [
@@ -58,11 +66,54 @@ function isInsideIndia(lat: number, lng: number): boolean {
   return inside
 }
 
+/** Parse a delay value that could be number, numeric string, or empty/null */
+function parseDelay(val: unknown): number | undefined {
+  if (typeof val === 'number' && !isNaN(val)) return val
+  if (typeof val === 'string' && val.trim() !== '') {
+    const n = parseFloat(val)
+    if (!isNaN(n)) return n
+  }
+  return undefined
+}
+
+/** Canonical milestone keys used by the journey-snapshot count API */
+const VALID_MILESTONES = new Set([
+  'PLANNED', 'BEFORE_ORIGIN', 'AT_ORIGIN', 'IN_TRANSIT',
+  'AT_DESTINATION', 'IN_RETURN', 'AFTER_DESTINATION', 'CLOSED',
+])
+
+/** Normalize a raw status/milestone string from the API to the canonical milestone key */
+function normalizeMilestone(raw: string | undefined | null): string {
+  if (!raw) return ''
+  const upper = raw.toUpperCase().replace(/-/g, '_')
+  if (VALID_MILESTONES.has(upper)) return upper
+  // Common API aliases
+  if (upper === 'AT_LOADING') return 'AT_ORIGIN'
+  if (upper === 'AT_UNLOAD' || upper === 'AT_UNLOADING') return 'AT_DESTINATION'
+  if (upper === 'INTRANSIT' || upper === 'TRANSIT') return 'IN_TRANSIT'
+  if (upper === 'BEFORE_LOADING' || upper === 'ENROUTE_TO_LOADING') return 'BEFORE_ORIGIN'
+  if (upper === 'COMPLETED' || upper === 'DELIVERED') return 'CLOSED'
+  return raw
+}
+
 function transformLiveLiteItem(item: LiveLiteItem): LiveVehicleLocation | null {
   const lat = item.lat
   const lng = item.lng
   if (!lat || !lng || isNaN(lat) || isNaN(lng)) return null
   if (!isInsideIndia(lat, lng)) return null
+
+  // Try to extract delay_in_minutes from various possible locations
+  let delayMinutes = parseDelay(item.delay_in_minutes)
+  if (delayMinutes == null && item.analytics) {
+    const a = item.analytics as any
+    delayMinutes = parseDelay(a?.delay_in_minutes?.value)
+      ?? parseDelay(a?.delay_in_minutes)
+      ?? parseDelay(a?.delay)
+  }
+
+  // Use milestone field if present, fall back to status — normalize both
+  const rawMilestone = (item as any).milestone as string | undefined
+  const journeyStatus = normalizeMilestone(rawMilestone || item.status)
 
   return {
     journeyId: item.jrn || '',
@@ -71,12 +122,13 @@ function transformLiveLiteItem(item: LiveLiteItem): LiveVehicleLocation | null {
     longitude: lng,
     speed: 0,
     lastUpdated: '',
-    journeyStatus: item.status || '',
-    milestone: '',
+    journeyStatus,
+    milestone: journeyStatus,
     alerts: item.alerts,
     origin: '',
     destination: '',
     slaStatus: item.sla || '',
+    delayMinutes,
   }
 }
 
@@ -91,11 +143,11 @@ const MOCK_POSITIONS: [number, number][] = [
 
 function getMockLiveVehicles(): LiveVehicleLocation[] {
   const statuses: Array<{ journeyStatus: string; milestone: string; speed: number; slaStatus: string }> = [
-    { journeyStatus: 'IN_TRANSIT', milestone: 'in_transit', speed: 45, slaStatus: 'OT' },
-    { journeyStatus: 'IN_TRANSIT', milestone: 'in_transit', speed: 0, slaStatus: 'DELAYED' },
-    { journeyStatus: 'PLANNED', milestone: 'planned', speed: 0, slaStatus: 'OT' },
-    { journeyStatus: 'AT_LOAD', milestone: 'at_loading', speed: 0, slaStatus: 'OT' },
-    { journeyStatus: 'DELAYED', milestone: 'in_transit', speed: 20, slaStatus: 'DELAYED' },
+    { journeyStatus: 'IN_TRANSIT', milestone: 'IN_TRANSIT', speed: 45, slaStatus: 'OT' },
+    { journeyStatus: 'IN_TRANSIT', milestone: 'IN_TRANSIT', speed: 0, slaStatus: 'DELAYED' },
+    { journeyStatus: 'BEFORE_ORIGIN', milestone: 'BEFORE_ORIGIN', speed: 0, slaStatus: 'OT' },
+    { journeyStatus: 'AT_ORIGIN', milestone: 'AT_ORIGIN', speed: 0, slaStatus: 'OT' },
+    { journeyStatus: 'AT_DESTINATION', milestone: 'AT_DESTINATION', speed: 20, slaStatus: 'DELAYED' },
   ]
   return MOCK_POSITIONS.map(([lng, lat], i) => {
     const s = statuses[i % statuses.length]
@@ -116,18 +168,76 @@ function getMockLiveVehicles(): LiveVehicleLocation[] {
   })
 }
 
-export async function fetchLiveVehicleLocations(): Promise<LiveVehicleLocation[]> {
+/** Delay bucket values accepted by the live-lite API (e.g. '0-6h', '24-48h', '72h+') */
+export type DelayTimeBucket = string
+
+export interface LiveLiteFilters {
+  delayBuckets?: string[]
+  branchView?: string
+  transporterFteid?: string
+  /** Server-side journey status filter (e.g. 'BEFORE_ORIGIN', 'AT_LOAD', 'AT_DESTINATION') */
+  journeyStatus?: string
+}
+
+export async function fetchLiveVehicleLocations(filters?: LiveLiteFilters): Promise<LiveVehicleLocation[]> {
+  const filterKey = filters
+    ? `${filters.journeyStatus || ''}_${filters.branchView || ''}_${filters.transporterFteid || ''}_${(filters.delayBuckets || []).join(',')}`
+    : '_default_'
+  return apiCache.dedup<LiveVehicleLocation[]>(`live:vehicles:${filterKey}`, CacheTTL.LIVE_DATA, async () => {
   try {
+    // Date range: last 32 days (matches count API window)
+    const end = new Date()
+    const start = new Date()
+    start.setDate(start.getDate() - 32)
+    const fmt = (d: Date, isEnd: boolean) => {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}+18:${isEnd ? '29:59' : '30:00'}`
+    }
+
     const params = new URLSearchParams({
       entity_type: 'CNR',
+      journey_status: filters?.journeyStatus || 'IN_TRANSIT, BEFORE_ORIGIN, AT_ORIGIN, AT_DESTINATION',
+      start_time_utc: fmt(start, false),
+      end_time_utc: fmt(end, true),
       journey_direction: 'outbound',
       journey_stop_type: 'source',
-      journey_status: 'IN_TRANSIT, BEFORE_ORIGIN, AT_ORIGIN, AT_DESTINATION',
+      'sort[sort_by]': 'created_at',
+      'sort[sort_by_order]': 'DESC',
     })
+
+    // Milestones — always include all
+    const milestones = ['PLANNED', 'BEFORE_ORIGIN', 'AT_ORIGIN', 'IN_TRANSIT', 'AT_DESTINATION', 'IN_RETURN', 'AFTER_DESTINATION', 'CLOSED']
+    for (const m of milestones) params.append('milestones[]', m)
+
+    // Active alerts — always include
+    for (const a of ['long_stoppage', 'route_deviation', 'transit_delay', 'eway_bill']) params.append('active_alerts[]', a)
+
+    // Analytics
+    params.append('active_analytics[]', 'delay_in_minutes')
+    params.append('active_analytics[]', 'expected_arrival')
+    params.append('analytics_names[]', 'delay_in_minutes')
+
+    // Delay bucket filter (server-side: 0-6h, 6-12h, 12h+)
+    if (filters?.delayBuckets?.length) {
+      for (const b of filters.delayBuckets) params.append('delay_in_minutes_tb[]', b)
+    }
+
+    // Branch filter (server-side)
+    if (filters?.branchView) {
+      params.set('branch_view', filters.branchView)
+    }
+
+    // Transporter filter (server-side)
+    if (filters?.transporterFteid) {
+      params.set('transporter_fteid', filters.transporterFteid)
+    }
 
     const url = `/api/journey-snapshot/v1/journeys/live-lite?${params.toString()}`
 
-    console.log('[liveVehicleService] Fetching live vehicles via live-lite API')
+    const hasFilters = !!(filters?.journeyStatus || filters?.branchView || filters?.transporterFteid || filters?.delayBuckets?.length)
+    console.log(`[liveVehicleService] Fetching live-lite (journey_status=${filters?.journeyStatus || 'IN_TRANSIT'}${filters?.branchView ? `, branch=${filters.branchView}` : ''}${filters?.transporterFteid ? `, transporter=${filters.transporterFteid}` : ''})`)
     const response = await ftTmsFetch(url)
     const json = await response.json()
 
@@ -147,16 +257,27 @@ export async function fetchLiveVehicleLocations(): Promise<LiveVehicleLocation[]
       .map(transformLiveLiteItem)
       .filter((v): v is LiveVehicleLocation => v !== null)
 
+    // Debug: log distinct journey statuses from API
+    const statusCounts = new Map<string, number>()
+    items.forEach(i => { const s = i.status || '(empty)'; statusCounts.set(s, (statusCounts.get(s) || 0) + 1) })
+    console.log(`[liveVehicleService] Status distribution:`, Object.fromEntries(statusCounts))
     console.log(`[liveVehicleService] ${vehicles.length} vehicles with valid locations`)
-    if (vehicles.length === 0) {
+    if (vehicles.length === 0 && !hasFilters) {
       console.warn('[liveVehicleService] API returned no vehicles — using mock data')
       return getMockLiveVehicles()
     }
+    // When filters are active, return empty list (valid result) — don't fall back to mock
     return vehicles
   } catch (err) {
+    const hasFilters = !!(filters?.branchView || filters?.transporterFteid || filters?.delayBuckets?.length)
+    if (hasFilters) {
+      console.error('[liveVehicleService] Filtered fetch failed:', err)
+      throw err // let caller handle it
+    }
     console.warn('[liveVehicleService] Failed to fetch live data — using mock vehicles:', err)
     return getMockLiveVehicles()
   }
+  })
 }
 
 // ── Bearing calculation ──
@@ -175,61 +296,111 @@ function computeBearing(lat1: number, lng1: number, lat2: number, lng2: number):
 
 /**
  * Enrich live vehicles with destination lat/lng and bearing from the search API.
- * Fetches journey search data to get `from`/`to` coordinates, then joins by journey_id.
+ * Uses shared fetchSearchJourneys() to avoid duplicate network calls.
  */
 export async function enrichVehiclesWithBearing(vehicles: LiveVehicleLocation[]): Promise<LiveVehicleLocation[]> {
   try {
-    const end = new Date()
-    const start = new Date()
-    start.setDate(start.getDate() - 32)
-    const format = (d: Date, isEnd: boolean) =>
-      `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}+18:${isEnd ? '29:59' : '30:00'}`
+    const journeys: any[] = await fetchSearchJourneys()
+    if (journeys.length === 0) return vehicles
 
-    const params = new URLSearchParams({
-      page: '1',
-      size: '500',
-      entity_type: 'CNR',
-      journey_status: 'IN_TRANSIT',
-      start_time_utc: format(start, false),
-      end_time_utc: format(end, true),
-      journey_direction: 'outbound',
-      journey_stop_type: 'source',
-      'sort[sort_by]': 'created_at',
-      'sort[sort_by_order]': 'DESC',
-    })
-    ;['PLANNED', 'BEFORE_ORIGIN', 'AT_ORIGIN', 'IN_TRANSIT', 'AT_DESTINATION', 'IN_RETURN', 'AFTER_DESTINATION', 'CLOSED'].forEach((m) =>
-      params.append('milestones[]', m)
-    )
-
-    const url = `/api/journey-snapshot/v1/journeys/search?${params.toString()}`
-    const res = await ftTmsFetch(url, { method: 'GET' })
-    const data = await res.json()
-    if (!data?.success || !data?.data?.journeys) return vehicles
-
-    // Build a map of journey_id → { destLat, destLng }
-    const destMap = new Map<string, { destLat: number; destLng: number }>()
-    for (const j of data.data.journeys) {
-      const jid = j.journey_id || j.jrn || ''
+    // Build a map of journey_id → { destLat, destLng, delayMinutes }
+    const enrichMap = new Map<string, { destLat: number; destLng: number; delayMinutes?: number }>()
+    let delayFoundCount = 0
+    for (const j of journeys) {
+      const jid = j.journey_id || j.journey_fteid || j.jrn || ''
       const to = j.to
-      if (jid && to && typeof to.lat === 'number' && typeof to.lng === 'number') {
-        destMap.set(jid, { destLat: to.lat, destLng: to.lng })
+      if (!jid) continue
+      const entry: { destLat: number; destLng: number; delayMinutes?: number } = {
+        destLat: to?.lat ?? 0,
+        destLng: to?.lng ?? 0,
+      }
+      // Extract delay_in_minutes — try multiple possible locations, handle string/number
+      const delayVal = parseDelay(j.delay_in_minutes)
+        ?? parseDelay(j.analytics?.delay_in_minutes?.value)
+        ?? parseDelay(j.analytics?.delay_in_minutes)
+        ?? parseDelay(j.delay)
+        ?? parseDelay(j.transit_delay)
+        ?? parseDelay(j.actual_delay_in_minutes)
+        ?? parseDelay(j.sla_delay_minutes)
+
+      if (delayVal != null) {
+        entry.delayMinutes = delayVal
+        delayFoundCount++
+      }
+      if (entry.destLat && entry.destLng) {
+        enrichMap.set(jid, entry)
+      } else if (entry.delayMinutes != null) {
+        enrichMap.set(jid, entry)
       }
     }
 
-    console.log(`[liveVehicleService] Enriched ${destMap.size} journeys with destination coords`)
+    console.log(`[liveVehicleService] Enriched ${enrichMap.size} journeys (${delayFoundCount} with delay data from search API)`)
 
-    return vehicles.map(v => {
-      const dest = destMap.get(v.journeyId)
-      if (dest) {
-        const bearing = computeBearing(v.latitude, v.longitude, dest.destLat, dest.destLng)
-        return { ...v, destLat: dest.destLat, destLng: dest.destLng, bearing }
+    let enrichedVehicles = vehicles.map(v => {
+      const info = enrichMap.get(v.journeyId)
+      if (info) {
+        const updates: Partial<LiveVehicleLocation> = {}
+        if (info.destLat && info.destLng) {
+          updates.destLat = info.destLat
+          updates.destLng = info.destLng
+          updates.bearing = computeBearing(v.latitude, v.longitude, info.destLat, info.destLng)
+        }
+        if (info.delayMinutes != null) updates.delayMinutes = info.delayMinutes
+        return { ...v, ...updates }
       }
       return v
     })
+
+    // Phase 2: If search API didn't provide delay data, batch-fetch from tracking details API
+    const vehiclesWithDelay = enrichedVehicles.filter(v => v.delayMinutes != null && v.delayMinutes > 0)
+    if (vehiclesWithDelay.length === 0) {
+      const delayedVehicles = enrichedVehicles.filter(v => v.slaStatus === 'DELAYED')
+      if (delayedVehicles.length > 0) {
+        console.log(`[liveVehicleService] No delay data from search API — batch-fetching tracking details for ${delayedVehicles.length} delayed vehicles`)
+        const delayMap = await fetchBatchDelayMinutes(delayedVehicles.map(v => v.journeyId))
+        console.log(`[liveVehicleService] Got exact delay for ${delayMap.size} vehicles from tracking API`)
+        enrichedVehicles = enrichedVehicles.map(v => {
+          const delay = delayMap.get(v.journeyId)
+          return delay != null ? { ...v, delayMinutes: delay } : v
+        })
+      }
+    }
+
+    return enrichedVehicles
   } catch (e) {
     console.warn('[liveVehicleService] Failed to enrich vehicles with bearing:', e)
     return vehicles
   }
+}
+
+/**
+ * Batch-fetch delay_in_minutes from the tracking details API for multiple journeys.
+ * Runs in parallel batches to avoid overwhelming the API.
+ */
+async function fetchBatchDelayMinutes(journeyIds: string[]): Promise<Map<string, number>> {
+  const BATCH_SIZE = 25
+  const delayMap = new Map<string, number>()
+
+  for (let i = 0; i < journeyIds.length; i += BATCH_SIZE) {
+    const batch = journeyIds.slice(i, i + BATCH_SIZE)
+    const results = await Promise.all(
+      batch.map(async (jid) => {
+        try {
+          const details = await fetchJourneyTrackingDetails(jid)
+          return { jid, delay: details?.delayMinutes ?? null }
+        } catch {
+          return { jid, delay: null }
+        }
+      })
+    )
+    for (const { jid, delay } of results) {
+      if (delay != null && delay > 0) {
+        delayMap.set(jid, delay)
+      }
+    }
+  }
+
+  return delayMap
 }
 
 // ── Journey Alerts API ──
@@ -248,7 +419,7 @@ export interface JourneyAlert {
 }
 
 export async function fetchJourneyAlerts(journeyId: string): Promise<JourneyAlert[]> {
-  try {
+  return apiCache.dedup<JourneyAlert[]>(`journey:alerts:${journeyId}`, CacheTTL.JOURNEY_DETAILS, async () => {
     const params = new URLSearchParams({
       entity_type: 'CNR',
       journey_stop_type: 'source',
@@ -281,10 +452,7 @@ export async function fetchJourneyAlerts(journeyId: string): Promise<JourneyAler
 
     console.log(`[JourneyAlerts] Got ${alerts.length} alerts for ${journeyId}`)
     return alerts
-  } catch (err) {
-    console.warn(`[JourneyAlerts] Failed to fetch alerts for ${journeyId}:`, err)
-    return []
-  }
+  })
 }
 
 // ── Journey Path (Traveled) API ──
@@ -297,7 +465,7 @@ export interface PathPoint {
 }
 
 export async function fetchJourneyPath(journeyId: string): Promise<PathPoint[]> {
-  try {
+  return apiCache.dedup<PathPoint[]>(`journey:path:${journeyId}`, CacheTTL.JOURNEY_DETAILS, async () => {
     const params = new URLSearchParams({
       entity_type: 'CNR',
       journey_stop_type: 'source',
@@ -323,15 +491,11 @@ export async function fetchJourneyPath(journeyId: string): Promise<PathPoint[]> 
         speed: parseFloat(p.speed) || 0,
       }))
       .filter((p: PathPoint) => !isNaN(p.lat) && !isNaN(p.lng) && p.lat !== 0 && p.lng !== 0)
-      // Sort by timestamp ascending (oldest first) so the path is chronological
       .sort((a: PathPoint, b: PathPoint) => a.timestamp - b.timestamp)
 
     console.log(`[JourneyPath] Got ${points.length} path points for ${journeyId}`)
     return points
-  } catch (err) {
-    console.warn(`[JourneyPath] Failed to fetch path for ${journeyId}:`, err)
-    return []
-  }
+  })
 }
 
 // ── Journey Tracking Details API ──
@@ -354,6 +518,7 @@ export interface JourneyStop {
   is_active_stop: boolean
   leg_state?: string
   is_completed?: boolean
+  primary_geofence?: { radius: number; polygon_geofence_coordinates: number[][] }
 }
 
 export interface JourneyTrackingDetails {
@@ -378,7 +543,8 @@ export interface JourneyTrackingDetails {
 }
 
 export async function fetchJourneyTrackingDetails(journeyId: string): Promise<JourneyTrackingDetails | null> {
-  try {
+  return apiCache.dedupNullable<JourneyTrackingDetails | null>(`journey:tracking:${journeyId}`, CacheTTL.JOURNEY_DETAILS, async () => {
+    try {
     const params = new URLSearchParams({
       entity_type: 'CNR',
       journey_stop_type: 'source',
@@ -418,6 +584,7 @@ export async function fetchJourneyTrackingDetails(journeyId: string): Promise<Jo
       is_active_stop: !!s.is_active_stop,
       leg_state: s.leg_state || undefined,
       is_completed: s.is_completed ?? false,
+      primary_geofence: s.primary_geofence ? { radius: s.primary_geofence.radius || 1000, polygon_geofence_coordinates: s.primary_geofence.polygon_geofence_coordinates || [] } : undefined,
     }))
 
     // Build planned route points (deduplicated by lat/lon)
@@ -465,8 +632,9 @@ export async function fetchJourneyTrackingDetails(journeyId: string): Promise<Jo
 
     console.log(`[JourneyTracking] Got ${stops.length} stops, ${plannedRoute.length} route points for ${journeyId}`)
     return result
-  } catch (err) {
-    console.warn(`[JourneyTracking] Failed to fetch tracking for ${journeyId}:`, err)
-    return null
-  }
+    } catch (err) {
+      console.warn(`[JourneyTracking] Failed to fetch tracking for ${journeyId}:`, err)
+      return null
+    }
+  })
 }

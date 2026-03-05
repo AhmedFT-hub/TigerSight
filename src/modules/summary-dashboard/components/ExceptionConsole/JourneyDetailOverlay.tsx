@@ -22,15 +22,17 @@ interface JourneyDetailOverlayProps {
   aiAssigned?: boolean
   agentActions?: AgentAction[]
   truckType?: string
+  hoveredAlertId?: string | null
+  onAlertHover?: (id: string | null) => void
 }
 
-/* ── Design tokens ── */
+/* ── Design tokens (theme-aware) ── */
 const T = {
-  card: 'rgba(255,255,255,0.03)',
-  cardBorder: 'rgba(255,255,255,0.06)',
-  text: 'rgba(255,255,255,0.92)',
-  textMd: 'rgba(255,255,255,0.6)',
-  textDim: 'rgba(255,255,255,0.35)',
+  card: 'var(--card)',
+  cardBorder: 'var(--border)',
+  text: 'var(--foreground)',
+  textMd: 'var(--muted-foreground)',
+  textDim: 'var(--muted-foreground)',
   accent: '#818CF8',
   accentDim: 'rgba(129,140,248,0.15)',
   critical: '#EF4444',
@@ -41,7 +43,7 @@ const T = {
   warnDim: 'rgba(249,115,22,0.1)',
   blue: '#3B82F6',
   blueDim: 'rgba(59,130,246,0.1)',
-  divider: 'rgba(255,255,255,0.05)',
+  divider: 'var(--border)',
   r: '12px',
   rSm: '8px',
 } as const
@@ -126,6 +128,7 @@ export default function JourneyDetailOverlay({
   isReplaying, isReplayPaused, onReplayPlayPause, onReplayStop,
   isFollowingReplay, onFollowToggle,
   alertTitle, alertSeverity, alertDurationMins, aiAssigned, agentActions, truckType,
+  hoveredAlertId, onAlertHover,
 }: JourneyDetailOverlayProps) {
   const [showCallPanel, setShowCallPanel] = useState(false)
   const [callName, setCallName] = useState('')
@@ -223,7 +226,7 @@ export default function JourneyDetailOverlay({
 
   // Active alerts summary
   const activeAlerts = useMemo(() =>
-    alerts.filter(a => a.alert_status === 'OPEN' || a.alert_status === 'active' || !a.alert_status),
+    alerts.filter(a => a.alert_status === 'IN_PROGRESS'),
     [alerts]
   )
 
@@ -268,7 +271,7 @@ export default function JourneyDetailOverlay({
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}>
-              {alertTitle || displayVehicle}
+              {displayVehicle}
             </h3>
           </div>
           <button type="button" onClick={() => { onClose(); resetCallState() }} style={{
@@ -342,93 +345,6 @@ export default function JourneyDetailOverlay({
       <div className="exc-scrollbar" style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
         <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 18 }}>
 
-          {/* ── Journey Summary Story ── */}
-          {tracking && journeyNarrative && (
-            <>
-              <SectionLabel>Journey Summary</SectionLabel>
-              <div style={{
-                padding: '14px 16px',
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, rgba(129,140,248,0.06), rgba(20,184,166,0.04))',
-                border: `1px solid rgba(129,140,248,0.1)`,
-              }}>
-                {/* Origin → Destination */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                  <div style={{
-                    width: 10, height: 10, borderRadius: '50%',
-                    background: T.success, flexShrink: 0,
-                  }} />
-                  <span style={{ fontSize: 13, fontWeight: 600, color: T.text, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {journeyNarrative.origin?.branch_address_label || journeyNarrative.origin?.display_name || journeyNarrative.origin?.branch_name || 'Origin'}
-                  </span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.textDim} strokeWidth="2" strokeLinecap="round">
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: T.text, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>
-                    {journeyNarrative.destination?.branch_address_label || journeyNarrative.destination?.display_name || journeyNarrative.destination?.branch_name || 'Destination'}
-                  </span>
-                  <div style={{
-                    width: 10, height: 10, borderRadius: '50%',
-                    border: `2px solid ${journeyNarrative.destination?.is_achieved ? T.success : T.accent}`,
-                    background: journeyNarrative.destination?.is_achieved ? T.success : 'transparent',
-                    flexShrink: 0,
-                  }} />
-                </div>
-
-                {/* Progress bar */}
-                <div style={{ marginBottom: 10 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <span style={{ fontSize: 10, color: T.textDim }}>
-                      {formatDistance(tracking.distanceCovered)} of {formatDistance(tracking.totalDistance)}
-                    </span>
-                    <span style={{ fontSize: 10, fontWeight: 700, color: T.accent }}>{journeyNarrative.distPct}%</span>
-                  </div>
-                  <div style={{ width: '100%', height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-                    <div style={{
-                      width: `${journeyNarrative.distPct}%`,
-                      height: '100%',
-                      borderRadius: 3,
-                      background: journeyNarrative.isDelayed
-                        ? 'linear-gradient(90deg, #EF4444, #F87171)'
-                        : 'linear-gradient(90deg, #818CF8, #6366F1)',
-                      transition: 'width 0.6s ease',
-                    }} />
-                  </div>
-                </div>
-
-                {/* Narrative sentence */}
-                <p style={{ fontSize: 13, color: T.textMd, lineHeight: 1.5, margin: 0 }}>
-                  <span style={{ color: T.text, fontWeight: 600 }}>{tracking.vehicleNumber}</span>
-                  {' is currently '}
-                  <span style={{ color: T.accent, fontWeight: 600 }}>{journeyNarrative.statusLabel.toLowerCase()}</span>
-                  {tracking.lastKnownLocation && (
-                    <>
-                      {' near '}
-                      <span style={{ color: T.text, fontWeight: 500 }}>{tracking.lastKnownLocation}</span>
-                    </>
-                  )}
-                  {'. '}
-                  {journeyNarrative.isDelayed ? (
-                    <>
-                      {'The journey is '}
-                      <span style={{ color: T.critical, fontWeight: 600 }}>delayed by {formatDuration(tracking.delayMinutes)}</span>
-                      {'.'}
-                    </>
-                  ) : (
-                    <span style={{ color: T.success }}>Running on schedule.</span>
-                  )}
-                  {journeyNarrative.viaStops.length > 0 && (
-                    <>
-                      {' '}
-                      {tracking.dropsCompleted}/{tracking.totalDrops} drops completed
-                      {journeyNarrative.viaStops.length > 0 && ` across ${journeyNarrative.viaStops.length} via stops`}
-                      .
-                    </>
-                  )}
-                </p>
-              </div>
-            </>
-          )}
 
           {/* ── Key Metrics Grid ── */}
           {tracking && (
@@ -533,56 +449,68 @@ export default function JourneyDetailOverlay({
             <>
               <SectionLabel>Active Alerts ({activeAlerts.length})</SectionLabel>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {activeAlerts.map((alert) => (
-                  <div key={alert.alert_id} style={{
-                    padding: '12px 16px',
-                    borderRadius: '12px',
-                    background: T.criticalDim,
-                    border: '1px solid rgba(239,68,68,0.12)',
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.critical} strokeWidth="2" strokeLinecap="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                        <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: T.critical }}>
-                        {ALERT_LABELS[alert.alert_name] || alert.alert_name}
-                      </span>
-                      {alert.alert_duration > 0 && (
-                        <span style={{
-                          fontSize: 10, fontWeight: 600,
-                          padding: '2px 8px', borderRadius: '8px',
-                          background: 'rgba(239,68,68,0.15)', color: T.critical,
-                          marginLeft: 'auto',
-                        }}>
-                          {formatDuration(alert.alert_duration)}
+                {activeAlerts.map((alert) => {
+                  const isHovered = hoveredAlertId === alert.alert_id
+                  return (
+                    <div
+                      key={alert.alert_id}
+                      onMouseEnter={() => onAlertHover?.(alert.alert_id)}
+                      onMouseLeave={() => onAlertHover?.(null)}
+                      style={{
+                        padding: '12px 16px',
+                        borderRadius: '12px',
+                        background: isHovered ? 'rgba(239,68,68,0.18)' : T.criticalDim,
+                        border: isHovered ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(239,68,68,0.12)',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease-out',
+                        transform: isHovered ? 'translateY(-1px)' : 'none',
+                        boxShadow: isHovered ? '0 4px 16px rgba(239,68,68,0.15)' : 'none',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.critical} strokeWidth="2" strokeLinecap="round">
+                          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                          <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: T.critical }}>
+                          {ALERT_LABELS[alert.alert_name] || alert.alert_name}
                         </span>
-                      )}
-                    </div>
-                    {alert.alert_display_text && (
-                      <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', margin: '4px 0 0', lineHeight: 1.5 }}>
-                        {alert.alert_display_text}
-                      </p>
-                    )}
-                    <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
-                      {alert.alert_start_location && (
-                        <span style={{ fontSize: 11, color: T.textDim }}>
-                          Started at: {alert.alert_start_location}
-                        </span>
-                      )}
-                      {alert.alert_start_time && (
-                        <span style={{ fontSize: 11, color: T.textDim }}>
-                          {formatDateTime(alert.alert_start_time)}
-                        </span>
-                      )}
-                    </div>
-                    {alert.alert_current_location && alert.alert_current_location !== alert.alert_start_location && (
-                      <div style={{ fontSize: 11, color: T.textDim, marginTop: 3 }}>
-                        Current: {alert.alert_current_location}
+                        {alert.alert_duration > 0 && (
+                          <span style={{
+                            fontSize: 10, fontWeight: 600,
+                            padding: '2px 8px', borderRadius: '8px',
+                            background: 'rgba(239,68,68,0.15)', color: T.critical,
+                            marginLeft: 'auto',
+                          }}>
+                            {formatDuration(alert.alert_duration)}
+                          </span>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {alert.alert_display_text && (
+                        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', margin: '4px 0 0', lineHeight: 1.5 }}>
+                          {alert.alert_display_text}
+                        </p>
+                      )}
+                      <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+                        {alert.alert_start_location && (
+                          <span style={{ fontSize: 11, color: T.textDim }}>
+                            Started at: {alert.alert_start_location}
+                          </span>
+                        )}
+                        {alert.alert_start_time && (
+                          <span style={{ fontSize: 11, color: T.textDim }}>
+                            {formatDateTime(alert.alert_start_time)}
+                          </span>
+                        )}
+                      </div>
+                      {alert.alert_current_location && alert.alert_current_location !== alert.alert_start_location && (
+                        <div style={{ fontSize: 11, color: T.textDim, marginTop: 3 }}>
+                          Current: {alert.alert_current_location}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </>
           )}
@@ -742,6 +670,7 @@ export default function JourneyDetailOverlay({
         @keyframes exc-call-pulse { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.15); } }
         @keyframes exc-call-dot { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
       `}</style>
+
     </div>
   )
 }

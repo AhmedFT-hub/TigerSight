@@ -24,80 +24,103 @@ const DARK_MAP_STYLE = {
   ],
 }
 
-const TOTAL_DURATION_MS = 2000
-const SPIN_DURATION_MS = 1000
-const FLY_TO_INDIA_MS = 700
-const FADE_OUT_MS = 300
+const FLY_TO_INDIA_MS = 900
+const FADE_OUT_MS = 400
 
 const INDIA = { longitude: 77.5946, latitude: 18.2, zoom: 5 }
-const SPIN_SPEED_DEG_PER_MS = 0.12
-const SPIN_END_LNG = (SPIN_DURATION_MS * SPIN_SPEED_DEG_PER_MS) % 360
-const SPIN_END_LAT = 20
-const SPIN_END_ZOOM = 1.4
+const SPIN_SPEED_DEG_PER_MS = 0.08 // gentle continuous spin
+const SPIN_LAT = 20
+const SPIN_ZOOM = 1.4
 
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3)
 }
 
 interface NetworkGlobeLoaderProps {
-  /** When true, starts the 5s sequence: spin → stop on India → zoom in → fade to map. */
+  /** When true, starts the animation sequence. */
   visible: boolean
-  /** Called when the 5s sequence finishes (globe faded, map revealed). */
+  /** When true, allows the globe to fade out and call onComplete. Until true, globe holds at India view. */
+  canComplete?: boolean
+  /** Called when the globe has faded out and the map is revealed. */
   onComplete?: () => void
 }
 
-export default function NetworkGlobeLoader({ visible, onComplete }: NetworkGlobeLoaderProps) {
+export default function NetworkGlobeLoader({ visible, canComplete = true, onComplete }: NetworkGlobeLoaderProps) {
   const [longitude, setLongitude] = useState(0)
-  const [latitude, setLatitude] = useState(20)
-  const [zoom, setZoom] = useState(1.4)
+  const [latitude, setLatitude] = useState(SPIN_LAT)
+  const [zoom, setZoom] = useState(SPIN_ZOOM)
   const [opacity, setOpacity] = useState(1)
-  const startTimeRef = useRef<number>(0)
   const rafRef = useRef<number>(0)
   const completedRef = useRef(false)
   const onCompleteRef = useRef(onComplete)
+  const canCompleteRef = useRef(canComplete)
+  // 'spinning' | 'flyToIndia' | 'fadeOut'
+  const phaseRef = useRef<'spinning' | 'flyToIndia' | 'fadeOut'>('spinning')
+  const phaseStartRef = useRef<number>(0)
+  // Snapshot the longitude at transition so fly-to-India starts from current position
+  const spinSnapshotLngRef = useRef(0)
   onCompleteRef.current = onComplete
+  canCompleteRef.current = canComplete
 
   useEffect(() => {
     if (!visible) return
     completedRef.current = false
-    startTimeRef.current = performance.now()
+    phaseRef.current = 'spinning'
+    phaseStartRef.current = performance.now()
     setLongitude(0)
-    setLatitude(20)
-    setZoom(1.4)
+    setLatitude(SPIN_LAT)
+    setZoom(SPIN_ZOOM)
     setOpacity(1)
 
     const tick = (now: number) => {
-      const elapsed = now - startTimeRef.current
-      if (elapsed >= TOTAL_DURATION_MS) {
-        setLongitude(INDIA.longitude)
-        setLatitude(INDIA.latitude)
-        setZoom(INDIA.zoom)
-        setOpacity(0)
-        if (!completedRef.current) {
-          completedRef.current = true
-          onCompleteRef.current?.()
-        }
-        return
-      }
+      const phase = phaseRef.current
 
-      if (elapsed < SPIN_DURATION_MS) {
-        setLongitude((elapsed * SPIN_SPEED_DEG_PER_MS) % 360)
-        setLatitude(SPIN_END_LAT)
-        setZoom(SPIN_END_ZOOM)
-      } else if (elapsed < SPIN_DURATION_MS + FLY_TO_INDIA_MS) {
-        const t = easeOutCubic((elapsed - SPIN_DURATION_MS) / FLY_TO_INDIA_MS)
-        setLongitude(INDIA.longitude * t + SPIN_END_LNG * (1 - t))
-        setLatitude(INDIA.latitude * t + SPIN_END_LAT * (1 - t))
-        setZoom(INDIA.zoom * t + SPIN_END_ZOOM * (1 - t))
+      if (phase === 'spinning') {
+        // Continuous spin until data ready
+        const elapsed = now - phaseStartRef.current
+        const lng = (elapsed * SPIN_SPEED_DEG_PER_MS) % 360
+        setLongitude(lng)
+        setLatitude(SPIN_LAT)
+        setZoom(SPIN_ZOOM)
+
+        if (canCompleteRef.current) {
+          // Data is ready — transition to fly-to-India
+          spinSnapshotLngRef.current = lng
+          phaseRef.current = 'flyToIndia'
+          phaseStartRef.current = now
+        }
+        rafRef.current = requestAnimationFrame(tick)
+      } else if (phase === 'flyToIndia') {
+        const elapsed = now - phaseStartRef.current
+        const t = easeOutCubic(Math.min(elapsed / FLY_TO_INDIA_MS, 1))
+        const fromLng = spinSnapshotLngRef.current
+        setLongitude(INDIA.longitude * t + fromLng * (1 - t))
+        setLatitude(INDIA.latitude * t + SPIN_LAT * (1 - t))
+        setZoom(INDIA.zoom * t + SPIN_ZOOM * (1 - t))
+
+        if (elapsed >= FLY_TO_INDIA_MS) {
+          phaseRef.current = 'fadeOut'
+          phaseStartRef.current = now
+        }
+        rafRef.current = requestAnimationFrame(tick)
       } else {
-        const fadeStart = SPIN_DURATION_MS + FLY_TO_INDIA_MS
-        const fadeT = Math.min((elapsed - fadeStart) / FADE_OUT_MS, 1)
+        // fadeOut
+        const elapsed = now - phaseStartRef.current
+        const fadeT = Math.min(elapsed / FADE_OUT_MS, 1)
         setLongitude(INDIA.longitude)
         setLatitude(INDIA.latitude)
         setZoom(INDIA.zoom)
         setOpacity(1 - fadeT)
+
+        if (fadeT >= 1) {
+          if (!completedRef.current) {
+            completedRef.current = true
+            onCompleteRef.current?.()
+          }
+          return
+        }
+        rafRef.current = requestAnimationFrame(tick)
       }
-      rafRef.current = requestAnimationFrame(tick)
     }
     rafRef.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafRef.current)
@@ -119,7 +142,7 @@ export default function NetworkGlobeLoader({ visible, onComplete }: NetworkGlobe
         zIndex: 15,
         pointerEvents: 'none',
         opacity,
-        background: '#000000',
+        background: 'var(--background)',
       }}
     >
       <style>{`

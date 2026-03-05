@@ -6,14 +6,23 @@ import { TokenManager, AuthTokens, UserContext } from './tokenManager'
 import CryptoJS from 'crypto-js'
 
 // Helper to build API URL - avoids circular dependency with ftTmsClient
+const VERCEL_PROD_HOST = 'tiger-sight.vercel.app'
+
 const isProxyBaseUrl = (url: string) =>
   url.startsWith('/__ft_tms') || url.startsWith('/api/ft-tms')
+
+const isExternalHost = () =>
+  typeof window !== 'undefined' &&
+  !window.location.hostname.includes('localhost') &&
+  !window.location.hostname.includes('127.0.0.1') &&
+  !window.location.hostname.includes(VERCEL_PROD_HOST)
 
 const buildAuthApiUrl = (path: string): string => {
   const envBaseUrl = import.meta.env.VITE_FT_TMS_API_BASE_URL
   if (envBaseUrl && isProxyBaseUrl(envBaseUrl)) {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
-    return `${envBaseUrl}${normalizedPath}`
+    const base = isExternalHost() ? `https://${VERCEL_PROD_HOST}${envBaseUrl}` : envBaseUrl
+    return `${base}${normalizedPath}`
   }
   return path.startsWith('http') ? path : `https://api.freighttiger.com${path}`
 }
@@ -22,7 +31,8 @@ const buildApiUrl = (path: string): string => {
   const envBaseUrl = import.meta.env.VITE_FT_TMS_API_BASE_URL
   if (envBaseUrl && isProxyBaseUrl(envBaseUrl)) {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
-    return `${envBaseUrl}${normalizedPath}`
+    const base = isExternalHost() ? `https://${VERCEL_PROD_HOST}${envBaseUrl}` : envBaseUrl
+    return `${base}${normalizedPath}`
   }
   return path.startsWith('http') ? path : `https://api.freighttiger.com${path}`
 }
@@ -246,7 +256,7 @@ export class AuthApiService {
         method: 'POST',
         headers,
         body: JSON.stringify(bodyPayload),
-        credentials: 'include' // Include cookies for CORS
+        credentials: isExternalHost() ? 'omit' : 'include'
       })
 
       const data = await this.handleResponse<any>(response)

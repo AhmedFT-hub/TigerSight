@@ -1,22 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Logo, Icon, type LogoName } from 'ft-design-system'
+import { Logo, Icon } from 'ft-design-system'
 import { useAuth } from '../auth/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { getCompanyInfo } from '../data/companyApiService'
 import { useCompanyHierarchy } from '../hooks/useRealApiData'
+import { useTheme } from '../context/ThemeContext'
 
-type CompanyLogoName = LogoName
 
-const resolveCompanyLogo = (companyName: string): CompanyLogoName | null => {
-  const normalized = companyName.trim().toLowerCase()
-  if (!normalized) return null
-  if (normalized.includes('tata motors') || normalized.includes('tatamotors')) {
-    return 'tata-motors'
-  }
-  if (normalized.includes('shadow')) return 'shadowfax'
-  if (normalized.includes('jsw')) return 'jsw-one'
-  return null
-}
 
 /* ── Inline SVG icons matching ft-design-system AppHeader ── */
 
@@ -34,6 +24,21 @@ const RocketIcon = ({ size = 20 }: { size?: number }) => (
   </svg>
 )
 
+const SunIcon = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+)
+
+const MoonIcon = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
 /* ── Dropdown menu items (matching ft-design-system) ── */
 const MENU_ITEMS = [
   { id: 'view-profile', label: 'View Profile', icon: 'user' },
@@ -45,7 +50,7 @@ const MENU_ITEMS = [
 export default function AppHeader() {
   const { user, logout, isAuthenticated } = useAuth()
   const navigate = useNavigate()
-  const [companyLogoName, setCompanyLogoName] = useState<CompanyLogoName | null>(null)
+  const { isDark, toggleTheme } = useTheme()
   const [companyDisplayName, setCompanyDisplayName] = useState('')
   const { data: hierarchyData, error: hierarchyError } = useCompanyHierarchy()
 
@@ -73,7 +78,12 @@ export default function AppHeader() {
 
   const handleLogout = () => {
     logout()
-    navigate('/login', { replace: true })
+    const host = window.location.hostname
+    if (host === 'freighttiger.com' || host.endsWith('.freighttiger.com')) {
+      window.location.href = 'https://www.freighttiger.com/login'
+    } else {
+      navigate('/login', { replace: true })
+    }
   }
 
   const handleMenuItemClick = (item: string) => {
@@ -98,29 +108,24 @@ export default function AppHeader() {
   useEffect(() => {
     let isMounted = true
     if (!isAuthenticated) {
-      setCompanyLogoName(null)
       setCompanyDisplayName('')
       return undefined
     }
 
-    const loadCompanyLogo = async () => {
+    const loadCompanyName = async () => {
       try {
         const companyInfo = await getCompanyInfo()
-        const companyName = companyInfo?.name || ''
-        const logoName = resolveCompanyLogo(companyName)
         if (isMounted) {
-          setCompanyLogoName(logoName)
-          setCompanyDisplayName(companyName)
+          setCompanyDisplayName(companyInfo?.name || '')
         }
       } catch {
         if (isMounted) {
-          setCompanyLogoName(null)
           setCompanyDisplayName('')
         }
       }
     }
 
-    loadCompanyLogo()
+    loadCompanyName()
     return () => { isMounted = false }
   }, [isAuthenticated])
 
@@ -139,8 +144,8 @@ export default function AppHeader() {
       width: '100%',
       height: 64,
       padding: '0 16px',
-      backgroundColor: '#000000',
-      borderBottom: '1px solid #1a1a1a',
+      backgroundColor: 'var(--background)',
+      borderBottom: '1px solid var(--border)',
       boxSizing: 'border-box',
       flexShrink: 0,
     }}>
@@ -155,12 +160,12 @@ export default function AppHeader() {
         {isAuthenticated && (companyDisplayName || branchName) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 4 }}>
             {/* Vertical divider between FT logo and company */}
-            <span style={{ width: 1, height: 24, backgroundColor: '#1a1a1a', flexShrink: 0 }} />
+            <span style={{ width: 1, height: 24, backgroundColor: 'var(--border)', flexShrink: 0 }} />
             {companyDisplayName && (
               <span style={{
                 fontSize: 14,
                 fontWeight: 600,
-                color: '#f4f4f5',
+                color: 'var(--foreground)',
                 whiteSpace: 'nowrap',
                 letterSpacing: '-0.01em',
               }}>
@@ -169,11 +174,11 @@ export default function AppHeader() {
             )}
             {branchName && (
               <>
-                <span style={{ width: 1, height: 16, backgroundColor: '#1a1a1a', flexShrink: 0 }} />
+                <span style={{ width: 1, height: 16, backgroundColor: 'var(--border)', flexShrink: 0 }} />
                 <span style={{
                   fontSize: 12,
                   fontWeight: 400,
-                  color: '#71717a',
+                  color: 'var(--muted-foreground)',
                   whiteSpace: 'nowrap',
                 }}>
                   {branchName}
@@ -190,25 +195,37 @@ export default function AppHeader() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
           <button type="button" style={{
             width: 24, height: 24, padding: 0, border: 'none',
-            background: 'transparent', cursor: 'pointer', color: '#a1a1aa',
+            background: 'transparent', cursor: 'pointer', color: 'var(--muted-foreground)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             transition: 'color 0.15s',
           }}
-            onMouseEnter={e => { e.currentTarget.style.color = '#f4f4f5' }}
-            onMouseLeave={e => { e.currentTarget.style.color = '#a1a1aa' }}
+            onMouseEnter={e => { e.currentTarget.style.color = 'var(--foreground)' }}
+            onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted-foreground)' }}
           >
             <RocketIcon size={20} />
           </button>
           <button type="button" style={{
             width: 24, height: 24, padding: 0, border: 'none',
-            background: 'transparent', cursor: 'pointer', color: '#a1a1aa',
+            background: 'transparent', cursor: 'pointer', color: 'var(--muted-foreground)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             transition: 'color 0.15s',
           }}
-            onMouseEnter={e => { e.currentTarget.style.color = '#f4f4f5' }}
-            onMouseLeave={e => { e.currentTarget.style.color = '#a1a1aa' }}
+            onMouseEnter={e => { e.currentTarget.style.color = 'var(--foreground)' }}
+            onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted-foreground)' }}
           >
             <BellIcon size={20} />
+          </button>
+          {/* Theme toggle */}
+          <button type="button" onClick={toggleTheme} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} style={{
+            width: 24, height: 24, padding: 0, border: 'none',
+            background: 'transparent', cursor: 'pointer', color: 'var(--muted-foreground)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            transition: 'color 0.15s',
+          }}
+            onMouseEnter={e => { e.currentTarget.style.color = 'var(--foreground)' }}
+            onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted-foreground)' }}
+          >
+            {isDark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
           </button>
         </div>
 
@@ -222,7 +239,7 @@ export default function AppHeader() {
               gap: 15,
               padding: 8,
               borderRadius: 8,
-              backgroundColor: '#0a0a0a',
+              backgroundColor: 'var(--secondary)',
               cursor: 'pointer',
             }}
               onClick={() => setIsDropdownOpen(prev => !prev)}
@@ -230,11 +247,19 @@ export default function AppHeader() {
               role="button"
               tabIndex={0}
             >
-              {/* Company logo inside profile trigger */}
-              {companyLogoName && (
-                <div style={{ height: 26, width: 155, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                  <Logo name={companyLogoName} width={155} height={26} />
-                </div>
+              {/* Company name */}
+              {companyDisplayName && (
+                <span style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--foreground)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: 180,
+                }}>
+                  {companyDisplayName}
+                </span>
               )}
 
               {/* Avatar */}
@@ -242,15 +267,15 @@ export default function AppHeader() {
                 width: 40,
                 height: 40,
                 borderRadius: '50%',
-                backgroundColor: '#1a1a1a',
+                backgroundColor: 'var(--border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: 14,
                 fontWeight: 600,
-                color: '#a1a1aa',
+                color: 'var(--muted-foreground)',
                 flexShrink: 0,
-                border: '1px solid #262626',
+                border: '1px solid var(--input)',
               }}>
                 {initials}
               </div>
@@ -263,10 +288,10 @@ export default function AppHeader() {
                 top: 'calc(100% + 12px)',
                 right: 0,
                 width: 400,
-                backgroundColor: '#0a0a0a',
-                border: '1px solid #1a1a1a',
+                backgroundColor: 'var(--secondary)',
+                border: '1px solid var(--border)',
                 borderRadius: 8,
-                boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.03) inset',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 0 1px var(--card) inset',
                 zIndex: 1000,
                 padding: '20px 0',
                 animation: 'appheader-dropdown-in 0.15s ease-out',
@@ -278,15 +303,15 @@ export default function AppHeader() {
                     width: 56,
                     height: 56,
                     borderRadius: '50%',
-                    backgroundColor: '#1a1a1a',
+                    backgroundColor: 'var(--border)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: 20,
                     fontWeight: 600,
-                    color: '#a1a1aa',
+                    color: 'var(--muted-foreground)',
                     flexShrink: 0,
-                    border: '1px solid #262626',
+                    border: '1px solid var(--input)',
                   }}>
                     {initials}
                   </div>
@@ -294,14 +319,14 @@ export default function AppHeader() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {/* Name + badge row */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <span style={{ fontSize: 16, fontWeight: 600, color: '#f4f4f5', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--foreground)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {userName}
                       </span>
                       <span style={{
                         fontSize: 11,
                         fontWeight: 600,
-                        color: '#a1a1aa',
-                        backgroundColor: '#1a1a1a',
+                        color: 'var(--muted-foreground)',
+                        backgroundColor: 'var(--border)',
                         padding: '2px 8px',
                         borderRadius: 4,
                         whiteSpace: 'nowrap',
@@ -312,12 +337,12 @@ export default function AppHeader() {
                     {/* Role + location row */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {userRole && (
-                        <span style={{ fontSize: 13, fontWeight: 400, color: '#a1a1aa' }}>{userRole}</span>
+                        <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--muted-foreground)' }}>{userRole}</span>
                       )}
                       {branchName && (
                         <>
-                          <span style={{ width: 3, height: 3, borderRadius: '50%', backgroundColor: '#404040', flexShrink: 0 }} />
-                          <span style={{ fontSize: 13, fontWeight: 500, color: '#71717a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span style={{ width: 3, height: 3, borderRadius: '50%', backgroundColor: 'var(--border)', flexShrink: 0 }} />
+                          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--muted-foreground)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {branchName}
                           </span>
                         </>
@@ -327,7 +352,7 @@ export default function AppHeader() {
                 </div>
 
                 {/* Divider */}
-                <div style={{ height: 1, backgroundColor: '#1a1a1a', margin: '0 20px' }} />
+                <div style={{ height: 1, backgroundColor: 'var(--border)', margin: '0 20px' }} />
 
                 {/* Menu items */}
                 <div style={{ padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -345,24 +370,24 @@ export default function AppHeader() {
                         border: 'none',
                         backgroundColor: 'transparent',
                         cursor: 'pointer',
-                        color: '#d4d4d8',
+                        color: 'var(--foreground)',
                         fontSize: 14,
                         fontWeight: 400,
                         width: '100%',
                         textAlign: 'left',
                         transition: 'background-color 0.1s',
                       }}
-                      onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#141414' }}
+                      onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--accent)' }}
                       onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent' }}
                     >
-                      <Icon name={item.icon as any} size={16} color="#71717a" />
+                      <Icon name={item.icon as any} size={16} color="var(--muted-foreground)" />
                       {item.label}
                     </button>
                   ))}
                 </div>
 
                 {/* Divider */}
-                <div style={{ height: 1, backgroundColor: '#1a1a1a', margin: '0 20px' }} />
+                <div style={{ height: 1, backgroundColor: 'var(--border)', margin: '0 20px' }} />
 
                 {/* Logout in dropdown too */}
                 <div style={{ padding: '12px 20px 0' }}>
@@ -385,7 +410,7 @@ export default function AppHeader() {
                       textAlign: 'left',
                       transition: 'background-color 0.1s',
                     }}
-                    onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#141414' }}
+                    onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--accent)' }}
                     onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent' }}
                   >
                     <Icon name="logout" size={16} color="#EF4444" />

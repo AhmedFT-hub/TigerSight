@@ -23,9 +23,9 @@ export default function TitleBar({ globalFilters, onFiltersChange, pulseSecondar
   const location = useLocation()
   const searchParams = new URLSearchParams(location.search)
   const tabParam = searchParams.get('tab')
-  const isPulseActive = (location.pathname === '/v10/summarydashboard' || location.pathname.startsWith('/v10/summarydashboard')) && tabParam !== 'journeys' && tabParam !== 'journeys-at-risk' && tabParam !== 'war-room' && tabParam !== 'cockpit' && tabParam !== 'exceptions'
-  const isActiveJourneys = (location.pathname === '/v10/summarydashboard' || location.pathname.startsWith('/v10/summarydashboard')) && (tabParam === 'journeys' || tabParam === 'journeys-at-risk')
-  const isLegacyJourneysAtRisk = location.pathname === '/v10/journeys-at-risk' || location.pathname.startsWith('/v10/journeys-at-risk')
+  const isPulseActive = (location.pathname === '/summarydashboard' || location.pathname.startsWith('/summarydashboard')) && tabParam !== 'journeys' && tabParam !== 'journeys-at-risk' && tabParam !== 'war-room' && tabParam !== 'cockpit' && tabParam !== 'exceptions'
+  const isActiveJourneys = (location.pathname === '/summarydashboard' || location.pathname.startsWith('/summarydashboard')) && (tabParam === 'journeys' || tabParam === 'journeys-at-risk')
+  const isLegacyJourneysAtRisk = location.pathname === '/journeys-at-risk' || location.pathname.startsWith('/journeys-at-risk')
   const showPulseSecondaryTabs = isPulseActive && pulseSecondaryTabs.length > 0 && activePulseTab && onPulseTabChange
   const showJourneysAtRiskChip = (isActiveJourneys || isLegacyJourneysAtRisk) && onJourneysAtRiskFilterChange
   const showShipmentTripTypeFilter = false // FTL/PTL are now separate tabs
@@ -45,14 +45,14 @@ export default function TitleBar({ globalFilters, onFiltersChange, pulseSecondar
   }, [])
 
   return (
-    <div style={{ backgroundColor: '#000000', padding: 'var(--spacing-x5)', borderBottom: '1px solid #1a1a1a' }}>
+    <div style={{ backgroundColor: 'var(--background)', padding: 'var(--spacing-x5)', borderBottom: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
         <Row align="middle" justify="space-between" style={{ flexWrap: 'nowrap' }}>
           {/* Title — left */}
           <Col flex="0 0 auto" style={{ width: 'fit-content', display: 'flex' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x3)' }}>
-              <Icon name="dashboard" size={24} color="#a1a1aa" />
-              <span style={{ fontSize: '20px', fontWeight: 600, color: '#f4f4f5', fontFamily: 'var(--font-family-primary, Inter, sans-serif)' }}>TigerSight</span>
+              <Icon name="dashboard" size={24} color="var(--muted-foreground)" />
+              <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--foreground)', fontFamily: 'var(--font-family-primary, Inter, sans-serif)' }}>TigerSight</span>
             </div>
           </Col>
 
@@ -72,22 +72,22 @@ export default function TitleBar({ globalFilters, onFiltersChange, pulseSecondar
                 width: '36px',
                 height: '36px',
                 borderRadius: 'var(--radius-md)',
-                border: '1px solid #1a1a1a',
-                backgroundColor: '#000000',
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--background)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#a1a1aa',
+                color: 'var(--muted-foreground)',
                 transition: 'all 0.15s',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#1a1a1a'
-                e.currentTarget.style.color = '#f4f4f5'
+                e.currentTarget.style.backgroundColor = 'var(--border)'
+                e.currentTarget.style.color = 'var(--foreground)'
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#000000'
-                e.currentTarget.style.color = '#a1a1aa'
+                e.currentTarget.style.backgroundColor = 'var(--background)'
+                e.currentTarget.style.color = 'var(--muted-foreground)'
               }}
             >
               {isFullscreen ? (
@@ -109,7 +109,7 @@ export default function TitleBar({ globalFilters, onFiltersChange, pulseSecondar
               value={activePulseTab}
               onChange={(value) => onPulseTabChange(value as TabId)}
               style={{
-                backgroundColor: '#0a0a0a',
+                backgroundColor: 'var(--secondary)',
                 padding: 'var(--spacing-x1) var(--spacing-x2)',
                 borderRadius: 'var(--radius-lg)',
                 gap: 'var(--spacing-x1)',
@@ -141,14 +141,14 @@ export default function TitleBar({ globalFilters, onFiltersChange, pulseSecondar
                   padding: '6px 12px',
                   borderRadius: 'var(--radius-lg)',
                   border: journeysAtRiskFilter
-                    ? '1.5px solid #2563eb'
-                    : '1px solid #1a1a1a',
+                    ? '1.5px solid var(--primary)'
+                    : '1px solid var(--border)',
                   backgroundColor: journeysAtRiskFilter
-                    ? '#0a0a0a'
-                    : '#000000',
+                    ? 'var(--secondary)'
+                    : 'var(--background)',
                   color: journeysAtRiskFilter
-                    ? '#2563eb'
-                    : '#a1a1aa',
+                    ? 'var(--primary)'
+                    : 'var(--muted-foreground)',
                   fontSize: 'var(--font-size-sm)',
                   fontWeight: journeysAtRiskFilter ? 600 : 400,
                   cursor: 'pointer',
@@ -169,7 +169,7 @@ export default function TitleBar({ globalFilters, onFiltersChange, pulseSecondar
                 value={shipmentTripType ?? 'all'}
                 onChange={(value) => onShipmentTripTypeChange(value === 'all' ? undefined : (value as 'ftl' | 'ptl'))}
                 style={{
-                  backgroundColor: '#0a0a0a',
+                  backgroundColor: 'var(--secondary)',
                   padding: 'var(--spacing-x1) var(--spacing-x2)',
                   borderRadius: 'var(--radius-lg)',
                   gap: 'var(--spacing-x1)',

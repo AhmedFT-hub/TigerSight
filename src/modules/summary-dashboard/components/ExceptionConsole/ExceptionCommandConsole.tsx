@@ -3,10 +3,10 @@ import ExceptionSummaryPanel, { type LeftPanelView } from './ExceptionSummaryPan
 import ExceptionNetworkMap from './ExceptionNetworkMap'
 import ExceptionFeedPanel from './ExceptionFeedPanel'
 import JourneyDetailOverlay from './JourneyDetailOverlay'
+import TigerSightAnalysisOverlay from './TigerSightAnalysisOverlay'
+import TigerSightMapEffect from './TigerSightMapEffect'
 import NetworkGlobeLoader from '../Network/NetworkGlobeLoader'
 import {
-  fetchExceptionItems,
-  fetchTrends,
   fetchExceptionCountFromApi,
   fetchExceptionDimensionBreakdowns,
 } from '../../data/exceptionCommandService'
@@ -16,16 +16,47 @@ import type {
   ExceptionCategory,
   SeveritySummary,
   CategorySummary,
-  TrendItem,
   DelayBuckets,
   DimensionCount,
   ExceptionCountResult,
 } from '../../data/exceptionCommandService'
-import { fetchLiveVehicleLocations, enrichVehiclesWithBearing, fetchJourneyTrackingDetails, fetchJourneyAlerts, fetchJourneyPath, type LiveVehicleLocation, type JourneyTrackingDetails, type JourneyAlert, type PathPoint } from '../../data/liveVehicleService'
+import { fetchLiveVehicleLocations, enrichVehiclesWithBearing, fetchJourneyTrackingDetails, fetchJourneyAlerts, fetchJourneyPath, type LiveVehicleLocation, type LiveLiteFilters, type JourneyTrackingDetails, type JourneyAlert, type PathPoint } from '../../data/liveVehicleService'
 import TigerSightPanel from '../TigerSightPanel'
 import { analyzeExceptions } from '../../data/tigerSightEngine'
+import { snapPathToRoads } from '../../data/osrmRoadSnapService'
+import { fetchBranchChildren } from '../../data/branchApiService'
 
-/** Map status tab labels → API milestone keys */
+/** Delay bucket configuration: UI label → hour range string for client-side filtering */
+export interface DelayBucketConfig {
+  key: string        // internal key, e.g. '0-6'
+  label: string      // display label, e.g. '0-6 hrs'
+  color: string      // dot/border color
+  apiValue: string   // hour range string, e.g. '0-6h', '24-48h', '72h+'
+}
+
+const DEFAULT_DELAY_BUCKETS: DelayBucketConfig[] = [
+  { key: '0-6', label: '0-6 hrs', color: '#F59E0B', apiValue: '0-6h' },
+  { key: '6-12', label: '6-12 hrs', color: '#FF6B00', apiValue: '6-12h' },
+  { key: '12+', label: '12+ hrs', color: '#EF4444', apiValue: '12h+' },
+]
+
+function loadBucketConfig(): DelayBucketConfig[] {
+  try {
+    const stored = sessionStorage.getItem('delay-bucket-config')
+    if (stored) return JSON.parse(stored)
+  } catch {}
+  return DEFAULT_DELAY_BUCKETS
+}
+
+/** Map status tab labels → API journey_status values for server-side filtering */
+const STATUS_TO_JOURNEY_STATUS: Record<string, string> = {
+  'En route to loading': 'BEFORE_ORIGIN',
+  'At Plant': 'AT_ORIGIN',
+  'In-Transit': 'IN_TRANSIT',
+  'At Destination': 'AT_DESTINATION',
+}
+
+/** Map status tab labels → milestone keys used in the count API breakdown */
 const STATUS_TO_MILESTONE: Record<string, string> = {
   'En route to loading': 'BEFORE_ORIGIN',
   'At Plant': 'AT_ORIGIN',
@@ -43,20 +74,36 @@ const CATEGORY_LABELS: Record<ExceptionCategory, string> = {
 
 export default function ExceptionCommandConsole() {
   const [introComplete, setIntroComplete] = useState(false)
-  const [exceptions, setExceptions] = useState<ExceptionItem[]>([])
+  const [exceptions] = useState<ExceptionItem[]>([])
   const [severitySummary, setSeveritySummary] = useState<SeveritySummary | null>(null)
   const [categorySummary, setCategorySummary] = useState<CategorySummary[]>([])
-  const [trends, setTrends] = useState<TrendItem[]>([])
 
   const [isLoading, setIsLoading] = useState(true)
+  const [realDataReady, setRealDataReady] = useState(false)
 
   const [activeSeverityFilter, setActiveSeverityFilter] = useState<Severity | null>(null)
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<ExceptionCategory | null>(null)
-  const [activeDelayBucket, setActiveDelayBucket] = useState<'0-6' | '6-12' | '12+' | null>(null)
-  const [activeDimensionFilter, setActiveDimensionFilter] = useState<{ type: 'branch' | 'transporter' | 'route'; value: string } | null>(null)
+  const [activeDelayBucket, setActiveDelayBucket] = useState<string | null>(null)
   const [activeStatusTab, setActiveStatusTab] = useState<string>('All')
 
+  // Dropdown filters
+  const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('')
+  const [selectedTransporterFilter, setSelectedTransporterFilter] = useState<string>('')
+  const [branchOptions, setBranchOptions] = useState<{ value: string; label: string }[]>([])
+  const [isDropdownFiltering, setIsDropdownFiltering] = useState(false)
+  const [dropdownFilterError, setDropdownFilterError] = useState<string | null>(null)
+
   const [liveVehicles, setLiveVehicles] = useState<LiveVehicleLocation[]>([])
+  const [allVehiclesCache, setAllVehiclesCache] = useState<LiveVehicleLocation[]>([])
+  const [isDelayFiltering, setIsDelayFiltering] = useState(false)
+
+  // Customizable delay bucket config (persisted per session)
+  const [delayBucketConfig, setDelayBucketConfig] = useState<DelayBucketConfig[]>(loadBucketConfig)
+
+  const handleBucketConfigChange = useCallback((config: DelayBucketConfig[]) => {
+    setDelayBucketConfig(config)
+    sessionStorage.setItem('delay-bucket-config', JSON.stringify(config))
+  }, [])
 
   /** Full count API result — kept so we can derive per-milestone data when status tab changes */
   const [countResult, setCountResult] = useState<ExceptionCountResult | null>(null)
@@ -76,35 +123,44 @@ export default function ExceptionCommandConsole() {
   const [vehicleTrackingDetails, setVehicleTrackingDetails] = useState<JourneyTrackingDetails | null>(null)
   const [journeyAlerts, setJourneyAlerts] = useState<JourneyAlert[]>([])
   const [journeyPath, setJourneyPath] = useState<PathPoint[]>([])
+  const [hoveredAlertId, setHoveredAlertId] = useState<string | null>(null)
+  const [showAIOverlay, setShowAIOverlay] = useState(false)
+
+  // When TigerSight analysis activates, hide detail panel so map is fully visible
+  useEffect(() => {
+    if (showAIOverlay) {
+      setIsDetailOpen(false)
+    }
+  }, [showAIOverlay])
 
   // ── Replay animation state ──
   const [isReplaying, setIsReplaying] = useState(false)
   const [isReplayPaused, setIsReplayPaused] = useState(false)
   const [replayProgress, setReplayProgress] = useState(0)
   const [isFollowingReplay, setIsFollowingReplay] = useState(false)
-  const [replaySpeed, setReplaySpeed] = useState(0.5) // 0.5, 1, 2
+  const [replaySpeed, setReplaySpeed] = useState(0.5) // 0.5, 1, 2, 4
   const replayTimerRef = useRef<number>(0)
-  const replayStartRef = useRef<number>(0)
   const replaySpeedRef = useRef(replaySpeed)
   const replayPausedProgressRef = useRef(0)
   replaySpeedRef.current = replaySpeed
-  const REPLAY_DURATION_MS = 10000 // 10 seconds for full replay at 1x
+  const REPLAY_DURATION_MS = 30000 // 30 seconds for full replay at 1x
 
-  // Animation loop using requestAnimationFrame (speed scales: 0.5x = 20s, 2x = 5s)
+  // Delta-time animation loop — re-reads speed every frame so mid-replay changes take effect
   useEffect(() => {
     if (!isReplaying || isReplayPaused) return
-    const startProgress = replayPausedProgressRef.current
-    const speed = replaySpeedRef.current
-    const totalDuration = REPLAY_DURATION_MS / speed
-    const remainingDuration = totalDuration * (1 - startProgress)
-    replayStartRef.current = performance.now()
+    let lastTime = performance.now()
+    let currentProgress = replayPausedProgressRef.current
     const animate = (now: number) => {
-      const elapsed = now - replayStartRef.current
-      const progress = Math.min(1, startProgress + (elapsed / totalDuration))
-      setReplayProgress(progress)
-      if (progress < 1) {
+      const dt = now - lastTime
+      lastTime = now
+      const speed = replaySpeedRef.current
+      const increment = dt / (REPLAY_DURATION_MS / speed)
+      currentProgress = Math.min(1, currentProgress + increment)
+      setReplayProgress(currentProgress)
+      if (currentProgress < 1) {
         replayTimerRef.current = requestAnimationFrame(animate)
       } else {
+        // Replay finished — stop, keep detail overlay as-is
         setIsReplaying(false)
         setIsReplayPaused(false)
         setReplayProgress(0)
@@ -123,12 +179,15 @@ export default function ExceptionCommandConsole() {
     setReplayProgress(0)
     replayPausedProgressRef.current = 0
     setIsFollowingReplay(false)
+    setReplaySpeed(0.5) // reset to default speed
+    setHoveredAlertId(null)
   }, [selectedVehicleId, selectedExceptionId])
 
   // Play/Pause toggle
   const handleReplayPlayPause = useCallback(() => {
     if (!isReplaying) {
-      // Start fresh
+      // Start fresh — minimize the right overlay, keep vehicle selected
+      setIsDetailOpen(false)
       replayPausedProgressRef.current = 0
       setReplayProgress(0)
       setIsReplayPaused(false)
@@ -144,7 +203,7 @@ export default function ExceptionCommandConsole() {
     }
   }, [isReplaying, isReplayPaused, replayProgress])
 
-  // Stop — reset everything, map will fly back to truck's live position
+  // Stop — reset replay state, map will fly back to truck's live position
   const handleReplayStop = useCallback(() => {
     cancelAnimationFrame(replayTimerRef.current)
     setIsReplaying(false)
@@ -152,11 +211,34 @@ export default function ExceptionCommandConsole() {
     setReplayProgress(0)
     replayPausedProgressRef.current = 0
     setIsFollowingReplay(false)
+    setReplaySpeed(0.5) // reset to default speed
   }, [])
 
   const handleFollowToggle = useCallback(() => {
     setIsFollowingReplay(prev => !prev)
   }, [])
+
+  // Seek to a specific progress position (0-1)
+  const handleReplaySeek = useCallback((progress: number) => {
+    const clamped = Math.max(0, Math.min(1, progress))
+    cancelAnimationFrame(replayTimerRef.current)
+    replayPausedProgressRef.current = clamped
+    setReplayProgress(clamped)
+    if (!isReplaying) {
+      setIsReplaying(true)
+      setIsReplayPaused(true)
+    } else if (!isReplayPaused) {
+      // Was playing — briefly pause then resume so effect re-fires
+      setIsReplayPaused(true)
+      setTimeout(() => setIsReplayPaused(false), 0)
+    }
+  }, [isReplaying, isReplayPaused])
+
+  // Skip forward/backward by a delta fraction
+  const handleReplaySkip = useCallback((delta: number) => {
+    const current = isReplayPaused ? replayPausedProgressRef.current : replayProgress
+    handleReplaySeek(current + delta)
+  }, [isReplayPaused, replayProgress, handleReplaySeek])
 
   // Fetch journey tracking details + alerts + path when a vehicle or exception is selected
   useEffect(() => {
@@ -180,50 +262,22 @@ export default function ExceptionCommandConsole() {
         setVehicleTrackingDetails(details)
         setJourneyAlerts(alerts)
         setJourneyPath(pathPoints)
+
+        // Progressive enhancement: route GPS pings through real roads (traveled path only)
+        if (pathPoints.length >= 2) {
+          snapPathToRoads(pathPoints).then(snapped => {
+            if (!cancelled && snapped !== pathPoints) {
+              setJourneyPath(snapped)
+            }
+          })
+        }
       }
     }
     load()
     return () => { cancelled = true }
   }, [selectedVehicleId, selectedExceptionId, exceptions])
 
-  // Phase 1: Load local/mock data immediately so the UI is never blocked
-  useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      try {
-        setIsLoading(true)
-        const [items, trendData] = await Promise.all([
-          fetchExceptionItems(),
-          fetchTrends(),
-        ])
-        if (!cancelled) {
-          setExceptions(items)
-          setTrends(trendData)
-          // Derive summaries from items so panels render instantly
-          setSeveritySummary({
-            critical: items.filter(e => e.severity === 'critical').length,
-            high: items.filter(e => e.severity === 'high').length,
-            medium: items.filter(e => e.severity === 'medium').length,
-            low: items.filter(e => e.severity === 'low').length,
-          })
-          const cats: ExceptionCategory[] = ['long_stoppages', 'reporting_delays', 'route_deviations', 'diversions', 'detention']
-          setCategorySummary(cats.map(cat => ({
-            category: cat,
-            label: cat.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-            count: items.filter(e => e.category === cat).length,
-          })))
-          setIsLoading(false)
-        }
-      } catch (err) {
-        console.error('[ExceptionConsole] Failed to load:', err)
-        if (!cancelled) setIsLoading(false)
-      }
-    }
-    load()
-    return () => { cancelled = true }
-  }, [])
-
-  // Phase 2: Fetch real API data in background — updates arrive without blocking the UI
+  // Fetch real API data — globe stays visible until this completes
   useEffect(() => {
     let cancelled = false
     const loadRealData = async () => {
@@ -239,6 +293,7 @@ export default function ExceptionCommandConsole() {
       const enrichedVehicles = await enrichVehiclesWithBearing(vehicles).catch(() => vehicles)
       if (!cancelled) {
         setLiveVehicles(enrichedVehicles)
+        setAllVehiclesCache(enrichedVehicles)
         if (apiCountResult) {
           setCountResult(apiCountResult)
           setSeveritySummary(apiCountResult.severitySummary ?? {
@@ -260,11 +315,148 @@ export default function ExceptionCommandConsole() {
           setConsigneeBreakdown(dimensionResult.consigneeBreakdown)
           setRouteBreakdown(dimensionResult.routeBreakdown)
         }
+        setIsLoading(false)
+        setRealDataReady(true)
       }
     }
     loadRealData()
     return () => { cancelled = true }
   }, [])
+
+  // Delay bucket filtering: try client-side first, fall back to server-side API re-fetch
+  useEffect(() => {
+    if (!activeDelayBucket) {
+      // No filter — restore full cached list
+      if (allVehiclesCache.length > 0) {
+        setLiveVehicles(allVehiclesCache)
+      }
+      setIsDelayFiltering(false)
+      return
+    }
+    const bucketCfg = delayBucketConfig.find(b => b.key === activeDelayBucket)
+    if (!bucketCfg) return
+
+    // Parse hour range from apiValue
+    const api = bucketCfg.apiValue
+    let minMins = 0
+    let maxMins = Infinity
+    const plusMatch = api.match(/^(\d+)h?\+$/)
+    const rangeMatch = api.match(/^(\d+)-(\d+)/)
+    if (plusMatch) {
+      minMins = parseInt(plusMatch[1]) * 60
+    } else if (rangeMatch) {
+      minMins = parseInt(rangeMatch[1]) * 60
+      maxMins = parseInt(rangeMatch[2]) * 60
+    }
+
+    // Check if we have client-side delay data available
+    const source = allVehiclesCache.length > 0 ? allVehiclesCache : liveVehicles
+    const vehiclesWithDelay = source.filter(v => v.delayMinutes != null && v.delayMinutes > 0)
+
+    if (vehiclesWithDelay.length > 0) {
+      // Client-side filtering — delay data is available
+      const filtered = source.filter(v => {
+        const d = v.delayMinutes
+        if (d == null) return false
+        return d >= minMins && d < maxMins
+      })
+      console.log(`[DelayBucket] Client-side filter ${bucketCfg.label}: ${filtered.length}/${source.length} vehicles`)
+      setLiveVehicles(filtered)
+      setIsDelayFiltering(false)
+    } else {
+      // Server-side filtering — re-fetch from live-lite API with delay_in_minutes_tb[]
+      // Map apiValue to API-supported bucket format
+      const API_BUCKET_MAP: Record<string, string> = {
+        '0-6h': '0-6h', '6-12h': '6-12h', '12h+': '12h+',
+        '0-6': '0-6h', '6-12': '6-12h', '12+': '12h+',
+      }
+      const apiBucket = API_BUCKET_MAP[bucketCfg.apiValue] || bucketCfg.apiValue
+      console.log(`[DelayBucket] Server-side fetch with delay_in_minutes_tb=${apiBucket}`)
+      setIsDelayFiltering(true)
+      let cancelled = false
+      fetchLiveVehicleLocations({ delayBuckets: [apiBucket] })
+        .then(vehicles => enrichVehiclesWithBearing(vehicles).catch(() => vehicles))
+        .then(vehicles => {
+          if (!cancelled) {
+            console.log(`[DelayBucket] Server filter returned ${vehicles.length} vehicles`)
+            setLiveVehicles(vehicles)
+            setIsDelayFiltering(false)
+          }
+        })
+        .catch(err => {
+          console.warn('[DelayBucket] Server-side filter failed:', err)
+          if (!cancelled) setIsDelayFiltering(false)
+        })
+      return () => { cancelled = true }
+    }
+  }, [activeDelayBucket, delayBucketConfig, allVehiclesCache])
+
+  // Load branch options from get_child API
+  useEffect(() => {
+    let cancelled = false
+    fetchBranchChildren()
+      .then(options => {
+        if (cancelled) return
+        const withFteid = options.filter(o => o.value)
+        setBranchOptions(withFteid)
+        console.log(`[BranchFilter] Loaded ${withFteid.length} branches:`, withFteid.slice(0, 3).map(o => `${o.label}=${o.value}`))
+      })
+      .catch(err => {
+        console.error('[BranchFilter] Failed to load branches:', err)
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  // Derive transporter options from breakdown
+  const transporterOptions = useMemo(() => {
+    if (!transporterBreakdown) return []
+    return transporterBreakdown.filter(t => t.fteid).map(t => ({ value: t.fteid!, label: t.name }))
+  }, [transporterBreakdown])
+
+  // Unified filter effect: re-fetch live-lite when status tab, branch, or transporter changes
+  useEffect(() => {
+    const journeyStatus = STATUS_TO_JOURNEY_STATUS[activeStatusTab]
+    const hasDropdownFilter = !!(selectedBranchFilter || selectedTransporterFilter)
+    const hasStatusFilter = !!journeyStatus
+
+    if (!hasDropdownFilter && !hasStatusFilter) {
+      // "All" with no dropdown filters — restore cached default list
+      if (allVehiclesCache.length > 0) setLiveVehicles(allVehiclesCache)
+      setIsDropdownFiltering(false)
+      setDropdownFilterError(null)
+      return
+    }
+
+    const filters: LiveLiteFilters = {}
+    if (journeyStatus) filters.journeyStatus = journeyStatus
+    if (selectedBranchFilter) filters.branchView = selectedBranchFilter
+    if (selectedTransporterFilter) filters.transporterFteid = selectedTransporterFilter
+
+    console.log(`[VehicleFilter] Fetching live-lite with:`, filters)
+    if (hasDropdownFilter) {
+      setIsDropdownFiltering(true)
+      setDropdownFilterError(null)
+    }
+    let cancelled = false
+
+    fetchLiveVehicleLocations(filters)
+      .then(vehicles => enrichVehiclesWithBearing(vehicles).catch(() => vehicles))
+      .then(vehicles => {
+        if (cancelled) return
+        console.log(`[VehicleFilter] Got ${vehicles.length} vehicles`)
+        setLiveVehicles(vehicles)
+        setIsDropdownFiltering(false)
+      })
+      .catch(err => {
+        console.error('[VehicleFilter] Failed:', err)
+        if (!cancelled) {
+          setIsDropdownFiltering(false)
+          setDropdownFilterError(String(err?.message || err))
+        }
+      })
+
+    return () => { cancelled = true }
+  }, [activeStatusTab, selectedBranchFilter, selectedTransporterFilter, allVehiclesCache])
 
   // Re-derive categorySummary and delayBuckets when status tab changes
   useEffect(() => {
@@ -287,7 +479,7 @@ export default function ExceptionCommandConsole() {
     if (milestone) {
       setCategorySummary([
         { category: 'long_stoppages', label: CATEGORY_LABELS.long_stoppages, count: milestone.alerts.long_stoppage },
-        { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: milestone.alerts.eway_bill },
+        { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: milestone.alerts.transit_delay },
         { category: 'route_deviations', label: CATEGORY_LABELS.route_deviations, count: milestone.alerts.route_deviation },
         { category: 'diversions', label: CATEGORY_LABELS.diversions, count: 0 },
         { category: 'detention', label: CATEGORY_LABELS.detention, count: 0 },
@@ -316,12 +508,8 @@ export default function ExceptionCommandConsole() {
     }
   }, [activeStatusTab, countResult])
 
-  // Filter live vehicles by active status tab
-  const statusFilteredVehicles = useMemo(() => {
-    const milestoneKey = STATUS_TO_MILESTONE[activeStatusTab]
-    if (!milestoneKey) return liveVehicles // "All"
-    return liveVehicles.filter(v => v.journeyStatus === milestoneKey)
-  }, [liveVehicles, activeStatusTab])
+  // statusFilteredVehicles is now just liveVehicles (server-side filtered)
+  const statusFilteredVehicles = liveVehicles
 
   const filteredExceptions = useMemo(() => {
     let result = exceptions
@@ -338,28 +526,11 @@ export default function ExceptionCommandConsole() {
       else if (activeDelayBucket === '6-12') result = result.filter(e => (e.durationMins ?? 0) >= m360 && (e.durationMins ?? 0) < m720)
       else result = result.filter(e => (e.durationMins ?? 0) >= m720)
     }
-    if (activeDimensionFilter) {
-      const { type, value } = activeDimensionFilter
-      if (type === 'branch') result = result.filter(e => (e.originName || e.location) === value)
-      else if (type === 'transporter') result = result.filter(e => e.transporterName === value)
-      else result = result.filter(e => `${e.originName || 'Unknown'} → ${e.destinationName || 'Unknown'}` === value)
-    }
-    return result
-  }, [exceptions, activeSeverityFilter, activeCategoryFilter, activeDelayBucket, activeDimensionFilter])
-
-  const exceptionsBeforeDimensionFilter = useMemo(() => {
-    let result = exceptions
-    if (activeSeverityFilter) result = result.filter(e => e.severity === activeSeverityFilter)
-    if (activeCategoryFilter) result = result.filter(e => e.category === activeCategoryFilter)
-    if (activeDelayBucket) {
-      const m360 = 360
-      const m720 = 720
-      if (activeDelayBucket === '0-6') result = result.filter(e => (e.durationMins ?? 0) < m360)
-      else if (activeDelayBucket === '6-12') result = result.filter(e => (e.durationMins ?? 0) >= m360 && (e.durationMins ?? 0) < m720)
-      else result = result.filter(e => (e.durationMins ?? 0) >= m720)
-    }
     return result
   }, [exceptions, activeSeverityFilter, activeCategoryFilter, activeDelayBucket])
+
+  // exceptionsForSlice = same as filteredExceptions (no separate dimension filter)
+  const exceptionsBeforeDimensionFilter = filteredExceptions
 
   const handleSeverityFilter = useCallback((severity: Severity | null) => {
     setActiveSeverityFilter(severity)
@@ -373,14 +544,8 @@ export default function ExceptionCommandConsole() {
     setIsDetailOpen(false)
   }, [])
 
-  const handleDelayBucketFilter = useCallback((bucket: '0-6' | '6-12' | '12+' | null) => {
+  const handleDelayBucketFilter = useCallback((bucket: string | null) => {
     setActiveDelayBucket(prev => (prev === bucket ? null : bucket))
-    setSelectedExceptionId(null)
-    setIsDetailOpen(false)
-  }, [])
-
-  const handleDimensionFilter = useCallback((filter: { type: 'branch' | 'transporter' | 'route'; value: string } | null) => {
-    setActiveDimensionFilter(filter)
     setSelectedExceptionId(null)
     setIsDetailOpen(false)
   }, [])
@@ -456,19 +621,24 @@ export default function ExceptionCommandConsole() {
   }, [])
 
   const handleCloseDetail = useCallback(() => {
-    // Stop replay if running
+    if (isReplaying) {
+      // During replay — just hide the overlay, keep vehicle selected & replay running
+      setIsDetailOpen(false)
+      return
+    }
+    // Not replaying — full close: stop replay, deselect, zoom back
     cancelAnimationFrame(replayTimerRef.current)
     setIsReplaying(false)
     setIsReplayPaused(false)
     setReplayProgress(0)
     replayPausedProgressRef.current = 0
     setIsFollowingReplay(false)
-    // Close overlay and deselect — map will zoom back to default view
+    setReplaySpeed(0.5)
     setIsDetailOpen(false)
     setSelectedExceptionId(null)
     setSelectedVehicleId(null)
     setIsFeedCollapsed(false)
-  }, [])
+  }, [isReplaying])
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -492,7 +662,7 @@ export default function ExceptionCommandConsole() {
       minHeight: '500px',
       position: 'relative',
       overflow: 'hidden',
-      backgroundColor: '#000000',
+      backgroundColor: 'var(--background)',
     }}>
       <style>{`
         @keyframes exc-shimmer {
@@ -543,19 +713,29 @@ export default function ExceptionCommandConsole() {
         isFollowingReplay={isFollowingReplay}
         onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
         onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
-        onFollowToggle={isReplaying ? handleFollowToggle : undefined}
+        onFollowToggle={handleFollowToggle}
         replaySpeed={replaySpeed}
         onReplaySpeedChange={setReplaySpeed}
+        onReplaySeek={handleReplaySeek}
+        onReplaySkip={handleReplaySkip}
+        replayDurationMs={REPLAY_DURATION_MS}
+        journeyAlerts={journeyAlerts}
+        hoveredAlertId={hoveredAlertId}
+        onAlertHover={setHoveredAlertId}
+        tigerSightActive={showAIOverlay}
       />
 
-      {/* Globe intro: 5s spin → India → zoom → fade to map; then overlays slide in */}
-      <NetworkGlobeLoader visible={!introComplete} onComplete={() => setIntroComplete(true)} />
+      {/* TigerSight map HUD overlay during AI analysis */}
+      <TigerSightMapEffect active={showAIOverlay} tracking={vehicleTrackingDetails} alerts={journeyAlerts} />
+
+      {/* Globe intro: spin → fly to India → hold until data ready → fade to map */}
+      <NetworkGlobeLoader visible={!introComplete} canComplete={realDataReady} onComplete={() => setIntroComplete(true)} />
 
       </div>
       {/* End map wrapper */}
 
-      {/* TOP CENTER — TigerSight AI summary bar */}
-      {introComplete && !isDetailOpen && (
+      {/* TOP CENTER — TigerSight AI summary bar (hidden when a vehicle/exception is selected) */}
+      {introComplete && !selectedVehicleId && !selectedExceptionId && (
         <div style={{
           position: 'absolute',
           top: 20,
@@ -577,39 +757,48 @@ export default function ExceptionCommandConsole() {
         width: '480px',
         zIndex: 10,
         borderRadius: '8px',
-        background: '#000000',
-        border: '1px solid #404040',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset',
+        background: 'var(--background)',
+        border: '1px solid var(--border)',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px var(--card) inset',
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
-        transform: introComplete && !isDetailOpen ? 'translateX(0)' : 'translateX(-520px)',
-        opacity: introComplete && !isDetailOpen ? 1 : 0,
-        pointerEvents: introComplete && !isDetailOpen ? 'auto' : 'none',
+        transform: introComplete && !selectedVehicleId && !selectedExceptionId ? 'translateX(0)' : 'translateX(-520px)',
+        opacity: introComplete && !selectedVehicleId && !selectedExceptionId ? 1 : 0,
+        pointerEvents: introComplete && !selectedVehicleId && !selectedExceptionId ? 'auto' : 'none',
         transition: 'transform 500ms ease-out, opacity 500ms ease-out',
       }}>
         <ExceptionSummaryPanel
           severitySummary={severitySummary}
           categorySummary={categorySummary}
-          trends={trends}
+          trends={[]}
           isLoading={isLoading}
           activeSeverityFilter={activeSeverityFilter}
           activeCategoryFilter={activeCategoryFilter}
           activeDelayBucket={activeDelayBucket}
-          activeDimensionFilter={activeDimensionFilter}
           activeStatusTab={activeStatusTab}
           onSeverityFilter={handleSeverityFilter}
           onCategoryFilter={handleCategoryFilter}
           onDelayBucketFilter={handleDelayBucketFilter}
-          onDimensionFilter={handleDimensionFilter}
           onStatusTabFilter={handleStatusTabFilter}
           leftPanelView={viewMode}
           onLeftPanelViewChange={setViewMode}
           exceptions={filteredExceptions}
           exceptionsForSlice={exceptionsBeforeDimensionFilter}
+          branchFilterOptions={branchOptions}
+          transporterFilterOptions={transporterOptions}
+          selectedBranchFilter={selectedBranchFilter}
+          selectedTransporterFilter={selectedTransporterFilter}
+          onBranchFilterChange={setSelectedBranchFilter}
+          onTransporterFilterChange={setSelectedTransporterFilter}
+          isDropdownFiltering={isDropdownFiltering}
           liveLiteJourneyCount={liveVehicles.length}
           totalDelayed={totalDelayed}
           delayBuckets={delayBuckets}
+          delayBucketConfig={delayBucketConfig}
+          onBucketConfigChange={handleBucketConfigChange}
+          isDelayFiltering={isDelayFiltering}
+          allVehicles={allVehiclesCache}
           transporterBreakdown={transporterBreakdown}
           branchBreakdown={branchBreakdown}
           routeBreakdown={routeBreakdown}
@@ -625,8 +814,8 @@ export default function ExceptionCommandConsole() {
         width: isFeedCollapsed ? '48px' : '452px',
         zIndex: 10,
         borderRadius: '8px',
-        background: '#000000',
-        border: '1px solid #404040',
+        background: 'var(--background)',
+        border: '1px solid var(--border)',
         overflow: 'hidden',
         animation: 'exc-feed-slide-in 0.45s ease-out',
         transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
@@ -637,12 +826,12 @@ export default function ExceptionCommandConsole() {
             cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
             flexDirection: 'column', gap: '8px',
           }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a0a0a0" strokeWidth="2" strokeLinecap="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted-foreground)" strokeWidth="2" strokeLinecap="round">
               <polyline points="15,18 9,12 15,6" />
             </svg>
             <span style={{
               writingMode: 'vertical-lr', fontSize: '11px', fontWeight: 600,
-              color: '#a0a0a0', letterSpacing: '0.06em',
+              color: 'var(--muted-foreground)', letterSpacing: '0.06em',
             }}>FEED</span>
           </button>
         ) : (
@@ -650,10 +839,10 @@ export default function ExceptionCommandConsole() {
             <button type="button" onClick={() => setIsFeedCollapsed(true)} style={{
               position: 'absolute', top: '14px', right: '14px', zIndex: 5,
               width: '26px', height: '26px', borderRadius: '8px',
-              border: '1px solid #404040',
-              backgroundColor: '#1a1a1a', cursor: 'pointer',
+              border: '1px solid var(--border)',
+              backgroundColor: 'var(--border)', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#a0a0a0',
+              color: 'var(--muted-foreground)',
             }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <polyline points="9,18 15,12 9,6" />
@@ -665,11 +854,9 @@ export default function ExceptionCommandConsole() {
               selectedExceptionId={selectedExceptionId}
               activeCategoryFilter={activeCategoryFilter}
               activeDelayBucket={activeDelayBucket}
-              activeDimensionFilter={activeDimensionFilter}
               onExceptionClick={handleExceptionClick}
               onExceptionSelect={handleExceptionSelect}
               onDelayBucketFilter={handleDelayBucketFilter}
-              onDimensionFilter={handleDimensionFilter}
               onBack={() => handleCategoryFilter(null)}
               delayBuckets={delayBuckets}
               transporterBreakdown={transporterBreakdown}
@@ -700,7 +887,119 @@ export default function ExceptionCommandConsole() {
         aiAssigned={detailException?.aiAssigned}
         agentActions={detailException?.agentActions}
         truckType={detailException?.vehicle?.truckType}
+        hoveredAlertId={hoveredAlertId}
+        onAlertHover={setHoveredAlertId}
       />
+
+      {/* ── Floating "Analyze with TigerSight" trigger ── */}
+      {isDetailOpen && vehicleTrackingDetails && !showAIOverlay && (
+        <>
+          <style>{`
+            @keyframes ts-float-shimmer {
+              0% { background-position: -200% center; }
+              100% { background-position: 200% center; }
+            }
+            @keyframes ts-float-glow {
+              0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.4), 0 0 0 0 rgba(254,142,17,0); }
+              50% { box-shadow: 0 4px 20px rgba(0,0,0,0.4), 0 0 24px rgba(254,142,17,0.2); }
+            }
+          `}</style>
+          <button
+            type="button"
+            onClick={() => setShowAIOverlay(true)}
+            style={{
+              position: 'absolute',
+              bottom: 80,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 18,
+              display: 'flex', alignItems: 'center', gap: 10,
+              padding: '12px 22px',
+              borderRadius: 50,
+              border: '1px solid rgba(254,142,17,0.25)',
+              background: 'rgba(10,10,14,0.85)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              animation: 'ts-float-glow 3s ease-in-out infinite',
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.borderColor = 'rgba(254,142,17,0.5)'
+              e.currentTarget.style.transform = 'translateX(-50%) translateY(-2px)'
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.borderColor = 'rgba(254,142,17,0.25)'
+              e.currentTarget.style.transform = 'translateX(-50%)'
+            }}
+          >
+            {/* Shimmer */}
+            <div style={{
+              position: 'absolute', inset: 0, borderRadius: 50,
+              background: 'linear-gradient(90deg, transparent 0%, rgba(254,142,17,0.06) 50%, transparent 100%)',
+              backgroundSize: '200% 100%',
+              animation: 'ts-float-shimmer 3s ease-in-out infinite',
+              pointerEvents: 'none',
+            }} />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FE8E11" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, position: 'relative' }}>
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#FE8E11', letterSpacing: '0.01em', position: 'relative' }}>
+              Analyze with TigerSight
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(254,142,17,0.5)" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, position: 'relative' }}>
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </button>
+        </>
+      )}
+
+      {/* TigerSight AI Analysis Overlay */}
+      <TigerSightAnalysisOverlay
+        isOpen={showAIOverlay}
+        onClose={() => setShowAIOverlay(false)}
+        tracking={vehicleTrackingDetails}
+        alerts={journeyAlerts}
+      />
+
+      {/* Floating "Show Details" pill — visible when overlay is closed but vehicle still selected */}
+      {!isDetailOpen && (selectedVehicleId || selectedExceptionId) && (
+        <button
+          type="button"
+          onClick={() => setIsDetailOpen(true)}
+          style={{
+            position: 'absolute',
+            top: '20px',
+            right: '20px',
+            zIndex: 15,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 16px',
+            borderRadius: '10px',
+            border: '1px solid var(--border)',
+            background: 'var(--popover)',
+            backdropFilter: 'blur(12px)',
+            color: 'var(--foreground)',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.15s',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.background = 'var(--secondary)'; e.currentTarget.style.borderColor = 'var(--input)' }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'var(--popover)'; e.currentTarget.style.borderColor = 'var(--border)' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          {detailException?.vehicle?.vehicleNo || 'Details'}
+        </button>
+      )}
     </div>
   )
 }

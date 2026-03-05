@@ -25,7 +25,7 @@ function TigerSightLogo({ height = 36 }: { height?: number }) {
   const width = height * aspectRatio
   return (
     <img
-      src="/tigersight-logo.svg"
+      src={`${import.meta.env.PROD ? 'https://tiger-sight.vercel.app' : ''}/tigersight-logo.svg`}
       alt="TigerSight"
       width={width}
       height={height}
@@ -58,9 +58,9 @@ function ChevronDown({ expanded }: { expanded: boolean }) {
 
 /* ── Gradient backgrounds from Figma ── */
 
-const COLLAPSED_BG = 'linear-gradient(90deg, rgba(254,142,17,0.08) 0%, rgba(254,142,17,0.04) 40%, rgba(0,0,0,0.95) 100%)'
+const COLLAPSED_BG = 'linear-gradient(90deg, rgba(254,142,17,0.08) 0%, rgba(254,142,17,0.04) 40%, var(--background) 100%)'
 
-const EXPANDED_BG = 'linear-gradient(179deg, #0a0a0a 1.7%, #000000 97.2%)'
+const EXPANDED_BG = 'linear-gradient(179deg, var(--secondary) 1.7%, var(--background) 97.2%)'
 const EXPANDED_OVERLAY = `radial-gradient(ellipse at 5% 10%, rgba(254,142,17,0.06) 0%, rgba(59,130,246,0.03) 46%, rgba(239,68,68,0.02) 100%)`
 
 export default function TigerSightPanel({
@@ -77,7 +77,7 @@ export default function TigerSightPanel({
       <div style={{
         borderRadius: 16,
         background: COLLAPSED_BG,
-        border: '1px solid #1a1a1a',
+        border: '1px solid var(--border)',
         padding: compact ? '12px 16px' : '16px 20px',
         marginBottom: compact ? 8 : 12,
         boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
@@ -116,7 +116,7 @@ export default function TigerSightPanel({
           padding: compact ? '10px 16px' : '14px 24px',
           borderRadius: 16,
           background: COLLAPSED_BG,
-          border: '1px solid #1a1a1a',
+          border: '1px solid var(--border)',
           boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
           cursor: 'pointer',
           textAlign: 'left',
@@ -166,7 +166,7 @@ export default function TigerSightPanel({
   return (
     <div style={{
       borderRadius: 16,
-      border: '1px solid #1a1a1a',
+      border: '1px solid var(--border)',
       boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
       overflow: 'hidden',
       marginBottom: compact ? 8 : 12,

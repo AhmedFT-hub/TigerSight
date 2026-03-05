@@ -1,4 +1,6 @@
 import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
+import { fetchBranchChildren } from './branchApiService'
+import { apiCache, CacheTTL } from './apiCache'
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low'
 export type ExceptionCategory =
@@ -78,7 +80,7 @@ export interface MilestoneBreakdown {
   count: number
   /** Total delayed journeys (analytics.count) */
   totalDelayed: number
-  alerts: { long_stoppage: number; route_deviation: number; eway_bill: number }
+  alerts: { long_stoppage: number; route_deviation: number; transit_delay: number; eway_bill: number }
   delayBuckets: DelayBuckets
 }
 
@@ -94,6 +96,8 @@ export interface DelayBuckets {
 export interface DimensionCount {
   name: string
   count: number
+  /** API fteid for server-side filtering (BRH-xxx for branch, COM-xxx for transporter) */
+  fteid?: string
 }
 
 /** Result from exception count API (journey-snapshot count with alerts). */
@@ -419,19 +423,24 @@ interface JourneyCountApiResponse {
  * Use this for the exceptions tab summary/doughnut so the tab loads fast without fetching full list.
  */
 export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult | null> {
+  return apiCache.dedupNullable<ExceptionCountResult | null>('exception:count', CacheTTL.DIMENSION_DATA, async () => {
   try {
     const end = new Date()
     const start = new Date()
     start.setDate(start.getDate() - 32)
-    const format = (d: Date, isEnd: boolean) =>
-      `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}+18:${isEnd ? '29:59' : '30:00'}`
+    const fmt = (d: Date, isEnd: boolean) => {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}+18:${isEnd ? '29:59' : '30:00'}`
+    }
     const params = new URLSearchParams({
       page: '1',
       size: '20',
       entity_type: 'CNR',
       journey_status: 'IN_TRANSIT',
-      start_time_utc: format(start, false),
-      end_time_utc: format(end, true),
+      start_time_utc: fmt(start, false),
+      end_time_utc: fmt(end, true),
       journey_direction: 'outbound',
       journey_stop_type: 'source',
       'sort[sort_by]': 'created_at',
@@ -440,8 +449,9 @@ export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult
     ;['PLANNED', 'BEFORE_ORIGIN', 'AT_ORIGIN', 'IN_TRANSIT', 'AT_DESTINATION', 'IN_RETURN', 'AFTER_DESTINATION', 'CLOSED'].forEach((m) =>
       params.append('milestones[]', m)
     )
-    ;['long_stoppage', 'route_deviation', 'eway_bill'].forEach((a) => params.append('active_alerts[]', a))
+    ;['long_stoppage', 'route_deviation', 'transit_delay', 'eway_bill'].forEach((a) => params.append('active_alerts[]', a))
     ;['delay_in_minutes', 'expected_arrival'].forEach((a) => params.append('active_analytics[]', a))
+    params.append('analytics_names[]', 'delay_in_minutes')
 
     const url = `${buildFtTmsUrl('/api/journey-snapshot/v1/journeys/count')}?${params}`
     const res = await ftTmsFetch(url, { method: 'GET' })
@@ -451,7 +461,7 @@ export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult
     const milestoneMap = data.data.milestone
     let longStoppage = 0
     let routeDeviation = 0
-    let ewayBill = 0
+    let transitDelay = 0
     let totalDelayed = 0
     const milestoneBreakdown: MilestoneBreakdown[] = []
     const delayBuckets: DelayBuckets = { '0-6h': 0, '6-12h': 0, '12h+': 0 }
@@ -460,10 +470,10 @@ export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult
       const alerts = m?.alerts ?? {}
       const ls = alerts.long_stoppage?.count ?? 0
       const rd = alerts.route_deviation?.count ?? 0
-      const eb = alerts.eway_bill?.count ?? 0
+      const td = alerts.transit_delay?.count ?? 0
       longStoppage += ls
       routeDeviation += rd
-      ewayBill += eb
+      transitDelay += td
 
       // analytics.count = total delayed journeys in this milestone
       const milestoneDelayed = m?.analytics?.count ?? 0
@@ -483,7 +493,7 @@ export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult
         milestone: mName,
         count: m?.count ?? 0,
         totalDelayed: milestoneDelayed,
-        alerts: { long_stoppage: ls, route_deviation: rd, eway_bill: eb },
+        alerts: { long_stoppage: ls, route_deviation: rd, transit_delay: td, eway_bill: 0 },
         delayBuckets: mDelayBuckets,
       })
 
@@ -493,11 +503,11 @@ export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult
       delayBuckets['12h+'] += mDelayBuckets['12h+']
     }
 
-    const total = longStoppage + routeDeviation + ewayBill
-    console.log(`[ExceptionCount] Alerts: ${total} (LS=${longStoppage} RD=${routeDeviation} EB=${ewayBill}) | Delayed: ${totalDelayed} (0-6h=${delayBuckets['0-6h']} 6-12h=${delayBuckets['6-12h']} 12h+=${delayBuckets['12h+']})`)
+    const total = longStoppage + routeDeviation + transitDelay
+    console.log(`[ExceptionCount] Alerts: ${total} (LS=${longStoppage} RD=${routeDeviation} TD=${transitDelay}) | Delayed analytics: ${totalDelayed} | Delay buckets: 0-6h=${delayBuckets['0-6h']} 6-12h=${delayBuckets['6-12h']} 12h+=${delayBuckets['12h+']}`)
     const categorySummary: CategorySummary[] = [
       { category: 'long_stoppages', label: CATEGORY_LABELS.long_stoppages, count: longStoppage },
-      { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: ewayBill },
+      { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: transitDelay },
       { category: 'route_deviations', label: CATEGORY_LABELS.route_deviations, count: routeDeviation },
       { category: 'diversions', label: CATEGORY_LABELS.diversions, count: 0 },
       { category: 'detention', label: CATEGORY_LABELS.detention, count: 0 },
@@ -518,10 +528,11 @@ export async function fetchExceptionCountFromApi(): Promise<ExceptionCountResult
     if (import.meta.env.DEV) console.warn('[ExceptionCount] Count API failed, using fallback:', e)
     return null
   }
+  })
 }
 
 /** Search API response shape for dimension breakdowns. */
-interface ExceptionSearchJourney {
+export interface ExceptionSearchJourney {
   journey_id?: string
   transporter_name?: string
   origin_city?: string
@@ -532,33 +543,32 @@ interface ExceptionSearchJourney {
 }
 interface ExceptionSearchApiResponse {
   success?: boolean
-  data?: { journeys?: ExceptionSearchJourney[] }
+  data?: { journeys?: ExceptionSearchJourney[]; journey_data?: ExceptionSearchJourney[] }
 }
 
 /**
- * Fetch dimension breakdowns (transporter, branch, consignee, route) from journey search API.
- * Calls /api/journey-snapshot/v1/journeys/search with active_alerts filter, then aggregates client-side.
+ * Shared search API call used by both dimension breakdowns and vehicle bearing enrichment.
+ * Cached with 5min TTL + in-flight dedup to prevent duplicate requests.
  */
-export async function fetchExceptionDimensionBreakdowns(): Promise<{
-  transporterBreakdown: DimensionCount[]
-  branchBreakdown: DimensionCount[]
-  consigneeBreakdown: DimensionCount[]
-  routeBreakdown: DimensionCount[]
-} | null> {
-  try {
+export function fetchSearchJourneys(): Promise<ExceptionSearchJourney[]> {
+  return apiCache.dedup<ExceptionSearchJourney[]>('search:journeys', CacheTTL.SEARCH_DATA, async () => {
     const end = new Date()
     const start = new Date()
     start.setDate(start.getDate() - 32)
-    const format = (d: Date, isEnd: boolean) =>
-      `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}+18:${isEnd ? '29:59' : '30:00'}`
+    const fmt = (d: Date, isEnd: boolean) => {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}+18:${isEnd ? '29:59' : '30:00'}`
+    }
 
     const params = new URLSearchParams({
       page: '1',
       size: '500',
       entity_type: 'CNR',
       journey_status: 'IN_TRANSIT',
-      start_time_utc: format(start, false),
-      end_time_utc: format(end, true),
+      start_time_utc: fmt(start, false),
+      end_time_utc: fmt(end, true),
       journey_direction: 'outbound',
       journey_stop_type: 'source',
       'sort[sort_by]': 'created_at',
@@ -567,37 +577,135 @@ export async function fetchExceptionDimensionBreakdowns(): Promise<{
     ;['PLANNED', 'BEFORE_ORIGIN', 'AT_ORIGIN', 'IN_TRANSIT', 'AT_DESTINATION', 'IN_RETURN', 'AFTER_DESTINATION', 'CLOSED'].forEach((m) =>
       params.append('milestones[]', m)
     )
-    ;['long_stoppage', 'route_deviation', 'eway_bill'].forEach((a) => params.append('active_alerts[]', a))
+    ;['long_stoppage', 'route_deviation', 'transit_delay', 'eway_bill'].forEach((a) => params.append('active_alerts[]', a))
+    params.append('active_analytics[]', 'delay_in_minutes')
+    params.append('active_analytics[]', 'expected_arrival')
+    params.append('analytics_names[]', 'delay_in_minutes')
 
     const url = `${buildFtTmsUrl('/api/journey-snapshot/v1/journeys/search')}?${params}`
     const res = await ftTmsFetch(url, { method: 'GET' })
     const data: ExceptionSearchApiResponse = await res.json()
-    if (!data?.success || !data?.data?.journeys) return null
+    const journeys = data?.data?.journeys || data?.data?.journey_data || []
+    if (!data?.success || journeys.length === 0) return []
+    console.log(`[fetchSearchJourneys] Got ${journeys.length} journeys from search API`)
+    return journeys
+  })
+}
 
-    const journeys = data.data.journeys
-    if (import.meta.env.DEV) console.log(`[ExceptionDimensions] Got ${journeys.length} journeys from search API`)
+/**
+ * Fetch dimension breakdowns (transporter, branch, consignee, route) from journey search API.
+ * Uses shared fetchSearchJourneys() to avoid duplicate network calls.
+ */
+export async function fetchExceptionDimensionBreakdowns(): Promise<{
+  transporterBreakdown: DimensionCount[]
+  branchBreakdown: DimensionCount[]
+  consigneeBreakdown: DimensionCount[]
+  routeBreakdown: DimensionCount[]
+} | null> {
+  try {
+    const journeys = await fetchSearchJourneys()
+    if (journeys.length === 0) return null
+    console.log(`[ExceptionDimensions] Got ${journeys.length} journeys from search API`)
 
-    const aggregate = (keyFn: (j: ExceptionSearchJourney) => string): DimensionCount[] => {
-      const map = new Map<string, number>()
-      journeys.forEach((j) => {
-        const key = keyFn(j)
-        if (key) map.set(key, (map.get(key) || 0) + 1)
+    // Debug: log the first journey's keys and branch-related fields to understand the shape
+    if (journeys.length > 0) {
+      const first = journeys[0] as Record<string, unknown>
+      console.log('[ExceptionDimensions] First journey keys:', Object.keys(first))
+      console.log('[ExceptionDimensions] First journey branch-related:', {
+        branch_fteid: first.branch_fteid,
+        branch_id: first.branch_id,
+        branch_view: first.branch_view,
+        created_by: first.created_by,
+        from: first.from,
+        from_label: (first.from as any)?.label,
+        from_fteid: (first.from as any)?.fteid,
+        from_branch_fteid: (first.from as any)?.branch_fteid,
       })
-      return Array.from(map.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([name, count]) => ({ name, count }))
     }
 
+    // Fetch branch children to map branch names → fteids (BRH-xxx)
+    const branchNameToFteid = new Map<string, string>()
+    try {
+      const branchChildren = await fetchBranchChildren()
+      branchChildren.forEach(b => {
+        if (b.value && b.label) branchNameToFteid.set(b.label, b.value)
+      })
+      console.log(`[ExceptionDimensions] Branch name→fteid map: ${branchNameToFteid.size} entries`, Array.from(branchNameToFteid.entries()).slice(0, 5))
+    } catch (e) {
+      console.warn('[ExceptionDimensions] Failed to fetch branch children for fteid mapping:', e)
+    }
+
+    // Aggregate with fteid support: collects first matching fteid per group
+    const aggregate = (
+      keyFn: (j: ExceptionSearchJourney) => string,
+      fteidFn?: (j: ExceptionSearchJourney) => string | undefined,
+    ): DimensionCount[] => {
+      const map = new Map<string, { count: number; fteid?: string }>()
+      journeys.forEach((j) => {
+        const key = keyFn(j)
+        if (!key) return
+        const existing = map.get(key)
+        if (existing) {
+          existing.count++
+          // If we didn't get an fteid on the first entry, try again
+          if (!existing.fteid && fteidFn) existing.fteid = fteidFn(j)
+        } else {
+          map.set(key, { count: 1, fteid: fteidFn?.(j) })
+        }
+      })
+      return Array.from(map.entries())
+        .sort((a, b) => b[1].count - a[1].count)
+        .slice(0, 10)
+        .map(([name, { count, fteid }]) => ({ name, count, fteid }))
+    }
+
+    // Handle both flat (journeys) and nested (journey_data) response shapes
+    const getTransporter = (j: ExceptionSearchJourney) =>
+      j.transporter_name || (j as any).transporter_info?.transporter_name || 'Others'
+    const getTransporterFteid = (j: ExceptionSearchJourney) =>
+      (j as any).transporter_info?.transporter_fteid as string | undefined
+    const getOrigin = (j: ExceptionSearchJourney) =>
+      j.origin_city || (j as any).from?.label || 'Unknown'
+    const getOriginFteid = (j: ExceptionSearchJourney) => {
+      // 1. Try direct branch fteid from journey data
+      const direct = (j as any).branch_fteid
+        || (j as any).branch_id
+        || (j as any).branch_view
+        || (j as any).created_by?.branch_fteid
+        || (j as any).created_by?.branch_id
+        || (j as any).from?.branch_fteid
+        || (j as any).from?.fteid
+      if (direct && typeof direct === 'string' && direct.startsWith('BRH-')) return direct
+
+      // 2. Try exact name match from branch children
+      const name = getOrigin(j)
+      const byName = branchNameToFteid.get(name)
+      if (byName) return byName
+
+      // 3. Try partial match (branch name might be substring of from.label or vice versa)
+      for (const [bName, bFteid] of branchNameToFteid) {
+        if (name.includes(bName) || bName.includes(name)) return bFteid
+      }
+
+      // 4. Try case-insensitive partial match
+      const nameLower = name.toLowerCase()
+      for (const [bName, bFteid] of branchNameToFteid) {
+        if (nameLower.includes(bName.toLowerCase()) || bName.toLowerCase().includes(nameLower)) return bFteid
+      }
+
+      return undefined
+    }
+    const getDestination = (j: ExceptionSearchJourney) =>
+      j.destination_city || (j as any).to?.label || 'Unknown'
+
+    const branchBreakdown = aggregate(getOrigin, getOriginFteid)
+    console.log(`[ExceptionDimensions] Branch breakdown:`, branchBreakdown.map(b => `${b.name}: ${b.count} (fteid: ${b.fteid || 'NONE'})`).join(', '))
+
     return {
-      transporterBreakdown: aggregate((j) => j.transporter_name || 'Others'),
-      branchBreakdown: aggregate((j) => j.origin_city || 'Unknown'),
-      consigneeBreakdown: aggregate((j) => j.destination_city || 'Unknown'),
-      routeBreakdown: aggregate((j) => {
-        const o = j.origin_city || 'Unknown'
-        const d = j.destination_city || 'Unknown'
-        return `${o} → ${d}`
-      }),
+      transporterBreakdown: aggregate(getTransporter, getTransporterFteid),
+      branchBreakdown,
+      consigneeBreakdown: aggregate(getDestination),
+      routeBreakdown: aggregate((j) => `${getOrigin(j)} → ${getDestination(j)}`),
     }
   } catch (e) {
     if (import.meta.env.DEV) console.warn('[ExceptionDimensions] Search API failed:', e)

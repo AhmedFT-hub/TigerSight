@@ -4,6 +4,7 @@
  */
 import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
 import { clampLngLatToIndia } from './networkData'
+import { persistentCache, CacheTTL } from './apiCache'
 
 export interface PlaceResponse {
   fteid?: string
@@ -49,26 +50,25 @@ export async function getPlaceById(fteid: string): Promise<PlaceResponse | null>
   }
 }
 
-/** Cache for placeId → coordinates to avoid repeated Place API calls */
-const placeCoordinatesCache = new Map<string, { lat: number; lng: number }>()
-
 /**
  * Get coordinates from Place API by place ID (FTEID).
- * Uses existing getPlaceById + getLatLngFromPlace. Results are cached.
+ * Persisted to localStorage (1hr TTL) so page refreshes are instant.
  */
 export async function getCoordinatesFromPlaceAPI(placeId: string): Promise<{ lat: number; lng: number } | null> {
   if (!placeId) return null
-  const cached = placeCoordinatesCache.get(placeId)
-  if (cached) return cached
-  const place = await getPlaceById(placeId)
-  const coords = getLatLngFromPlace(place)
-  if (coords) placeCoordinatesCache.set(placeId, coords)
-  return coords
+  return persistentCache.dedup<{ lat: number; lng: number } | null>(
+    `place:coords:${placeId}`,
+    CacheTTL.MASTER_PLACES,
+    async () => {
+      const place = await getPlaceById(placeId)
+      return getLatLngFromPlace(place)
+    }
+  )
 }
 
 /** Clear place coordinates cache (e.g. for tests or refresh). */
 export function clearPlaceCoordinatesCache(): void {
-  placeCoordinatesCache.clear()
+  // Handled by persistentCache.clearAll() on logout
 }
 
 /** Close a GeoJSON ring (first point === last point). */
@@ -152,11 +152,9 @@ export interface PlaceForNetwork {
 }
 
 const PLACE_PAGE_SIZE = 100
-const PLACES_LIST_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
-let placesListCache: { data: PlaceForNetwork[]; ts: number } | null = null
 
 export function clearPlacesListCache(): void {
-  placesListCache = null
+  // Handled by persistentCache.clearAll() on logout
 }
 
 function buildPlaceListUrl(page: number, size: number): string {
@@ -177,12 +175,9 @@ function buildPlaceListUrl(page: number, size: number): string {
 export async function fetchPlacesForNetworkStreaming(
   onBatch: (batch: PlaceForNetwork[]) => void
 ): Promise<void> {
-  if (
-    placesListCache &&
-    Date.now() - placesListCache.ts < PLACES_LIST_CACHE_TTL_MS &&
-    placesListCache.data.length > 0
-  ) {
-    onBatch(placesListCache.data)
+  const cached = persistentCache.get<PlaceForNetwork[]>('places:network')
+  if (cached && cached.length > 0) {
+    onBatch(cached)
     return
   }
 
@@ -224,9 +219,9 @@ export async function fetchPlacesForNetworkStreaming(
       hasMore = result.data.length >= PLACE_PAGE_SIZE
       page += 1
     }
-    placesListCache = { data: [...accumulated], ts: Date.now() }
+    persistentCache.set('places:network', [...accumulated], CacheTTL.MASTER_PLACES)
   } catch (e) {
     console.warn('[fetchPlacesForNetworkStreaming] Failed:', e)
-    placesListCache = { data: [...accumulated], ts: Date.now() }
+    persistentCache.set('places:network', [...accumulated], CacheTTL.MASTER_PLACES)
   }
 }

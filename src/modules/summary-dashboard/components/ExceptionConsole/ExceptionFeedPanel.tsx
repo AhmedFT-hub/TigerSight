@@ -6,12 +6,10 @@ interface ExceptionFeedPanelProps {
   isLoading: boolean
   selectedExceptionId: string | null
   activeCategoryFilter?: ExceptionCategory | null
-  activeDelayBucket?: '0-6' | '6-12' | '12+' | null
-  activeDimensionFilter?: { type: 'branch' | 'transporter' | 'route'; value: string } | null
+  activeDelayBucket?: string | null
   onExceptionClick: (exception: ExceptionItem) => void
   onExceptionSelect: (exception: ExceptionItem) => void
-  onDelayBucketFilter?: (bucket: '0-6' | '6-12' | '12+' | null) => void
-  onDimensionFilter?: (filter: { type: 'branch' | 'transporter' | 'route'; value: string } | null) => void
+  onDelayBucketFilter?: (bucket: string | null) => void
   /** When provided, back button clears category filter (Figma "Long Stoppage" back) */
   onBack?: () => void
   /** Real API delay buckets — if provided, used instead of client-side calculation */
@@ -55,11 +53,9 @@ export default function ExceptionFeedPanel({
   selectedExceptionId,
   activeCategoryFilter = null,
   activeDelayBucket = null,
-  activeDimensionFilter = null,
   onExceptionClick,
   onExceptionSelect,
   onDelayBucketFilter,
-  onDimensionFilter,
   onBack,
   delayBuckets: realDelayBuckets,
   transporterBreakdown: realTransporterBreakdown,
@@ -164,7 +160,7 @@ export default function ExceptionFeedPanel({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, overflow: 'hidden', background: '#000000', paddingTop: '14px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, overflow: 'hidden', background: 'var(--background)', paddingTop: '14px' }}>
       {/* Header: back + title (Figma: Long Stoppage with back arrow) */}
       <div style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '0 20px 20px', flexShrink: 0 }}>
         <button
@@ -181,14 +177,14 @@ export default function ExceptionFeedPanel({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#f0f0f0',
+            color: 'var(--foreground)',
           }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15,18 9,12 15,6" />
           </svg>
         </button>
-        <span style={{ fontSize: '24px', fontWeight: 600, color: '#f0f0f0', lineHeight: 1.4 }}>
+        <span style={{ fontSize: '24px', fontWeight: 600, color: 'var(--foreground)', lineHeight: 1.4 }}>
           {panelTitle}
         </span>
       </div>
@@ -196,26 +192,26 @@ export default function ExceptionFeedPanel({
       {/* Journeys + Delayed by (same as left panel) */}
       <div style={{ display: 'flex', gap: '8px', padding: '0 20px 20px', flexShrink: 0 }}>
         <div style={{
-          background: '#1a1a1a',
+          background: 'var(--border)',
           padding: '8px 12px',
           borderRadius: '4px',
           minWidth: '96px',
         }}>
-          <div style={{ fontSize: '44px', fontWeight: 500, color: '#f0f0f0', lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ fontSize: '44px', fontWeight: 500, color: 'var(--foreground)', lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
             {total}
           </div>
-          <div style={{ fontSize: '14px', fontWeight: 500, color: '#a0a0a0' }}>Delayed Journeys</div>
+          <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--muted-foreground)' }}>Delayed Journeys</div>
         </div>
         <div style={{
           flex: 1,
-          background: '#1a1a1a',
+          background: 'var(--border)',
           padding: '8px',
           borderRadius: '4px',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
         }}>
-          <div style={{ fontSize: '14px', fontWeight: 500, color: '#a0a0a0' }}>Delayed by</div>
+          <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--muted-foreground)' }}>Delayed by</div>
           <div style={{ display: 'flex', gap: '8px', flex: 1 }}>
             {([
               { key: '0-6' as const, label: '0-6 hrs', color: '#F59E0B' },
@@ -231,23 +227,23 @@ export default function ExceptionFeedPanel({
                   onClick={() => onDelayBucketFilter?.(isActive ? null : key)}
                   style={{
                     flex: 1,
-                    border: `1px solid ${isActive ? color : '#202020'}`,
+                    border: `1px solid ${isActive ? color : 'var(--input)'}`,
                     borderRadius: '4px',
                     padding: '8px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
                     justifyContent: 'center',
-                    background: isActive ? '#1a1a1a' : 'transparent',
+                    background: isActive ? 'var(--border)' : 'transparent',
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
-                    <span style={{ fontSize: '13px', color: '#d0d0d0', fontWeight: 400 }}>{label}</span>
+                    <span style={{ fontSize: '13px', color: 'var(--muted-foreground)', fontWeight: 400 }}>{label}</span>
                   </div>
-                  <div style={{ fontSize: '20px', fontWeight: 600, color: '#f0f0f0', fontVariantNumeric: 'tabular-nums' }}>
+                  <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>
                     {String(val).padStart(2, '0')}
                   </div>
                 </button>
@@ -269,9 +265,9 @@ export default function ExceptionFeedPanel({
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',
-                border: `1px solid #a0a0a0`,
-                background: isActive ? '#202020' : 'transparent',
-                color: '#f0f0f0',
+                border: '1px solid var(--muted-foreground)',
+                background: isActive ? 'var(--input)' : 'transparent',
+                color: 'var(--foreground)',
                 fontSize: '16px',
                 fontWeight: isActive ? 600 : 400,
                 cursor: 'pointer',
@@ -288,7 +284,7 @@ export default function ExceptionFeedPanel({
       <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {dimensionChartData.length > 0 && (
           <div style={{
-            border: '1px solid #404040',
+            border: '1px solid var(--border)',
             borderRadius: '8px',
             padding: '16px',
             boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
@@ -296,20 +292,16 @@ export default function ExceptionFeedPanel({
             overflow: 'hidden',
             flexShrink: 0,
           }}>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#a0a0a0', marginBottom: '12px', textTransform: 'capitalize' }}>
+            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: '12px', textTransform: 'capitalize' }}>
               {dimensionTab}
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '120px', minWidth: 0 }}>
               {dimensionChartData.map((t) => {
                 const max = Math.max(...dimensionChartData.map(x => x.count), 1)
                 const h = (t.count / max) * 88
-                const dimType = DIMENSION_TAB_TYPE[dimensionTab]
-                const isActive = activeDimensionFilter?.type === dimType && activeDimensionFilter?.value === t.name
                 return (
-                  <button
+                  <div
                     key={t.name}
-                    type="button"
-                    onClick={() => onDimensionFilter?.(isActive ? null : { type: dimType, value: t.name })}
                     style={{
                       flex: 1,
                       minWidth: 0,
@@ -318,12 +310,7 @@ export default function ExceptionFeedPanel({
                       alignItems: 'center',
                       gap: '6px',
                       padding: 0,
-                      border: 'none',
-                      background: 'transparent',
-                      cursor: 'pointer',
                       borderRadius: '4px',
-                      outline: isActive ? '2px solid #f0f0f0' : 'none',
-                      outlineOffset: 2,
                     }}
                   >
                     <div style={{
@@ -341,7 +328,7 @@ export default function ExceptionFeedPanel({
                     }} />
                     <span style={{
                       fontSize: '10px',
-                      color: '#a0a0a0',
+                      color: 'var(--muted-foreground)',
                       textAlign: 'center',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -351,7 +338,7 @@ export default function ExceptionFeedPanel({
                     }}>
                       {t.name}
                     </span>
-                  </button>
+                  </div>
                 )
               })}
             </div>
@@ -367,7 +354,7 @@ export default function ExceptionFeedPanel({
             marginBottom: '18px',
             fontSize: '13px',
             fontWeight: 700,
-            color: '#f0f0f0',
+            color: 'var(--foreground)',
           }}>
             {activeCategoryFilter ? `${CATEGORY_TITLE[activeCategoryFilter].toUpperCase()} JOURNEYS` : 'CRITICAL JOURNEYS'}
           </div>
@@ -385,8 +372,8 @@ export default function ExceptionFeedPanel({
                   style={{
                     padding: '14px 16px',
                     borderRadius: '8px',
-                    border: `1px solid ${isSelected ? '#404040' : '#202020'}`,
-                    background: isSelected ? '#1a1a1a' : '#0d0d0d',
+                    border: `1px solid ${isSelected ? 'var(--border)' : 'var(--input)'}`,
+                    background: isSelected ? 'var(--border)' : 'var(--secondary)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
@@ -395,14 +382,14 @@ export default function ExceptionFeedPanel({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
-                    <span style={{ fontSize: '16px', fontWeight: 600, color: '#f0f0f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--foreground)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {exc.vehicle.vehicleNo}
                     </span>
                     <button
                       type="button"
                       style={{
                         width: '24px', height: '24px', border: 'none', background: 'transparent',
-                        cursor: 'pointer', color: '#a0a0a0', padding: 0,
+                        cursor: 'pointer', color: 'var(--muted-foreground)', padding: 0,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                       }}
                       onClick={e => { e.stopPropagation() }}
@@ -412,7 +399,7 @@ export default function ExceptionFeedPanel({
                       </svg>
                     </button>
                   </div>
-                  <div style={{ fontSize: '14px', color: '#d0d0d0', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: '14px', color: 'var(--muted-foreground)', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {exc.transporterName}
                   </div>
                   <span style={{

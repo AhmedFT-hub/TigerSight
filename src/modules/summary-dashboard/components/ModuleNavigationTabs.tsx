@@ -15,19 +15,25 @@ export default function ModuleNavigationTabs() {
       {
         id: 'war-room',
         label: 'Overview',
-        url: '/v10/summarydashboard?tab=war-room',
+        url: '/summarydashboard?tab=war-room',
         isInternal: true
       },
       {
         id: 'exceptions',
         label: 'Live view',
-        url: '/v10/summarydashboard?tab=exceptions',
+        url: '/summarydashboard?tab=exceptions',
         isInternal: true
       },
       {
         id: 'network',
         label: 'Network',
-        url: '/v10/summarydashboard?tab=network',
+        url: '/summarydashboard?tab=network',
+        isInternal: true
+      },
+      {
+        id: 'agents',
+        label: 'Agents',
+        url: '/summarydashboard?tab=agents',
         isInternal: true
       },
       ...availableModules.map(module => ({
@@ -45,7 +51,7 @@ export default function ModuleNavigationTabs() {
     const searchParams = new URLSearchParams(location.search)
     
     // Active Journeys: tab=journeys (map) or tab=journeys-at-risk (both inside Active Journeys)
-    if (currentPath === '/v10/summarydashboard' || currentPath.startsWith('/v10/summarydashboard')) {
+    if (currentPath === '/summarydashboard' || currentPath.startsWith('/summarydashboard')) {
       const tab = searchParams.get('tab')
       if (tab === 'war-room') {
         return 'war-room'
@@ -58,6 +64,9 @@ export default function ModuleNavigationTabs() {
       }
       if (tab === 'network') {
         return 'network'
+      }
+      if (tab === 'agents' || tab?.startsWith('agents-')) {
+        return 'agents'
       }
       return 'exceptions'
     }

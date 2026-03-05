@@ -2,6 +2,7 @@ import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
 import { getCompanyInfo } from './companyApiService'
 import { getCoordinatesFromPlaceAPI } from './placeApiService'
 import { clampLngLatToIndia } from './networkData'
+import { apiCache, persistentCache, CacheTTL } from './apiCache'
 
 /** Place on branch: city lat/lng, or place fteid for Place API lookup */
 export interface BranchPlace {
@@ -66,13 +67,9 @@ const MOCK_BRANCHES: BranchOption[] = [
 
 const PAGE_SIZE = 100
 
-/** Cache for network map branches to avoid refetching on every tab/filter switch */
-const BRANCH_NETWORK_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
-let branchNetworkCache: { data: BranchForNetwork[]; ts: number } | null = null
-
 /** Clear the branch network cache (e.g. after logout or manual refresh). */
 export function clearBranchNetworkCache(): void {
-  branchNetworkCache = null
+  // Handled by persistentCache.clearAll() on logout
 }
 
 /** Build EQS branch list URL with filter and pagination */
@@ -89,29 +86,33 @@ function buildBranchListUrl(companyFteid: string, page: number, size: number): s
 }
 
 /**
- * Fetch branches from the API for the current user's company
+ * Fetch branches from the API for the current user's company.
+ * Cached with 5min TTL + in-flight dedup to prevent duplicate calls on mount.
  */
-export const fetchBranchChildren = async (): Promise<BranchOption[]> => {
-  const childUrl = buildFtTmsUrl('/api/eqs/v1/company/get_child')
-  const childParams = new URLSearchParams({
-    page: '1',
-    size: '300',
-    q: ''
-  })
-  const childResponse = await ftTmsFetch(`${childUrl}?${childParams}`)
-  const childResult: BranchChildApiResponse = await childResponse.json()
+export const fetchBranchChildren = async (query: string = ''): Promise<BranchOption[]> => {
+  const cacheKey = `branch:children:${query}`
+  // Use persistent cache for default (empty) query, memory cache for search queries
+  const cache = query === '' ? persistentCache : apiCache
+  const ttl = query === '' ? CacheTTL.MASTER_BRANCHES : CacheTTL.BRANCH_DATA
+  return cache.dedup<BranchOption[]>(cacheKey, ttl, async () => {
+    const childUrl = buildFtTmsUrl('/api/eqs/v1/company/get_child')
+    const childParams = new URLSearchParams({
+      page: '1',
+      size: '300',
+      q: query
+    })
+    const childResponse = await ftTmsFetch(`${childUrl}?${childParams}`)
+    const childResult: BranchChildApiResponse = await childResponse.json()
 
-  if (childResult.success && childResult.data && childResult.data.length > 0) {
-    return [
-      { value: '', label: 'All Branches' },
-      ...childResult.data.map(branch => ({
+    if (childResult.success && childResult.data && childResult.data.length > 0) {
+      return childResult.data.map(branch => ({
         value: branch.fteid,
         label: branch.name
       }))
-    ]
-  }
+    }
 
-  return []
+    return []
+  })
 }
 
 export const fetchBranches = async (): Promise<BranchOption[]> => {
@@ -235,12 +236,9 @@ export async function resolveBranchCoordinates(
 export const fetchBranchesForNetworkStreaming = async (
   onBatch: (batch: BranchForNetwork[]) => void
 ): Promise<void> => {
-  if (
-    branchNetworkCache &&
-    Date.now() - branchNetworkCache.ts < BRANCH_NETWORK_CACHE_TTL_MS &&
-    branchNetworkCache.data.length > 0
-  ) {
-    onBatch(branchNetworkCache.data)
+  const cached = persistentCache.get<BranchForNetwork[]>('branch:network')
+  if (cached && cached.length > 0) {
+    onBatch(cached)
     return
   }
 
@@ -272,7 +270,7 @@ export const fetchBranchesForNetworkStreaming = async (
       return { id: b.value, fteid: b.value, name: b.label, longitude: lng, latitude: lat }
     })
     if (mapped.length > 0) onBatchWithCache(mapped)
-    branchNetworkCache = { data: [...accumulated], ts: Date.now() }
+    persistentCache.set('branch:network', [...accumulated], CacheTTL.MASTER_BRANCHES)
     return
   }
 
@@ -383,7 +381,7 @@ export const fetchBranchesForNetworkStreaming = async (
       // Non-fatal: main API list is still used
     }
 
-    branchNetworkCache = { data: [...accumulated], ts: Date.now() }
+    persistentCache.set('branch:network', [...accumulated], CacheTTL.MASTER_BRANCHES)
   } catch (e) {
     console.warn('[fetchBranchesForNetworkStreaming] Failed, using fallback:', e)
     const list = await fetchBranches()
@@ -394,7 +392,7 @@ export const fetchBranchesForNetworkStreaming = async (
       return { id: b.value, fteid: b.value, name: b.label, longitude: lng, latitude: lat }
     })
     if (mapped.length > 0) onBatchWithCache(mapped)
-    branchNetworkCache = { data: [...accumulated], ts: Date.now() }
+    persistentCache.set('branch:network', [...accumulated], CacheTTL.MASTER_BRANCHES)
   }
 }
 
