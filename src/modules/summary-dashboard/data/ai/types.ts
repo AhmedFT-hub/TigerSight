@@ -1,4 +1,21 @@
-/* ── AI Trip Summary Types ── */
+/* ── AI Trip Intelligence Types ── */
+
+export interface TripIntelligence {
+  overview: string
+  findings: string
+  diagnosis: string
+  risk: string
+  nextMovement: string
+  recommendation: string
+}
+
+export interface TripIntelligenceResponse {
+  intelligence: TripIntelligence
+  generatedAt: string
+  cached: boolean
+}
+
+/* ── Legacy types kept for backward compatibility ── */
 
 export interface ParsedTripData {
   overview: {

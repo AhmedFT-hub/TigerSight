@@ -23,6 +23,7 @@ import type {
 import { fetchLiveVehicleLocations, enrichVehiclesWithBearing, fetchJourneyTrackingDetails, fetchJourneyAlerts, fetchJourneyPath, type LiveVehicleLocation, type LiveLiteFilters, type JourneyTrackingDetails, type JourneyAlert, type PathPoint } from '../../data/liveVehicleService'
 import TigerSightPanel from '../TigerSightPanel'
 import { analyzeExceptions } from '../../data/tigerSightEngine'
+import { generateFleetInsight } from '../../data/ai/fleetInsightService'
 import { snapPathToRoads } from '../../data/osrmRoadSnapService'
 import { fetchBranchChildren } from '../../data/branchApiService'
 
@@ -642,7 +643,8 @@ export default function ExceptionCommandConsole() {
 
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const tigerSightInsight = useMemo(() => {
+  // TigerSight: start with rule-based, then upgrade to LLM
+  const ruleBasedInsight = useMemo(() => {
     if (!severitySummary && categorySummary.length === 0) return null
     return analyzeExceptions({
       severitySummary,
@@ -655,6 +657,36 @@ export default function ExceptionCommandConsole() {
       liveLiteJourneyCount: liveVehicles.length,
     })
   }, [severitySummary, categorySummary, delayBuckets, transporterBreakdown, branchBreakdown, routeBreakdown, totalDelayed, liveVehicles.length])
+
+  const [llmInsight, setLlmInsight] = useState<typeof ruleBasedInsight>(null)
+  const llmRequestRef = useRef(0)
+
+  useEffect(() => {
+    if (!severitySummary && categorySummary.length === 0) {
+      setLlmInsight(null)
+      return
+    }
+    const requestId = ++llmRequestRef.current
+    const input = {
+      severitySummary,
+      categorySummary,
+      delayBuckets: delayBuckets ?? null,
+      transporterBreakdown: transporterBreakdown ?? [],
+      branchBreakdown: branchBreakdown ?? [],
+      routeBreakdown: routeBreakdown ?? [],
+      totalDelayed: totalDelayed ?? 0,
+      liveLiteJourneyCount: liveVehicles.length,
+    }
+    generateFleetInsight(input)
+      .then(insight => {
+        if (llmRequestRef.current === requestId) setLlmInsight(insight)
+      })
+      .catch(() => {
+        // LLM failed — rule-based fallback is already in ruleBasedInsight
+      })
+  }, [severitySummary, categorySummary, delayBuckets, transporterBreakdown, branchBreakdown, routeBreakdown, totalDelayed, liveVehicles.length])
+
+  const tigerSightInsight = llmInsight ?? ruleBasedInsight
 
   return (
     <div style={{

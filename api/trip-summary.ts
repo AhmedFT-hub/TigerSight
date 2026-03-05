@@ -2,11 +2,12 @@
  *
  * Proxies LLM requests server-side so the API key is never exposed to the browser.
  * The frontend sends { systemPrompt, userPrompt } and this endpoint calls LiteLLM.
+ * Parses XML-tagged response into structured intelligence report.
  *
  * Environment variables (set in Vercel dashboard):
- *   LITELLM_API_URL   — LiteLLM base URL (default: http://localhost:4000)
- *   LITELLM_MODEL     — model name (default: llama3:8b)
- *   LITELLM_API_KEY   — bearer token for LiteLLM (optional)
+ *   LITELLM_API_URL   — LiteLLM base URL
+ *   LITELLM_MODEL     — model name (default: gpt-4o-mini)
+ *   LITELLM_API_KEY   — bearer token for LiteLLM
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
@@ -14,9 +15,23 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 const LITELLM_URL = process.env.LITELLM_API_URL || 'https://litellm.int.freighttiger.com/v1'
 const LITELLM_MODEL = process.env.LITELLM_MODEL || 'gpt-4o-mini'
 const LITELLM_API_KEY = process.env.LITELLM_API_KEY || 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
-const TIMEOUT_MS = 10_000
+const TIMEOUT_MS = 25_000
+
+function extractTag(text: string, tag: string): string {
+  const regex = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`)
+  const match = text.match(regex)
+  return match ? match[1].trim() : ''
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end()
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
@@ -48,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        max_tokens: 500,
+        max_tokens: 1500,
       }),
       signal: controller.signal,
     })
@@ -70,23 +85,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({ error: 'Empty response from LLM' })
     }
 
-    // Parse JSON from LLM response
-    const jsonMatch = content.match(/\{[\s\S]*\}/)
-    if (!jsonMatch) {
-      return res.status(502).json({ error: 'No JSON in LLM response', raw: content })
+    const overview = extractTag(content, 'OVERVIEW')
+    const findings = extractTag(content, 'KEY_FINDINGS')
+    const analysis = extractTag(content, 'DETAILED_ANALYSIS')
+
+    if (!overview && !findings && !analysis) {
+      return res.status(502).json({ error: 'Could not parse LLM response tags', raw: content })
     }
 
-    const summary = JSON.parse(jsonMatch[0])
-
     return res.status(200).json({
-      summary: {
-        tripSummary: summary.tripSummary || '',
-        currentStatus: summary.currentStatus || '',
-        keyIssues: Array.isArray(summary.keyIssues) ? summary.keyIssues : [],
-        nextMovement: summary.nextMovement || '',
-        riskLevel: ['LOW', 'MEDIUM', 'HIGH'].includes(summary.riskLevel)
-          ? summary.riskLevel
-          : 'MEDIUM',
+      intelligence: {
+        overview,
+        findings,
+        analysis,
       },
       generatedAt: new Date().toISOString(),
     })

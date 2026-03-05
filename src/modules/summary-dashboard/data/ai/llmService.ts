@@ -1,101 +1,76 @@
-/* ── LLM Service — calls LiteLLM chat completions API ── */
+/* ── LLM Service — calls LiteLLM directly from the browser ──
+ * The LiteLLM endpoint is internal (litellm.int.freighttiger.com) and only
+ * reachable from within the FreightTiger network. Since users access the app
+ * from that network, we call LiteLLM directly from the client.
+ */
 
-import type { TripAISummary } from './types'
+import type { TripIntelligence } from './types'
 
-const LITELLM_URL = import.meta.env.VITE_LITELLM_API_URL || 'https://litellm.int.freighttiger.com/v1'
-const LITELLM_MODEL = import.meta.env.VITE_LITELLM_MODEL || 'gpt-4o-mini'
-const LITELLM_API_KEY = import.meta.env.VITE_LITELLM_API_KEY || 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
-const TIMEOUT_MS = 10_000
-const MAX_RETRIES = 1
+const LITELLM_URL = 'https://litellm.int.freighttiger.com/v1'
+const LITELLM_MODEL = 'gpt-4o-mini'
+const LITELLM_API_KEY = 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
+const TIMEOUT_MS = 60_000
 
-interface LLMMessage {
-  role: 'system' | 'user' | 'assistant'
-  content: string
-}
-
-interface LLMResponse {
-  choices: Array<{
-    message: {
-      content: string
-    }
-  }>
+export function extractTag(text: string, tag: string): string {
+  const regex = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`)
+  const match = text.match(regex)
+  return match ? match[1].trim() : ''
 }
 
 export async function callLLM(
   systemPrompt: string,
   userPrompt: string,
-): Promise<TripAISummary> {
-  const messages: LLMMessage[] = [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: userPrompt },
-  ]
+): Promise<TripIntelligence> {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
-  let lastError: Error | null = null
-
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
-
-      const headers: Record<string, string> = {
+  try {
+    const response = await fetch(`${LITELLM_URL}/chat/completions`, {
+      method: 'POST',
+      headers: {
         'Content-Type': 'application/json',
-      }
-      if (LITELLM_API_KEY) {
-        headers['Authorization'] = `Bearer ${LITELLM_API_KEY}`
-      }
+        'Authorization': `Bearer ${LITELLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: LITELLM_MODEL,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: 3000,
+      }),
+      signal: controller.signal,
+    })
 
-      const response = await fetch(`${LITELLM_URL}/chat/completions`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: LITELLM_MODEL,
-          temperature: 0.2,
-          messages,
-          max_tokens: 500,
-        }),
-        signal: controller.signal,
-      })
+    clearTimeout(timeoutId)
 
-      clearTimeout(timeoutId)
-
-      if (!response.ok) {
-        throw new Error(`LLM API error: ${response.status} ${response.statusText}`)
-      }
-
-      const data: LLMResponse = await response.json()
-      const content = data.choices?.[0]?.message?.content
-
-      if (!content) {
-        throw new Error('Empty response from LLM')
-      }
-
-      return parseLLMResponse(content)
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error))
-      if (attempt < MAX_RETRIES) {
-        await new Promise(r => setTimeout(r, 1000))
-      }
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '')
+      throw new Error(`LLM API error: ${response.status} ${errText}`)
     }
-  }
 
-  throw lastError || new Error('LLM call failed')
-}
+    const data = await response.json()
+    const content = data.choices?.[0]?.message?.content
 
-function parseLLMResponse(content: string): TripAISummary {
-  const jsonMatch = content.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) {
-    throw new Error('No JSON found in LLM response')
-  }
+    if (!content) {
+      throw new Error('Empty response from LLM')
+    }
 
-  const parsed = JSON.parse(jsonMatch[0])
+    const overview = extractTag(content, 'OVERVIEW')
+    const findings = extractTag(content, 'KEY_FINDINGS')
+    const diagnosis = extractTag(content, 'OPERATIONAL_DIAGNOSIS')
+    const risk = extractTag(content, 'RISK_ASSESSMENT')
+    const nextMovement = extractTag(content, 'NEXT_EXPECTED_MOVEMENT')
+    const recommendation = extractTag(content, 'CONTROL_TOWER_RECOMMENDATION')
 
-  return {
-    tripSummary: String(parsed.tripSummary || ''),
-    currentStatus: String(parsed.currentStatus || ''),
-    keyIssues: Array.isArray(parsed.keyIssues) ? parsed.keyIssues.map(String) : [],
-    nextMovement: String(parsed.nextMovement || ''),
-    riskLevel: ['LOW', 'MEDIUM', 'HIGH'].includes(parsed.riskLevel)
-      ? parsed.riskLevel
-      : 'MEDIUM',
+    if (!overview && !findings && !diagnosis) {
+      throw new Error('Could not parse LLM response tags')
+    }
+
+    return { overview, findings, diagnosis, risk, nextMovement, recommendation }
+  } catch (error) {
+    clearTimeout(timeoutId)
+    throw error instanceof Error ? error : new Error(String(error))
   }
 }
