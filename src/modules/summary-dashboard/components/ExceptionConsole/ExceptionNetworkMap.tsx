@@ -383,7 +383,6 @@ export default function ExceptionNetworkMap({
   tigerSightActive = false,
 }: ExceptionNetworkMapProps) {
   const { isDark } = useTheme()
-  const MAP_STYLE = useMemo(() => buildMapStyle(isDark, show3dBuildings), [isDark, show3dBuildings])
   const [webglReady, setWebglReady] = useState(false)
   const showHeatmap = true
   const showVehicles = true
@@ -395,6 +394,7 @@ export default function ExceptionNetworkMap({
   const [use3dTruck, setUse3dTruck] = useState(true)
   const [show3dBuildings, setShow3dBuildings] = useState(false)
   const [showMapControls, setShowMapControls] = useState(false)
+  const MAP_STYLE = useMemo(() => buildMapStyle(isDark, show3dBuildings), [isDark, show3dBuildings])
   const mapControlsRef = useRef<HTMLDivElement>(null)
   const pulseRef = useRef(0)
   const rafIdRef = useRef(0)
