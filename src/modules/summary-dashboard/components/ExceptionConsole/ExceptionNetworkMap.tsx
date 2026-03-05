@@ -2168,6 +2168,7 @@ export default function ExceptionNetworkMap({
       <style>{`
         .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo,
         .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { display: none !important; }
+        .enm-bottom-bar::-webkit-scrollbar { display: none; }
       `}</style>
 
       <DeckGL
@@ -2181,7 +2182,7 @@ export default function ExceptionNetworkMap({
       </DeckGL>
 
       {/* Map controls — bottom-center: replay player when journey selected, else default bar */}
-      <div style={{
+      <div className="enm-bottom-bar" style={{
         position: 'absolute', bottom: '14px', left: '50%', transform: 'translateX(-50%)',
         zIndex: 5,
         width: hasSelection && isReplaying ? 'min(480px, calc(100vw - 40px))' : undefined,
@@ -2195,8 +2196,13 @@ export default function ExceptionNetworkMap({
         display: 'flex',
         flexDirection: hasSelection && isReplaying ? 'column' : 'row',
         alignItems: hasSelection && isReplaying ? 'stretch' : 'center',
+        flexWrap: 'nowrap',
+        overflowX: hasSelection && isReplaying ? undefined : 'auto',
+        overflowY: 'hidden',
+        maxWidth: hasSelection && isReplaying ? undefined : 'calc(100vw - 40px)',
         gap: hasSelection && isReplaying ? '8px' : '8px',
         transition: 'width 0.3s ease, padding 0.3s ease',
+        scrollbarWidth: 'none',
       }}>
         {hasSelection && isReplaying ? (
           /* ── Expanded replay player with progress bar — black overlay theme ── */
@@ -2421,7 +2427,7 @@ export default function ExceptionNetworkMap({
           <>
         {/* Severity legend inline */}
         {(['critical', 'high', 'medium', 'low'] as const).map(sev => (
-          <div key={sev} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px' }}>
+          <div key={sev} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
             <span style={{
               width: '6px', height: '6px', borderRadius: '50%',
               backgroundColor: `rgb(${SEVERITY_COLORS[sev].slice(0, 3).join(',')})`,
@@ -2431,7 +2437,7 @@ export default function ExceptionNetworkMap({
           </div>
         ))}
 
-        <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)', flexShrink: 0 }} />
 
         {/* Transit status legend */}
         {([
@@ -2442,16 +2448,16 @@ export default function ExceptionNetworkMap({
         ] as const).map(([key, label]) => {
           const c = TRANSIT_STATUS_COLORS[key]
           return (
-            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px' }}>
+            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: `rgb(${c[0]},${c[1]},${c[2]})`, boxShadow: `0 0 6px rgba(${c[0]},${c[1]},${c[2]},0.5)` }} />
               <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.45)' }}>{label}</span>
             </div>
           )
         })}
 
-        <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)', flexShrink: 0 }} />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '0 6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '0 6px', flexShrink: 0, whiteSpace: 'nowrap' }}>
           <span style={{
             width: '6px', height: '6px', borderRadius: '50%',
             backgroundColor: isLoading ? '#F59E0B' : '#22C55E',
