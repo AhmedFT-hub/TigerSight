@@ -74,21 +74,30 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean) {
   ]
 
   if (show3dBuildings) {
-    sources['openmaptiles'] = {
+    sources['openfreemap'] = {
       type: 'vector',
-      tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'],
-      maxzoom: 14,
+      url: 'https://tiles.openfreemap.org/planet',
     }
     layers.push({
       id: '3d-buildings',
-      source: 'openmaptiles',
+      source: 'openfreemap',
       'source-layer': 'building',
       type: 'fill-extrusion',
-      minzoom: 14,
+      minzoom: 15,
+      filter: ['!=', ['get', 'hide_3d'], true],
       paint: {
-        'fill-extrusion-color': isDark ? '#1a1a2e' : '#ddd',
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
-        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+        'fill-extrusion-color': isDark
+          ? ['interpolate', ['linear'], ['get', 'render_height'], 0, '#1a1a2e', 200, '#2d2b55', 400, '#3a3578']
+          : ['interpolate', ['linear'], ['get', 'render_height'], 0, 'lightgray', 200, 'royalblue', 400, 'lightblue'],
+        'fill-extrusion-height': [
+          'interpolate', ['linear'], ['zoom'],
+          15, 0,
+          16, ['get', 'render_height'],
+        ],
+        'fill-extrusion-base': ['case',
+          ['>=', ['get', 'zoom'], 16],
+          ['get', 'render_min_height'], 0,
+        ],
         'fill-extrusion-opacity': isDark ? 0.7 : 0.5,
       },
     })
