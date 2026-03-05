@@ -92,7 +92,7 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean) {
         'fill-extrusion-height': [
           'interpolate', ['linear'], ['zoom'],
           15, 0,
-          16, ['get', 'render_height'],
+          16, ['*', ['get', 'render_height'], 3],
         ],
         'fill-extrusion-base': ['case',
           ['>=', ['get', 'zoom'], 16],
