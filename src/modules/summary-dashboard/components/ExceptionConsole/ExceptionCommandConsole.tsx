@@ -349,6 +349,15 @@ export default function ExceptionCommandConsole() {
     return () => { cancelled = true }
   }, [])
 
+  // Helper: get the Last Mile vehicle subset from the cache
+  const lastMileVehicles = useMemo(() => {
+    return allVehiclesCache.filter(v => {
+      if (!v.destLat || !v.destLng || !v.latitude || !v.longitude) return false
+      if (v.journeyStatus !== 'IN_TRANSIT') return false
+      return haversineKm(v.latitude, v.longitude, v.destLat, v.destLng) <= lastMileRadiusKm
+    })
+  }, [allVehiclesCache, lastMileRadiusKm])
+
   // Delay bucket filtering: try client-side first, fall back to server-side API re-fetch
   useEffect(() => {
     const isLastMile = activeStatusTab === 'Last Mile'
@@ -509,15 +518,6 @@ export default function ExceptionCommandConsole() {
 
     return () => { cancelled = true }
   }, [activeStatusTab, selectedBranchFilter, selectedTransporterFilter, allVehiclesCache, lastMileRadiusKm])
-
-  // Helper: get the Last Mile vehicle subset from the cache
-  const lastMileVehicles = useMemo(() => {
-    return allVehiclesCache.filter(v => {
-      if (!v.destLat || !v.destLng || !v.latitude || !v.longitude) return false
-      if (v.journeyStatus !== 'IN_TRANSIT') return false
-      return haversineKm(v.latitude, v.longitude, v.destLat, v.destLng) <= lastMileRadiusKm
-    })
-  }, [allVehiclesCache, lastMileRadiusKm])
 
   // Re-derive categorySummary and delayBuckets when status tab changes
   useEffect(() => {
