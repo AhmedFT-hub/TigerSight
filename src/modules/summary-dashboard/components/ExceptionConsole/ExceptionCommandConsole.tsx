@@ -1004,7 +1004,7 @@ export default function ExceptionCommandConsole() {
           delayBucketConfig={delayBucketConfig}
           onBucketConfigChange={handleBucketConfigChange}
           isDelayFiltering={isDelayFiltering}
-          allVehicles={allVehiclesCache}
+          allVehicles={activeStatusTab === 'Last Mile' ? lastMileVehicles : allVehiclesCache}
           transporterBreakdown={transporterBreakdown}
           branchBreakdown={branchBreakdown}
           routeBreakdown={routeBreakdown}
