@@ -4,11 +4,12 @@ import { WebMercatorViewport } from '@deck.gl/core'
 import { ScatterplotLayer, ArcLayer, PolygonLayer } from '@deck.gl/layers'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { PLANTS, CONSIGNEES, LANES } from './mockData'
+import { PLANTS as MOCK_PLANTS, CONSIGNEES as MOCK_CONSIGNEES, LANES as MOCK_LANES } from './mockData'
 import type { Plant, Consignee } from './mockData'
 import { generateRecommendations } from './scoringModel'
 import type { Recommendation } from './types'
 import AnalysisOverlay, { ResetOverlay } from './AnalysisOverlay'
+import { getNetworkMaster, refreshNetworkMaster } from './networkDataService'
 
 // ── Design Tokens ──
 const C = {
@@ -25,7 +26,15 @@ const GLASS = { background: 'rgba(2,4,8,0.65)', backdropFilter: 'blur(20px)', We
 
 const INITIAL_VIEW = { longitude: 79.0, latitude: 21.0, zoom: 4.5, pitch: 0, bearing: 0 }
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
-const PLANT_COLORS: Record<string, [number, number, number]> = { P1: [99, 102, 241], P2: [0, 212, 255], P3: [251, 146, 60] }
+const PLANT_COLOR_PALETTE: [number, number, number][] = [
+  [99, 102, 241], [0, 212, 255], [251, 146, 60], [0, 255, 136], [255, 184, 0],
+  [236, 72, 153], [139, 92, 246], [20, 184, 166], [244, 63, 94], [59, 130, 246],
+  [168, 85, 247], [34, 197, 94], [249, 115, 22], [14, 165, 233], [217, 70, 239],
+]
+function getPlantColor(plantId: string, plantIds: string[]): [number, number, number] {
+  const idx = plantIds.indexOf(plantId)
+  return PLANT_COLOR_PALETTE[idx >= 0 ? idx % PLANT_COLOR_PALETTE.length : 0]
+}
 const GL_OPTS = { preserveDrawingBuffer: true, antialias: false, stencil: false, depth: true, powerPreference: 'high-performance' as const }
 
 function utilizationColor(u: number): [number, number, number, number] {
@@ -92,8 +101,36 @@ export default function NetworkOptimizer() {
     return () => ro.disconnect()
   }, [])
 
+  // ── Real data loading ──
+  const [PLANTS, setPLANTS] = useState<Plant[]>(MOCK_PLANTS)
+  const [CONSIGNEES, setCONSIGNEES] = useState<Consignee[]>(MOCK_CONSIGNEES)
+  const [LANES, setLANES] = useState(MOCK_LANES)
+  const [isRealData, setIsRealData] = useState(false)
+  const [dataLoading, setDataLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    getNetworkMaster().then(master => {
+      if (cancelled) return
+      setPLANTS(master.plants)
+      setCONSIGNEES(master.consignees)
+      setLANES(master.lanes)
+      setIsRealData(master.isReal)
+      setDataLoading(false)
+      console.log(`[NetworkOptimizer] Loaded ${master.isReal ? 'real' : 'mock'} data: ${master.plants.length}P / ${master.consignees.length}C / ${master.lanes.length}L`)
+    }).catch(() => { if (!cancelled) setDataLoading(false) })
+    return () => { cancelled = true }
+  }, [])
+
+  const plantIds = useMemo(() => PLANTS.map(p => p.id), [PLANTS])
+  const PLANT_COLORS = useMemo(() => {
+    const m: Record<string, [number, number, number]> = {}
+    for (const p of PLANTS) m[p.id] = getPlantColor(p.id, plantIds)
+    return m
+  }, [PLANTS, plantIds])
+
   // ── Data ──
-  const recommendations = useMemo(() => generateRecommendations(PLANTS, CONSIGNEES, LANES), [])
+  const recommendations = useMemo(() => generateRecommendations(PLANTS, CONSIGNEES, LANES), [PLANTS, CONSIGNEES, LANES])
   const recMap = useMemo(() => { const m = new Map<string, Recommendation>(); for (const r of recommendations) m.set(r.consigneeId, r); return m }, [recommendations])
 
   const stats = useMemo(() => {
@@ -109,27 +146,30 @@ export default function NetworkOptimizer() {
     const avgDistReduction = totalShip > 0 ? Math.round((curDist - optDist) / totalShip) : 0
     const otifGain = totalShip > 0 ? Number(((optOtif - curOtif) / totalShip).toFixed(1)) : 0
     return { curCost, optCost, annualSaving, avgCurDist: totalShip > 0 ? Math.round(curDist / totalShip) : 0, avgOptDist: totalShip > 0 ? Math.round(optDist / totalShip) : 0, avgDistReduction, curOtif: totalShip > 0 ? (curOtif / totalShip).toFixed(1) : '0', optOtif: totalShip > 0 ? (optOtif / totalShip).toFixed(1) : '0', otifGain }
-  }, [recMap])
+  }, [CONSIGNEES, LANES, recMap])
 
   // ── Arc data ──
   const currentArcs = useMemo(() => CONSIGNEES.map(c => {
     const plant = PLANTS.find(p => p.id === c.currentPlant)!
+    if (!plant) return null
     const lane = LANES.find(l => l.plantId === c.currentPlant && l.consigneeId === c.id)
     const hasRec = recMap.has(c.id)
     return { sourcePosition: [plant.lon, plant.lat] as [number, number], targetPosition: [c.lon, c.lat] as [number, number], plantName: plant.name, consigneeName: c.name, monthlyShipments: c.monthlyShipments, distanceKm: lane?.distanceKm ?? 0, otif: lane?.otif ?? 0, costPerShipment: lane?.costPerShipment ?? 0, hasRec, consigneeId: c.id }
-  }), [recMap])
+  }).filter(Boolean), [PLANTS, CONSIGNEES, LANES, recMap])
 
   const optimizedArcs = useMemo(() => recommendations.map(r => {
     const plant = PLANTS.find(p => p.id === r.recommendedPlantId)!
     const c = CONSIGNEES.find(cc => cc.id === r.consigneeId)!
+    if (!plant || !c) return null
     return { sourcePosition: [plant.lon, plant.lat] as [number, number], targetPosition: [c.lon, c.lat] as [number, number], plantName: plant.name, consigneeName: c.name, monthlyShipments: c.monthlyShipments, distanceKm: r.recommendedDistanceKm, otif: r.recommendedOtif, costPerShipment: r.recommendedCost, consigneeId: r.consigneeId }
-  }), [recommendations])
+  }).filter(Boolean), [PLANTS, CONSIGNEES, recommendations])
 
   const unchangedArcs = useMemo(() => CONSIGNEES.filter(c => !recMap.has(c.id)).map(c => {
     const plant = PLANTS.find(p => p.id === c.currentPlant)!
+    if (!plant) return null
     const lane = LANES.find(l => l.plantId === c.currentPlant && l.consigneeId === c.id)
     return { sourcePosition: [plant.lon, plant.lat] as [number, number], targetPosition: [c.lon, c.lat] as [number, number], plantName: plant.name, consigneeName: c.name, monthlyShipments: c.monthlyShipments, distanceKm: lane?.distanceKm ?? 0, otif: lane?.otif ?? 0, costPerShipment: lane?.costPerShipment ?? 0 }
-  }), [recMap])
+  }).filter(Boolean), [PLANTS, CONSIGNEES, LANES, recMap])
 
   const catchmentData = useMemo(() => {
     const groups: Record<string, [number, number][]> = {}
@@ -142,7 +182,7 @@ export default function NetworkOptimizer() {
       const hull = convexHull(pts); const color = PLANT_COLORS[pid] ?? [100, 100, 100]
       return { polygon: hull, fillColor: [...color, 20] as [number, number, number, number], lineColor: [...color, 100] as [number, number, number, number] }
     })
-  }, [recMap])
+  }, [PLANTS, CONSIGNEES, PLANT_COLORS, recMap])
 
   // Current catchment zones (for split left side)
   const currentCatchmentData = useMemo(() => {
@@ -155,10 +195,10 @@ export default function NetworkOptimizer() {
       const hull = convexHull(pts); const color = PLANT_COLORS[pid] ?? [100, 100, 100]
       return { polygon: hull, fillColor: [...color, 12] as [number, number, number, number], lineColor: [...color, 60] as [number, number, number, number] }
     })
-  }, [])
+  }, [PLANTS, CONSIGNEES, PLANT_COLORS])
 
-  const plantData = useMemo(() => PLANTS.map(p => ({ ...p, position: [p.lon, p.lat] as [number, number] })), [])
-  const consigneeData = useMemo(() => CONSIGNEES.map(c => ({ ...c, position: [c.lon, c.lat] as [number, number] })), [])
+  const plantData = useMemo(() => PLANTS.map(p => ({ ...p, position: [p.lon, p.lat] as [number, number] })), [PLANTS])
+  const consigneeData = useMemo(() => CONSIGNEES.map(c => ({ ...c, position: [c.lon, c.lat] as [number, number] })), [CONSIGNEES])
 
   // ── Split auto-sweep animation ──
   useEffect(() => {
@@ -477,8 +517,15 @@ export default function NetworkOptimizer() {
       {mode === 'current' && (
         <>
           {/* Top-left: current stats card */}
-          <div style={{ position: 'absolute', top: 20, left: 20, zIndex: 10, ...GLASS, borderRadius: 12, padding: '18px 22px', minWidth: 200, animation: 'fade-in 0.6s ease-out' }}>
-            <div style={{ fontFamily: FONT_D, fontSize: 11, fontWeight: 700, color: C.muted, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 14 }}>CURRENT NETWORK</div>
+          <div style={{ position: 'absolute', top: 20, left: 20, zIndex: 10, ...GLASS, borderRadius: 12, padding: '18px 22px', minWidth: 220, animation: 'fade-in 0.6s ease-out' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ fontFamily: FONT_D, fontSize: 11, fontWeight: 700, color: C.muted, letterSpacing: '0.18em', textTransform: 'uppercase' }}>CURRENT NETWORK</div>
+              <button type="button" onClick={() => { setDataLoading(true); refreshNetworkMaster().then(m => { setPLANTS(m.plants); setCONSIGNEES(m.consignees); setLANES(m.lanes); setIsRealData(m.isReal); setDataLoading(false) }).catch(() => setDataLoading(false)) }} title="Refresh network data from API" style={{ background: 'transparent', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: '2px 4px', opacity: dataLoading ? 0.3 : 0.7 }} disabled={dataLoading}>↻</button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: isRealData ? C.success : C.warning, boxShadow: `0 0 6px ${isRealData ? C.success : C.warning}60` }} />
+              <span style={{ fontSize: 9, fontFamily: FONT_M, color: C.muted }}>{dataLoading ? 'Loading...' : isRealData ? `Live data · ${PLANTS.length}P · ${CONSIGNEES.length}C` : 'Demo data'}</span>
+            </div>
             <div style={{ width: '100%', height: 1, background: C.border, marginBottom: 14 }} />
             <StatRow label="Monthly Cost" value={`₹${formatCurrency(stats.curCost)}`} />
             <StatRow label="Avg Distance" value={`${stats.avgCurDist} km`} />
@@ -486,7 +533,7 @@ export default function NetworkOptimizer() {
           </div>
 
           {/* Top-right: plant legend */}
-          <PlantLegend />
+          <PlantLegend plants={PLANTS} colors={PLANT_COLORS} />
 
           {/* Bottom banner */}
           <div style={{ position: 'absolute', bottom: 28, left: '50%', transform: 'translateX(-50%)', zIndex: 10, ...GLASS, borderColor: `${C.danger}30`, borderRadius: 16, padding: '14px 28px', display: 'flex', alignItems: 'center', gap: 16, animation: 'fade-in 0.8s ease-out 0.4s both', whiteSpace: 'nowrap' }}>
@@ -545,7 +592,7 @@ export default function NetworkOptimizer() {
           </div>
 
           {/* Top-right: plant legend */}
-          <PlantLegend />
+          <PlantLegend plants={PLANTS} colors={PLANT_COLORS} />
 
           {/* Bottom banner */}
           <div style={{ position: 'absolute', bottom: 28, left: '50%', transform: 'translateX(-50%)', zIndex: 10, ...GLASS, borderColor: `${C.success}25`, borderRadius: 16, padding: '12px 28px', display: 'flex', alignItems: 'center', gap: 14, animation: 'fade-in 0.5s ease-out', whiteSpace: 'nowrap' }}>
@@ -749,11 +796,11 @@ export default function NetworkOptimizer() {
 
 // ── Sub-components ──
 
-function PlantLegend() {
+function PlantLegend({ plants, colors }: { plants: Plant[]; colors: Record<string, [number, number, number]> }) {
   return (
-    <div style={{ position: 'absolute', top: 20, right: 20, zIndex: 10, display: 'flex', gap: 8, animation: 'fade-in 0.6s ease-out' }}>
-      {PLANTS.map(p => {
-        const col = PLANT_COLORS[p.id] ?? [150, 150, 150]
+    <div style={{ position: 'absolute', top: 20, right: 20, zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 400, animation: 'fade-in 0.6s ease-out' }}>
+      {plants.map(p => {
+        const col = colors[p.id] ?? [150, 150, 150]
         return (
           <div key={p.id} style={{ ...GLASS, borderRadius: 20, padding: '6px 14px 6px 10px', display: 'flex', alignItems: 'center', gap: 7 }}>
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: `rgb(${col.join(',')})`, boxShadow: `0 0 8px rgba(${col.join(',')},0.4)` }} />
