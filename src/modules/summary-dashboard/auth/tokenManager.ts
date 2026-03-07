@@ -35,10 +35,12 @@ export class TokenManager {
     try {
       return (
         localStorage.getItem('ft_login_token') ||
-        localStorage.getItem(this.ACCESS_TOKEN_KEY)
+        localStorage.getItem(this.ACCESS_TOKEN_KEY) ||
+        sessionStorage.getItem('ft_login_token') ||
+        sessionStorage.getItem(this.ACCESS_TOKEN_KEY)
       )
     } catch (error) {
-      console.warn('Error accessing localStorage for token:', error)
+      console.warn('Error accessing storage for token:', error)
       return null
     }
   }
@@ -48,9 +50,9 @@ export class TokenManager {
    */
   static getDeskToken(): string | null {
     try {
-      return localStorage.getItem(this.DESK_TOKEN_KEY)
+      return localStorage.getItem(this.DESK_TOKEN_KEY) || sessionStorage.getItem(this.DESK_TOKEN_KEY)
     } catch (error) {
-      console.warn('Error accessing localStorage for desk token:', error)
+      console.warn('Error accessing storage for desk token:', error)
       return null
     }
   }
@@ -60,9 +62,9 @@ export class TokenManager {
    */
   static getDeskRefreshToken(): string | null {
     try {
-      return localStorage.getItem(this.DESK_REFRESH_TOKEN_KEY)
+      return localStorage.getItem(this.DESK_REFRESH_TOKEN_KEY) || sessionStorage.getItem(this.DESK_REFRESH_TOKEN_KEY)
     } catch (error) {
-      console.warn('Error accessing localStorage for desk refresh token:', error)
+      console.warn('Error accessing storage for desk refresh token:', error)
       return null
     }
   }
@@ -72,9 +74,9 @@ export class TokenManager {
    */
   static getRefreshToken(): string | null {
     try {
-      return localStorage.getItem(this.REFRESH_TOKEN_KEY)
+      return localStorage.getItem(this.REFRESH_TOKEN_KEY) || sessionStorage.getItem(this.REFRESH_TOKEN_KEY)
     } catch (error) {
-      console.warn('Error accessing localStorage for refresh token:', error)
+      console.warn('Error accessing storage for refresh token:', error)
       return null
     }
   }

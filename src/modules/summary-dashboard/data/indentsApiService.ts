@@ -1,5 +1,5 @@
 import type { GlobalFilters } from '../types/metrics'
-import { buildFtTmsUrl } from './ftTmsClient'
+import { buildFtTmsUrl, resolveCredentials } from './ftTmsClient'
 import { TokenManager } from '../auth/tokenManager'
 import { AuthenticationError } from '../auth/authApiService'
 
@@ -99,7 +99,7 @@ export const fetchIndentsCountFromAPI = async (globalFilters: GlobalFilters): Pr
     
     const response = await fetch(url, {
       method: 'POST',
-      credentials: 'include',
+      credentials: resolveCredentials(url),
       headers,
       body: JSON.stringify(bodyPayload)
     })
@@ -160,7 +160,7 @@ const fetchIndentPartners = async (path: string): Promise<IndentPartnerOption[]>
 
   const response = await fetch(baseUrl, {
     method: 'GET',
-    credentials: 'include',
+    credentials: resolveCredentials(baseUrl),
     headers,
   })
 

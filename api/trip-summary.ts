@@ -15,7 +15,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 const LITELLM_URL = process.env.LITELLM_API_URL || 'https://litellm.int.freighttiger.com/v1'
 const LITELLM_MODEL = process.env.LITELLM_MODEL || 'gpt-4o-mini'
 const LITELLM_API_KEY = process.env.LITELLM_API_KEY || 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
-const TIMEOUT_MS = 25_000
+const TIMEOUT_MS = 55_000
 
 function extractTag(text: string, tag: string): string {
   const regex = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`)
@@ -63,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        max_tokens: 1500,
+        max_tokens: 3000,
       }),
       signal: controller.signal,
     })
@@ -87,9 +87,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const overview = extractTag(content, 'OVERVIEW')
     const findings = extractTag(content, 'KEY_FINDINGS')
-    const analysis = extractTag(content, 'DETAILED_ANALYSIS')
+    const diagnosis = extractTag(content, 'OPERATIONAL_DIAGNOSIS')
+    const risk = extractTag(content, 'RISK_ASSESSMENT')
+    const nextMovement = extractTag(content, 'NEXT_EXPECTED_MOVEMENT')
+    const recommendation = extractTag(content, 'CONTROL_TOWER_RECOMMENDATION')
 
-    if (!overview && !findings && !analysis) {
+    if (!overview && !findings && !diagnosis) {
       return res.status(502).json({ error: 'Could not parse LLM response tags', raw: content })
     }
 
@@ -97,7 +100,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       intelligence: {
         overview,
         findings,
-        analysis,
+        diagnosis,
+        risk,
+        nextMovement,
+        recommendation,
       },
       generatedAt: new Date().toISOString(),
     })

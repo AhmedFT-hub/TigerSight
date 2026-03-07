@@ -24,6 +24,8 @@ export interface LiveVehicleLocation {
   destLng?: number
   /** Bearing in degrees (0 = north, 90 = east) toward destination */
   bearing?: number
+  /** FT unique ID from live-lite API */
+  fuid?: string
   /** Delay in minutes from search API analytics */
   delayMinutes?: number
 }
@@ -124,6 +126,7 @@ function transformLiveLiteItem(item: LiveLiteItem): LiveVehicleLocation | null {
     lastUpdated: '',
     journeyStatus,
     milestone: journeyStatus,
+    fuid: item.fuid || '',
     alerts: item.alerts,
     origin: '',
     destination: '',

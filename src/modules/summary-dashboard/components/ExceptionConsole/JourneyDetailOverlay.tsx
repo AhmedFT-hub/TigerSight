@@ -24,6 +24,7 @@ interface JourneyDetailOverlayProps {
   truckType?: string
   hoveredAlertId?: string | null
   onAlertHover?: (id: string | null) => void
+  truePathDistanceKm?: number | null
 }
 
 /* ── Design tokens (theme-aware) ── */
@@ -128,7 +129,7 @@ export default function JourneyDetailOverlay({
   isReplaying, isReplayPaused, onReplayPlayPause, onReplayStop,
   isFollowingReplay, onFollowToggle,
   alertTitle, alertSeverity, alertDurationMins, aiAssigned, agentActions, truckType,
-  hoveredAlertId, onAlertHover,
+  hoveredAlertId, onAlertHover, truePathDistanceKm,
 }: JourneyDetailOverlayProps) {
   const [showCallPanel, setShowCallPanel] = useState(false)
   const [callName, setCallName] = useState('')
@@ -373,6 +374,18 @@ export default function JourneyDetailOverlay({
                   label="Drops"
                   value={`${tracking.dropsCompleted}/${tracking.totalDrops}`}
                   color={T.text}
+                />
+                <MetricCard
+                  icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.accent} strokeWidth="2" strokeLinecap="round"><polyline points="22,12 18,12 15,21 9,3 6,12 2,12" /></svg>}
+                  label="Distance Covered"
+                  value={formatDistance(tracking.distanceCovered)}
+                  color={T.text}
+                />
+                <MetricCard
+                  icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="2" strokeLinecap="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0112 2a8 8 0 018 8.2c0 7.3-8 11.8-8 11.8z" /><circle cx="12" cy="10" r="3" /></svg>}
+                  label="TruePath Distance"
+                  value={truePathDistanceKm != null ? formatDistance(truePathDistanceKm) : '—'}
+                  color={T.blue}
                 />
               </div>
             </>

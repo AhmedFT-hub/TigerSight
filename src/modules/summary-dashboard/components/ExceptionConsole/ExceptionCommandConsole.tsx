@@ -24,7 +24,7 @@ import { fetchLiveVehicleLocations, enrichVehiclesWithBearing, fetchJourneyTrack
 import TigerSightPanel from '../TigerSightPanel'
 import { analyzeExceptions } from '../../data/tigerSightEngine'
 import { generateFleetInsight } from '../../data/ai/fleetInsightService'
-import { snapPathToRoads } from '../../data/osrmRoadSnapService'
+import { snapPathToRoads, snapPingsToNearestRoad } from '../../data/osrmRoadSnapService'
 import { fetchBranchChildren } from '../../data/branchApiService'
 
 /** Delay bucket configuration: UI label → hour range string for client-side filtering */
@@ -124,8 +124,11 @@ export default function ExceptionCommandConsole() {
   const [vehicleTrackingDetails, setVehicleTrackingDetails] = useState<JourneyTrackingDetails | null>(null)
   const [journeyAlerts, setJourneyAlerts] = useState<JourneyAlert[]>([])
   const [journeyPath, setJourneyPath] = useState<PathPoint[]>([])
+  const [rawGpsPings, setRawGpsPings] = useState<PathPoint[]>([])
+  const [truePathDistanceKm, setTruePathDistanceKm] = useState<number | null>(null)
   const [hoveredAlertId, setHoveredAlertId] = useState<string | null>(null)
   const [showAIOverlay, setShowAIOverlay] = useState(false)
+  const [vehicleSearchQuery, setVehicleSearchQuery] = useState('')
 
   // When TigerSight analysis activates, hide detail panel so map is fully visible
   useEffect(() => {
@@ -263,13 +266,22 @@ export default function ExceptionCommandConsole() {
         setVehicleTrackingDetails(details)
         setJourneyAlerts(alerts)
         setJourneyPath(pathPoints)
+        setRawGpsPings(pathPoints)
+        setTruePathDistanceKm(null)
 
         // Progressive enhancement: route GPS pings through real roads (traveled path only)
         if (pathPoints.length >= 2) {
-          snapPathToRoads(pathPoints).then(snapped => {
-            if (!cancelled && snapped !== pathPoints) {
-              setJourneyPath(snapped)
+          snapPathToRoads(pathPoints).then(snapResult => {
+            if (!cancelled && snapResult.path !== pathPoints) {
+              setJourneyPath(snapResult.path)
             }
+            if (!cancelled && snapResult.roadDistanceKm != null) {
+              setTruePathDistanceKm(snapResult.roadDistanceKm)
+            }
+          })
+          // Snap raw pings to nearest road (for Show Pings feature)
+          snapPingsToNearestRoad(pathPoints).then(snapped => {
+            if (!cancelled) setRawGpsPings(snapped)
           })
         }
       }
@@ -509,8 +521,16 @@ export default function ExceptionCommandConsole() {
     }
   }, [activeStatusTab, countResult])
 
-  // statusFilteredVehicles is now just liveVehicles (server-side filtered)
-  const statusFilteredVehicles = liveVehicles
+  // statusFilteredVehicles: apply search query filtering on vehicle number, fuid, journey ID
+  const statusFilteredVehicles = useMemo(() => {
+    if (!vehicleSearchQuery.trim()) return liveVehicles
+    const q = vehicleSearchQuery.trim().toLowerCase()
+    return liveVehicles.filter(v =>
+      v.vehicleNo.toLowerCase().includes(q) ||
+      v.journeyId.toLowerCase().includes(q) ||
+      (v.fuid && v.fuid.toLowerCase().includes(q))
+    )
+  }, [liveVehicles, vehicleSearchQuery])
 
   const filteredExceptions = useMemo(() => {
     let result = exceptions
@@ -734,6 +754,7 @@ export default function ExceptionCommandConsole() {
         selectedVehicleId={selectedVehicleId}
         vehicleTrackingDetails={vehicleTrackingDetails}
         journeyPath={journeyPath}
+        rawGpsPings={rawGpsPings}
         activeCategoryFilter={activeCategoryFilter}
         onExceptionClick={handleExceptionClick}
         onVehicleClick={handleVehicleClick}
@@ -766,15 +787,76 @@ export default function ExceptionCommandConsole() {
       </div>
       {/* End map wrapper */}
 
-      {/* TOP CENTER — TigerSight AI summary bar (hidden when a vehicle/exception is selected) */}
-      {introComplete && !selectedVehicleId && !selectedExceptionId && (
+      {/* TOP CENTER — Vehicle search bar (vehicles view, no selection) */}
+      {introComplete && viewMode === 'vehicles' && !selectedVehicleId && !selectedExceptionId && (
         <div style={{
           position: 'absolute',
           top: 20,
           left: 520,
+          zIndex: 13,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+        }}>
+          <div style={{
+            position: 'relative',
+            width: '340px',
+          }}>
+            <svg
+              width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted-foreground)"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+              style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            >
+              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              value={vehicleSearchQuery}
+              onChange={(e) => setVehicleSearchQuery(e.target.value)}
+              placeholder="Search vehicle no, FUID, or journey ID..."
+              style={{
+                width: '100%',
+                padding: '10px 12px 10px 36px',
+                borderRadius: '8px',
+                border: '1px solid var(--border)',
+                background: 'var(--background)',
+                color: 'var(--foreground)',
+                fontSize: '14px',
+                outline: 'none',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              }}
+            />
+            {vehicleSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setVehicleSearchQuery('')}
+                style={{
+                  position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)',
+                  background: 'none', border: 'none', color: 'var(--muted-foreground)',
+                  cursor: 'pointer', fontSize: '16px', padding: '4px',
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          {vehicleSearchQuery && (
+            <span style={{ fontSize: '13px', color: 'var(--muted-foreground)', whiteSpace: 'nowrap' }}>
+              {statusFilteredVehicles.length} of {liveVehicles.length}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* TOP CENTER — TigerSight AI summary bar (hidden when a vehicle/exception is selected) */}
+      {introComplete && !selectedVehicleId && !selectedExceptionId && (
+        <div style={{
+          position: 'absolute',
+          top: viewMode === 'vehicles' ? 68 : 20,
+          left: 520,
           right: activeCategoryFilter ? 492 : 20,
           zIndex: 12,
-          transition: 'right 0.3s ease, opacity 0.3s ease',
+          transition: 'right 0.3s ease, opacity 0.3s ease, top 0.3s ease',
         }}>
           <TigerSightPanel insight={tigerSightInsight} isLoading={isLoading} />
         </div>
@@ -814,7 +896,7 @@ export default function ExceptionCommandConsole() {
           onDelayBucketFilter={handleDelayBucketFilter}
           onStatusTabFilter={handleStatusTabFilter}
           leftPanelView={viewMode}
-          onLeftPanelViewChange={setViewMode}
+          onLeftPanelViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
           exceptions={filteredExceptions}
           exceptionsForSlice={exceptionsBeforeDimensionFilter}
           branchFilterOptions={branchOptions}
@@ -921,6 +1003,7 @@ export default function ExceptionCommandConsole() {
         truckType={detailException?.vehicle?.truckType}
         hoveredAlertId={hoveredAlertId}
         onAlertHover={setHoveredAlertId}
+        truePathDistanceKm={truePathDistanceKm}
       />
 
       {/* ── Floating "Analyze with TigerSight" trigger ── */}

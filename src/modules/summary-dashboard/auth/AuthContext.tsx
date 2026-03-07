@@ -12,7 +12,7 @@ import { apiCache, persistentCache } from '../data/apiCache'
  * Scan localStorage for any JWT token from the parent FT portal.
  * Only used when running on an external host (e.g., freighttiger.com).
  */
-const scanForExistingJwt = (): { token: string; userContext: UserContext } | null => {
+const scanForExistingJwt = (): { token: string; refreshToken?: string; userContext: UserContext } | null => {
   try {
     const knownKeys = ['ft_login_token', 'ft_access_token', 'ft_desk_token']
     // Also scan common FT portal keys
@@ -22,30 +22,55 @@ const scanForExistingJwt = (): { token: string; userContext: UserContext } | nul
       'ft_auth_token', 'jwt_token', 'id_token'
     ]
 
-    // Check known + common keys first, then scan everything else
-    const allKeys = new Set<string>(candidateKeys)
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key) allKeys.add(key)
-    }
+    // Known refresh token keys from the parent portal
+    const refreshTokenKeys = [
+      'ft_refresh_token', 'refresh_token', 'refreshToken',
+      'ft_desk_refresh_token'
+    ]
 
-    for (const key of allKeys) {
-      const value = localStorage.getItem(key)
-      if (!value || value.length < 50) continue
-      // Quick JWT check: 3 base64 parts separated by dots
-      const parts = value.split('.')
-      if (parts.length !== 3) continue
-      try {
-        // Verify it decodes to valid JSON
-        const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-        JSON.parse(atob(normalized))
-      } catch {
-        continue
+    // Scan BOTH localStorage and sessionStorage (parent portal may use either)
+    const stores: Storage[] = []
+    try { stores.push(localStorage) } catch { /* blocked */ }
+    try { stores.push(sessionStorage) } catch { /* blocked */ }
+
+    for (const store of stores) {
+      // Check known + common keys first, then scan everything else
+      const allKeys = new Set<string>(candidateKeys)
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i)
+        if (key) allKeys.add(key)
       }
-      // Decode user context from this JWT
-      const ctx = resolveUserContext(value)
-      if (ctx && ctx.orgId && ctx.orgId !== '' && ctx.userId !== 'unknown') {
-        return { token: value, userContext: ctx }
+
+      for (const key of allKeys) {
+        const value = store.getItem(key)
+        if (!value || value.length < 50) continue
+        // Quick JWT check: 3 base64 parts separated by dots
+        const parts = value.split('.')
+        if (parts.length !== 3) continue
+        try {
+          // Verify it decodes to valid JSON
+          const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+          JSON.parse(atob(normalized))
+        } catch {
+          continue
+        }
+        // Decode user context from this JWT
+        const ctx = resolveUserContext(value)
+        if (ctx && ctx.orgId && ctx.orgId !== '' && ctx.userId !== 'unknown') {
+          // Also look for a refresh token in both stores
+          let refreshToken: string | undefined
+          for (const s of stores) {
+            for (const rtKey of refreshTokenKeys) {
+              const rtValue = s.getItem(rtKey)
+              if (rtValue && rtValue.length > 10) {
+                refreshToken = rtValue
+                break
+              }
+            }
+            if (refreshToken) break
+          }
+          return { token: value, refreshToken, userContext: ctx }
+        }
       }
     }
   } catch (err) {
@@ -187,6 +212,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             console.log('[AuthContext] Auto-login: found existing JWT from parent portal')
             TokenManager.setTokens({
               accessToken: found.token,
+              refreshToken: found.refreshToken,
               expiresAt: (() => {
                 try {
                   const p = found.token.split('.')[1]
@@ -357,11 +383,62 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   /**
    * Refresh token function
+   * On external hosts, re-scans localStorage for a fresh JWT from the parent
+   * portal (which has its own refresh mechanism) before falling back to the
+   * refresh-token API.
    */
   const refreshToken = useCallback(async (): Promise<void> => {
+    // On external hosts, the parent portal refreshes its own token in
+    // localStorage. Re-scan to pick up the fresh JWT before trying our
+    // own refresh endpoint.
+    if (isExternalHost()) {
+      const found = scanForExistingJwt()
+      if (found) {
+        const currentToken = TokenManager.getAccessToken()
+        // Check if the scanned token is different (parent refreshed it)
+        // or if it's still valid
+        const isNewToken = found.token !== currentToken
+        const isStillValid = (() => {
+          try {
+            const p = found.token.split('.')[1]
+            const d = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')))
+            if (!d.exp) return false
+            return Date.now() < (d.exp * 1000 - 5 * 60 * 1000)
+          } catch { return false }
+        })()
+
+        if (isStillValid) {
+          console.log('[AuthContext] Re-scanned fresh JWT from parent portal', isNewToken ? '(new token)' : '(same token still valid)')
+          const expiresAt = (() => {
+            try {
+              const p = found.token.split('.')[1]
+              const d = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')))
+              return d.exp ? d.exp * 1000 : Date.now() + (60 * 60 * 1000)
+            } catch { return Date.now() + (60 * 60 * 1000) }
+          })()
+          TokenManager.setTokens({
+            accessToken: found.token,
+            refreshToken: found.refreshToken,
+            expiresAt,
+            tokenType: 'Bearer'
+          })
+          TokenManager.setUserContext(found.userContext)
+          setToken(found.token)
+          setUser(found.userContext)
+          return
+        }
+      }
+    }
+
     const currentRefreshToken = TokenManager.getRefreshToken()
 
     if (!currentRefreshToken) {
+      // On external hosts, don't clear auth immediately — the parent portal
+      // may refresh the token shortly. Just log and skip.
+      if (isExternalHost()) {
+        console.warn('[AuthContext] No refresh token and parent portal token expired. Waiting for parent to refresh.')
+        return
+      }
       throw new Error('No refresh token available')
     }
 
@@ -382,6 +459,39 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
     } catch (err) {
+      // On external hosts, try one more re-scan before giving up
+      if (isExternalHost()) {
+        const lastChance = scanForExistingJwt()
+        if (lastChance) {
+          const isValid = (() => {
+            try {
+              const p = lastChance.token.split('.')[1]
+              const d = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')))
+              return d.exp ? Date.now() < (d.exp * 1000 - 5 * 60 * 1000) : false
+            } catch { return false }
+          })()
+          if (isValid) {
+            console.log('[AuthContext] Recovered fresh JWT from parent portal after refresh failure')
+            const expiresAt = (() => {
+              try {
+                const p = lastChance.token.split('.')[1]
+                const d = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')))
+                return d.exp ? d.exp * 1000 : Date.now() + (60 * 60 * 1000)
+              } catch { return Date.now() + (60 * 60 * 1000) }
+            })()
+            TokenManager.setTokens({
+              accessToken: lastChance.token,
+              refreshToken: lastChance.refreshToken,
+              expiresAt,
+              tokenType: 'Bearer'
+            })
+            TokenManager.setUserContext(lastChance.userContext)
+            setToken(lastChance.token)
+            setUser(lastChance.userContext)
+            return
+          }
+        }
+      }
       TokenManager.clearAuth()
       setToken(null)
       setUser(null)
@@ -416,6 +526,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   /**
    * Set up token refresh timer — must be after refreshToken and logout are defined
+   * On external hosts, also sets up a periodic poll to pick up fresh tokens
+   * from the parent portal's localStorage.
    */
   useEffect(() => {
     if (!token || !user) return
@@ -423,16 +535,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const timeUntilExpiry = TokenManager.getTimeUntilExpiry()
 
     // If token is already expired or about to expire, refresh immediately
-    if (timeUntilExpiry <= 0 && TokenManager.hasRefreshToken()) {
+    if (timeUntilExpiry <= 0) {
       refreshToken().catch((err) => {
         console.error('Immediate token refresh failed:', err)
-        logout()
+        // On external hosts, don't logout — parent may refresh soon
+        if (!isExternalHost()) {
+          logout()
+        }
       })
-      return
     }
 
     // Set up refresh timer 2 minutes before expiry (TokenManager already has 5-min buffer)
     const refreshTime = Math.max(0, timeUntilExpiry - (2 * 60 * 1000))
+
+    const timers: ReturnType<typeof setTimeout>[] = []
 
     if (refreshTime > 0) {
       if (import.meta.env.DEV) {
@@ -441,11 +557,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const timeoutId = setTimeout(() => {
         refreshToken().catch((err) => {
           console.error('Automatic token refresh failed:', err)
-          logout()
+          if (!isExternalHost()) {
+            logout()
+          }
         })
       }, refreshTime)
+      timers.push(timeoutId)
+    }
 
-      return () => clearTimeout(timeoutId)
+    // On external hosts, poll localStorage every 30s to pick up parent portal's
+    // refreshed tokens. This handles the case where the parent refreshes its
+    // token independently and we need to stay in sync.
+    if (isExternalHost()) {
+      const pollInterval = setInterval(() => {
+        if (TokenManager.isTokenExpired()) {
+          refreshToken().catch((err) => {
+            console.warn('[AuthContext] Polling refresh failed:', err)
+          })
+        }
+      }, 30_000)
+
+      return () => {
+        timers.forEach(clearTimeout)
+        clearInterval(pollInterval)
+      }
+    }
+
+    return () => {
+      timers.forEach(clearTimeout)
     }
   }, [token, user, refreshToken, logout])
 
@@ -459,7 +598,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const contextValue: AuthContextType = {
     user,
     token,
-    isAuthenticated: !!(token && user && !TokenManager.isTokenExpired()),
+    isAuthenticated: !!(token && user && (isExternalHost() || !TokenManager.isTokenExpired())),
     isLoading,
     error,
     login,

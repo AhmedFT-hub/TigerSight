@@ -31,6 +31,8 @@ export interface NetworkFacility {
   labelKey?: string
   /** Trip volume / throughput for node size encoding */
   throughput?: number
+  /** Place FTEID (PLC-xxx) — used for inbound journey queries on branches */
+  placeFteid?: string
 }
 
 export interface NetworkConsignee {

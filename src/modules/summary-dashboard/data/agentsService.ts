@@ -1,14 +1,18 @@
+import React from 'react'
+import { Network } from 'lucide-react'
+
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface Agent {
   id: string
   name: string
   description: string
-  icon: string
+  icon: React.ReactNode
   accentColor: string
   capabilities: string[]
   enabled: boolean
   tabId: string
+  statusBadge?: string
 }
 
 /** Shape returned by Ringg AI GET /agent/all */
@@ -85,6 +89,17 @@ const AGENTS: Agent[] = [
     capabilities: ['ETA Prediction', 'Risk Scoring', 'Route Analysis'],
     enabled: false,
     tabId: 'agents-trip-intel',
+  },
+  {
+    id: 'network-optimizer',
+    name: 'Network Optimizer',
+    description: 'Analyzes your plant-consignee shipment flows and recommends optimal reallocations to reduce logistics cost and improve OTIF.',
+    icon: React.createElement(Network, { size: 22, strokeWidth: 1.5 }),
+    accentColor: '#0EA5E9',
+    capabilities: ['Flow Analysis', 'Cost Optimization', 'OTIF Improvement', 'Reallocation'],
+    enabled: true,
+    tabId: 'agents-network-optimizer',
+    statusBadge: 'Beta',
   },
 ]
 

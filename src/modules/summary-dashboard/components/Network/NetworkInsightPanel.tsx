@@ -24,6 +24,7 @@ interface NetworkInsightPanelProps {
 
 const MILESTONE_LABEL: Record<string, string> = {
   PLANNED: 'Planned',
+  PENDING_PICKUP: 'Pending Pickup',
   BEFORE_ORIGIN: 'Before origin',
   AT_ORIGIN: 'At origin',
   IN_TRANSIT: 'In transit',
@@ -33,11 +34,23 @@ const MILESTONE_LABEL: Record<string, string> = {
   CLOSED: 'Closed',
 }
 
-const JOURNEY_STATES = [
+const JOURNEY_STATES_OUTBOUND = [
   { key: 'AT_ORIGIN', label: 'At loading', shortLabel: 'Loading' },
   { key: 'IN_TRANSIT', label: 'In transit', shortLabel: 'Transit' },
   { key: 'AT_DESTINATION', label: 'At destination', shortLabel: 'Dest.' },
 ] as const
+
+const JOURNEY_STATES_INBOUND = [
+  { key: 'PENDING_PICKUP', label: 'Pending Pickup', shortLabel: 'Pickup' },
+  { key: 'IN_TRANSIT', label: 'In Transit', shortLabel: 'Transit' },
+  { key: 'CLOSED', label: 'Delivered', shortLabel: 'Delivered' },
+] as const
+
+const JOURNEY_STATES = JOURNEY_STATES_OUTBOUND
+
+function getJourneyStates(direction: 'outbound' | 'inbound') {
+  return direction === 'inbound' ? JOURNEY_STATES_INBOUND : JOURNEY_STATES_OUTBOUND
+}
 
 const ALERT_LABEL: Record<string, string> = {
   long_stoppage: 'Long stoppage',
@@ -476,7 +489,7 @@ function RouteDetailView({
         <>
           <SectionHeader>Journey Stages</SectionHeader>
           <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
-            {JOURNEY_STATES.map(({ key, shortLabel }) => {
+            {getJourneyStates(journeyDirection).map(({ key, shortLabel }) => {
               const count = routeStats.milestones[key] ?? 0
               return (
                 <div key={key} style={{
@@ -749,15 +762,16 @@ export default function NetworkInsightPanel({
 
   // Journey snapshot data
   const milestoneData = journeyCount?.data?.milestone
+  const activeStates = getJourneyStates(journeyDirection)
   const journeyTotal = milestoneData
-    ? JOURNEY_STATES.reduce((sum, { key }) => sum + (milestoneData[key]?.count ?? 0), 0)
+    ? activeStates.reduce((sum, { key }) => sum + (milestoneData[key]?.count ?? 0), 0)
     : 0
 
   // Alert aggregation
   const alertTotals = useMemo(() => {
     const totals: Record<string, number> = { long_stoppage: 0, route_deviation: 0, eway_bill: 0 }
     if (!milestoneData) return totals
-    JOURNEY_STATES.forEach(({ key }) => {
+    activeStates.forEach(({ key }) => {
       const m = milestoneData[key]
       const alerts = m?.alerts && typeof m.alerts === 'object' ? m.alerts : {}
       ;[
@@ -769,14 +783,14 @@ export default function NetworkInsightPanel({
       })
     })
     return totals
-  }, [milestoneData])
+  }, [milestoneData, journeyDirection])
   const totalAlerts = alertTotals.long_stoppage + alertTotals.route_deviation + alertTotals.eway_bill
 
   // Delay distribution
   const delayByStage = useMemo(() => {
     if (!milestoneData) return []
     const stages: { stage: string; count: number }[] = []
-    JOURNEY_STATES.forEach(({ key, label }) => {
+    activeStates.forEach(({ key, label }) => {
       const m = milestoneData[key]
       const count = (m?.analytics && (m.analytics as any).delay_in_minutes?.count) ?? 0
       if (count > 0) stages.push({ stage: label, count })
@@ -1001,7 +1015,7 @@ export default function NetworkInsightPanel({
                   <>
                     {/* Stage cards */}
                     <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-                      {JOURNEY_STATES.map(({ key, shortLabel }) => {
+                      {activeStates.map(({ key, shortLabel }) => {
                         const m = milestoneData[key]
                         const count = m?.count ?? 0
                         return (

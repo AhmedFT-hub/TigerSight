@@ -86,6 +86,12 @@ export const buildFtTmsUrl = (pathOrUrl: string) => {
   return `${baseUrl}${normalizedPath}`
 }
 
+/** Resolve the correct credentials mode for a given URL (omit for cross-origin to avoid CORS issues with wildcard `Access-Control-Allow-Origin`). */
+export const resolveCredentials = (url: string): RequestCredentials => {
+  const isCrossOrigin = url.startsWith('http') && typeof window !== 'undefined' && !url.includes(window.location.hostname)
+  return isCrossOrigin ? 'omit' : 'include'
+}
+
 export const ftTmsFetch = async (pathOrUrl: string, options: RequestInit = {}): Promise<Response> => {
   const url = buildFtTmsUrl(pathOrUrl)
   const didRetry = (options as { __retried?: boolean }).__retried === true

@@ -166,6 +166,8 @@ export interface BranchForNetwork {
   longitude: number
   latitude: number
   fteid: string
+  /** Place FTEID (PLC-xxx) from the branch's place object — used for inbound journey queries */
+  placeFteid?: string
   /** For tooltip: "Location: Exact" | "Location: Derived from Place" */
   metadata?: {
     shortCode?: string | null
@@ -310,6 +312,7 @@ export const fetchBranchesForNetworkStreaming = async (
       const resolved = await Promise.all(
         toResolve.map(async (branch, i) => {
           const coords = await resolveBranchCoordinates(branch)
+          const branchPlaceFteid = branch.place?.fteid ?? branch.place?.place_id
           if (coords) {
             const [lng, lat] = clampLngLatToIndia(coords.lng, coords.lat)
             return {
@@ -318,6 +321,7 @@ export const fetchBranchesForNetworkStreaming = async (
               name: branch.name,
               longitude: lng,
               latitude: lat,
+              placeFteid: branchPlaceFteid ?? undefined,
               metadata: {
                 shortCode: branch.short_code ?? undefined,
                 companyName: branch.company?.name ?? undefined,
@@ -335,6 +339,7 @@ export const fetchBranchesForNetworkStreaming = async (
             name: branch.name,
             longitude: lng,
             latitude: lat,
+            placeFteid: branchPlaceFteid ?? undefined,
             metadata: {
               shortCode: branch.short_code ?? undefined,
               companyName: branch.company?.name ?? undefined,

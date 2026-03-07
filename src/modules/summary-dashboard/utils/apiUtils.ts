@@ -93,7 +93,17 @@ const handleTokenRefresh = async (): Promise<void> => {
  * Handle authentication errors and trigger auth flow
  */
 const handleAuthenticationError = (url: string, status: number): void => {
-  TokenManager.clearAuth()
+  // On external hosts, dispatch event but don't clear auth immediately —
+  // the parent portal may refresh the token and the polling mechanism
+  // in AuthContext will pick it up.
+  const external = typeof window !== 'undefined' &&
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.includes('127.0.0.1') &&
+    !window.location.hostname.includes('tiger-sight.vercel.app')
+
+  if (!external) {
+    TokenManager.clearAuth()
+  }
 
   // Dispatch custom event for auth error handling
   window.dispatchEvent(new CustomEvent('auth:required', {

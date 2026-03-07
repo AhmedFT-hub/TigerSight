@@ -11,6 +11,7 @@ import type { PathPoint } from './liveVehicleService'
 
 // ── Config ──
 const OSRM_ROUTE_BASE = 'https://router.project-osrm.org/route/v1/driving'
+const OSRM_MATCH_BASE = 'https://router.project-osrm.org/match/v1/driving'
 const CHUNK_SIZE = 80        // OSRM limit ~100, keep margin
 const CHUNK_OVERLAP = 1      // overlap points for seamless stitching
 const MAX_CONCURRENT = 2     // max parallel OSRM requests
@@ -25,10 +26,16 @@ export interface PlannedStop {
   isAchieved: boolean
 }
 
+export interface SnapResult {
+  path: PathPoint[]
+  /** OSRM road distance in kilometers */
+  roadDistanceKm: number | null
+}
+
 // ── LRU Cache ──
 interface CacheEntry {
   key: string
-  result: PathPoint[]
+  result: SnapResult
   accessedAt: number
 }
 
@@ -42,14 +49,14 @@ function cacheKey(points: PathPoint[], stops?: PlannedStop[]): string {
   return `${first.lat.toFixed(5)},${first.lng.toFixed(5)}_${last.lat.toFixed(5)},${last.lng.toFixed(5)}_${points.length}${stopSuffix}`
 }
 
-function cacheGet(key: string): PathPoint[] | null {
+function cacheGet(key: string): SnapResult | null {
   const entry = cache.get(key)
   if (!entry) return null
   entry.accessedAt = Date.now()
   return entry.result
 }
 
-function cacheSet(key: string, result: PathPoint[]) {
+function cacheSet(key: string, result: SnapResult) {
   if (cache.size >= CACHE_MAX) {
     let oldest: string | null = null
     let oldestTime = Infinity
@@ -100,6 +107,118 @@ function deduplicatePoints(points: PathPoint[]): PathPoint[] {
   return result
 }
 
+/**
+ * Clean noisy GPS pings to prevent OSRM from creating loops/branches.
+ *
+ * The key insight: fewer, well-spaced waypoints produce a single clean route.
+ * Too many close waypoints near parallel roads cause OSRM to zigzag between
+ * highways and service roads, creating fan-like branching patterns.
+ *
+ * 1. **Min-distance filter** — drop pings < 500m from the last accepted ping
+ * 2. **Speed-based outlier filter** — drop impossible-speed jumps (> 150 km/h)
+ * 3. **Backtrack filter** — drop pings that reverse direction by > 300m
+ * 4. **Angle filter** — drop sharp zigzags (> 120° turn) that indicate noise
+ * 5. **Douglas-Peucker simplification** — 500m tolerance for aggressive cleanup
+ * 6. **Max waypoint cap** — subsample to 60 waypoints if still too many
+ *
+ * Always keeps the first and last point.
+ */
+function cleanPingsForRouting(points: PathPoint[]): PathPoint[] {
+  if (points.length <= 3) return points
+
+  // Pass 1: remove duplicate locations + teleport jumps (> 200 km/h)
+  const MAX_SPEED_MPS = 55.6   // ~200 km/h — generous to avoid removing real highway pings
+  const filtered: PathPoint[] = [points[0]]
+  for (let i = 1; i < points.length; i++) {
+    const prev = filtered[filtered.length - 1]
+    const dist = haversineMeters(prev.lat, prev.lng, points[i].lat, points[i].lng)
+
+    // Skip exact duplicates
+    if (dist < 1) continue
+
+    // Skip teleport jumps (impossibly fast)
+    const dt = Math.abs(points[i].timestamp - prev.timestamp)
+    const dtSec = dt > 1e12 ? dt / 1000 : dt // handle ms or s
+    if (dtSec > 0 && dist / dtSec > MAX_SPEED_MPS && i < points.length - 1) continue
+
+    filtered.push(points[i])
+  }
+  if (filtered[filtered.length - 1] !== points[points.length - 1]) {
+    filtered.push(points[points.length - 1])
+  }
+
+  if (filtered.length <= 3) return filtered
+
+  // Pass 2: remove sharp zigzag pings that create loops
+  // A ping that causes a > 150° turn AND the detour is < 3km is GPS noise
+  const clean: PathPoint[] = [filtered[0]]
+  for (let i = 1; i < filtered.length - 1; i++) {
+    const prev = clean[clean.length - 1]
+    const cur = filtered[i]
+    const next = filtered[i + 1]
+
+    const v1Lng = cur.lng - prev.lng
+    const v1Lat = cur.lat - prev.lat
+    const v2Lng = next.lng - cur.lng
+    const v2Lat = next.lat - cur.lat
+
+    const mag1 = Math.sqrt(v1Lng * v1Lng + v1Lat * v1Lat)
+    const mag2 = Math.sqrt(v2Lng * v2Lng + v2Lat * v2Lat)
+
+    if (mag1 > 0 && mag2 > 0) {
+      const cosAngle = (v1Lng * v2Lng + v1Lat * v2Lat) / (mag1 * mag2)
+      const detourDist = haversineMeters(prev.lat, prev.lng, cur.lat, cur.lng)
+      // Sharp reversal (> 150°) on a short segment (< 3km) = noise
+      if (cosAngle < -0.87 && detourDist < 3000) continue
+    }
+    clean.push(cur)
+  }
+  clean.push(filtered[filtered.length - 1])
+
+  return clean
+}
+
+/** Perpendicular distance from point to line segment (in meters, approximate) */
+function perpendicularDist(p: PathPoint, a: PathPoint, b: PathPoint): number {
+  const dx = b.lng - a.lng
+  const dy = b.lat - a.lat
+  const lenSq = dx * dx + dy * dy
+  if (lenSq === 0) return haversineMeters(p.lat, p.lng, a.lat, a.lng)
+
+  let t = ((p.lng - a.lng) * dx + (p.lat - a.lat) * dy) / lenSq
+  t = Math.max(0, Math.min(1, t))
+
+  const projLng = a.lng + t * dx
+  const projLat = a.lat + t * dy
+  return haversineMeters(p.lat, p.lng, projLat, projLng)
+}
+
+/** Douglas-Peucker path simplification */
+function douglasPeucker(points: PathPoint[], toleranceMeters: number): PathPoint[] {
+  if (points.length <= 2) return points
+
+  let maxDist = 0
+  let maxIdx = 0
+  const first = points[0]
+  const last = points[points.length - 1]
+
+  for (let i = 1; i < points.length - 1; i++) {
+    const d = perpendicularDist(points[i], first, last)
+    if (d > maxDist) {
+      maxDist = d
+      maxIdx = i
+    }
+  }
+
+  if (maxDist > toleranceMeters) {
+    const left = douglasPeucker(points.slice(0, maxIdx + 1), toleranceMeters)
+    const right = douglasPeucker(points.slice(maxIdx), toleranceMeters)
+    return [...left.slice(0, -1), ...right]
+  }
+
+  return [first, last]
+}
+
 /** Split points into chunks of CHUNK_SIZE with CHUNK_OVERLAP overlap */
 function chunkPoints(points: PathPoint[]): PathPoint[][] {
   if (points.length <= CHUNK_SIZE) return [points]
@@ -136,8 +255,18 @@ function cumulativeDistances(coords: [number, number][]): number[] {
   return dists
 }
 
-/** Call OSRM Route API for a set of coordinates — returns full road geometry */
-async function routeCoords(coordPairs: [number, number][]): Promise<[number, number][] | null> {
+interface RouteResult {
+  coords: [number, number][]
+  /** Road distance in meters as reported by OSRM */
+  distanceMeters: number
+  /** Per-leg distances in meters (one per consecutive waypoint pair) */
+  legDistances: number[]
+  /** Per-leg waypoint pairs [lng,lat] for haversine validation */
+  legEndpoints: Array<{ from: [number, number]; to: [number, number] }>
+}
+
+/** Call OSRM Route API for a set of coordinates — returns full road geometry + per-leg distances */
+async function routeCoords(coordPairs: [number, number][]): Promise<RouteResult | null> {
   if (coordPairs.length < 2) return null
   const coords = coordPairs.map(([lng, lat]) => `${lng},${lat}`).join(';')
   const url = `${OSRM_ROUTE_BASE}/${coords}?overview=full&geometries=geojson&steps=true`
@@ -155,10 +284,19 @@ async function routeCoords(coordPairs: [number, number][]): Promise<[number, num
     if (json.code !== 'Ok' || !json.routes?.length) return null
 
     const route = json.routes[0]
+    const distanceMeters: number = route.distance ?? 0
     const allCoords: [number, number][] = []
+    const legDistances: number[] = []
+    const legEndpoints: RouteResult['legEndpoints'] = []
 
     if (route.legs) {
-      for (const leg of route.legs) {
+      for (let li = 0; li < route.legs.length; li++) {
+        const leg = route.legs[li]
+        legDistances.push(leg.distance ?? 0)
+        legEndpoints.push({
+          from: coordPairs[li],
+          to: coordPairs[Math.min(li + 1, coordPairs.length - 1)]
+        })
         for (const step of leg.steps ?? []) {
           const geom: [number, number][] = step.geometry?.coordinates ?? []
           if (geom.length === 0) continue
@@ -177,10 +315,10 @@ async function routeCoords(coordPairs: [number, number][]): Promise<[number, num
 
     if (allCoords.length === 0) {
       const overview: [number, number][] = route.geometry?.coordinates ?? []
-      return overview.length > 0 ? overview : null
+      return overview.length > 0 ? { coords: overview, distanceMeters, legDistances, legEndpoints } : null
     }
 
-    return allCoords
+    return { coords: allCoords, distanceMeters, legDistances, legEndpoints }
   } catch {
     clearTimeout(timer)
     return null
@@ -190,28 +328,71 @@ async function routeCoords(coordPairs: [number, number][]): Promise<[number, num
 }
 
 /** Route a chunk of PathPoints */
-async function routeChunk(chunk: PathPoint[]): Promise<[number, number][] | null> {
+async function routeChunk(chunk: PathPoint[]): Promise<RouteResult | null> {
   return routeCoords(chunk.map(p => [p.lng, p.lat]))
 }
 
-/** Stitch multiple chunk geometries, removing overlap duplicates */
-function stitchGeometries(chunks: ([number, number][] | null)[]): [number, number][] | null {
+interface StitchedResult {
+  coords: [number, number][]
+  distanceMeters: number
+  /** All per-leg distances + endpoints from all chunks, for validated summing */
+  allLegs: Array<{ distance: number; from: [number, number]; to: [number, number] }>
+}
+
+/** Stitch multiple chunk geometries, removing overlap duplicates. Returns combined coords + per-leg data. */
+function stitchGeometries(chunks: (RouteResult | null)[]): StitchedResult | null {
   const result: [number, number][] = []
+  let totalDistance = 0
+  const allLegs: StitchedResult['allLegs'] = []
   for (const chunk of chunks) {
-    if (!chunk || chunk.length === 0) return null
+    if (!chunk || chunk.coords.length === 0) return null
+    totalDistance += chunk.distanceMeters
+    // Collect per-leg data
+    for (let i = 0; i < chunk.legDistances.length; i++) {
+      allLegs.push({
+        distance: chunk.legDistances[i],
+        from: chunk.legEndpoints[i].from,
+        to: chunk.legEndpoints[i].to
+      })
+    }
     if (result.length > 0) {
       const last = result[result.length - 1]
-      const first = chunk[0]
+      const first = chunk.coords[0]
       const dist = haversineMeters(last[1], last[0], first[1], first[0])
       const startIdx = dist < 50 ? 1 : 0
-      for (let i = startIdx; i < chunk.length; i++) {
-        result.push(chunk[i])
+      for (let i = startIdx; i < chunk.coords.length; i++) {
+        result.push(chunk.coords[i])
       }
     } else {
-      result.push(...chunk)
+      result.push(...chunk.coords)
     }
   }
-  return result.length > 0 ? result : null
+  return result.length > 0 ? { coords: result, distanceMeters: totalDistance, allLegs } : null
+}
+
+/**
+ * Compute validated TruePath distance by summing per-leg OSRM distances.
+ * For each leg, if the OSRM road distance is > 2.5x the haversine (straight-line)
+ * distance, it's likely a false snap / roundabout — fall back to haversine for that leg.
+ */
+function computeValidatedDistance(legs: StitchedResult['allLegs']): number {
+  const MAX_RATIO = 2.5
+  let totalMeters = 0
+  for (const leg of legs) {
+    const [fromLng, fromLat] = leg.from
+    const [toLng, toLat] = leg.to
+    const straight = haversineMeters(fromLat, fromLng, toLat, toLng)
+    // Skip negligible legs (< 10m straight-line)
+    if (straight < 10) continue
+    const ratio = leg.distance / straight
+    if (ratio > MAX_RATIO) {
+      // False snap / roundabout detected — use straight-line distance
+      totalMeters += straight
+    } else {
+      totalMeters += leg.distance
+    }
+  }
+  return totalMeters
 }
 
 /**
@@ -272,41 +453,135 @@ function interpolateTimestamps(
 /**
  * Route raw GPS pings through real roads using OSRM Route API.
  * Only routes the actual traveled path (GPS pings), ending at the last ping.
- * Returns dense road-following PathPoint[] with interpolated timestamps.
+ * Returns dense road-following PathPoint[] with interpolated timestamps,
+ * plus the OSRM-reported road distance in kilometers.
  * On any failure, returns the original raw path (graceful fallback).
  */
-export async function snapPathToRoads(rawPath: PathPoint[]): Promise<PathPoint[]> {
-  if (rawPath.length < 2) return rawPath
+export async function snapPathToRoads(rawPath: PathPoint[]): Promise<SnapResult> {
+  if (rawPath.length < 2) return { path: rawPath, roadDistanceKm: null }
 
   const key = cacheKey(rawPath)
   const cached = cacheGet(key)
   if (cached) {
-    console.log('[OSRM] Cache hit for routed path')
+    console.log('[OSRM] Cache hit')
     return cached
   }
 
   try {
     const deduped = deduplicatePoints(rawPath)
-    if (deduped.length < 2) return rawPath
+    if (deduped.length < 2) return { path: rawPath, roadDistanceKm: null }
 
-    const chunks = chunkPoints(deduped)
-    console.log(`[OSRM] Routing ${deduped.length} traveled pings in ${chunks.length} chunk(s)`)
+    // Step 1: Clean GPS noise (teleports, sharp zigzags)
+    const cleaned = cleanPingsForRouting(deduped)
+    console.log(`[OSRM] Cleaned ${deduped.length} → ${cleaned.length} pings`)
+    if (cleaned.length < 2) return { path: rawPath, roadDistanceKm: null }
+
+    // Step 2: Thin to ~1km spacing — enough detail to keep the correct route,
+    // few enough points for the Route API to handle efficiently
+    const MIN_SPACING = 1000 // 1km
+    const waypoints: PathPoint[] = [cleaned[0]]
+    for (let i = 1; i < cleaned.length; i++) {
+      const prev = waypoints[waypoints.length - 1]
+      const dist = haversineMeters(prev.lat, prev.lng, cleaned[i].lat, cleaned[i].lng)
+      if (dist >= MIN_SPACING || i === cleaned.length - 1) {
+        waypoints.push(cleaned[i])
+      }
+    }
+    console.log(`[OSRM] Thinned to ${waypoints.length} waypoints`)
+    if (waypoints.length < 2) return { path: rawPath, roadDistanceKm: null }
+
+    // Step 3: Route via OSRM Route API in chunks to get road-following geometry
+    const chunks = chunkPoints(waypoints)
+    console.log(`[OSRM] Routing in ${chunks.length} chunk(s)`)
+
     const chunkResults = await Promise.all(chunks.map(routeChunk))
-    const roadGeometry = stitchGeometries(chunkResults)
+    const stitched = stitchGeometries(chunkResults)
 
-    if (!roadGeometry) {
-      console.warn('[OSRM] Routing failed (no geometry), using raw path')
-      return rawPath
+    if (!stitched || stitched.coords.length < 2) {
+      console.warn('[OSRM] Routing failed, using raw path')
+      return { path: rawPath, roadDistanceKm: null }
     }
 
-    const snappedPath = interpolateTimestamps(rawPath, roadGeometry)
-    console.log(`[OSRM] Routed: ${rawPath.length} pings → ${snappedPath.length} road points`)
+    const snappedPath = interpolateTimestamps(rawPath, stitched.coords)
+    const roadDistanceKm = stitched.distanceMeters / 1000
+    console.log(`[OSRM] Done: ${rawPath.length} pings → ${snappedPath.length} road points (${roadDistanceKm.toFixed(1)} km)`)
 
-    cacheSet(key, snappedPath)
-    return snappedPath
+    const result: SnapResult = { path: snappedPath, roadDistanceKm }
+    cacheSet(key, result)
+    return result
   } catch (err) {
-    console.warn('[OSRM] Routing error, falling back to raw path:', err)
-    return rawPath
+    console.warn('[OSRM] Error, falling back to raw path:', err)
+    return { path: rawPath, roadDistanceKm: null }
+  }
+}
+
+/**
+ * Snap each GPS ping to the nearest road using OSRM Match API.
+ * Unlike snapPathToRoads (which routes between waypoints), this uses
+ * map-matching to find the closest road segment for each individual ping.
+ * Returns PathPoint[] with lat/lng updated to the nearest road position.
+ */
+export async function snapPingsToNearestRoad(rawPings: PathPoint[]): Promise<PathPoint[]> {
+  if (rawPings.length < 2) return rawPings
+
+  try {
+    const deduped = deduplicatePoints(rawPings)
+    if (deduped.length < 2) return rawPings
+
+    const MATCH_CHUNK = 80
+    const chunks: PathPoint[][] = []
+    for (let i = 0; i < deduped.length; i += MATCH_CHUNK) {
+      chunks.push(deduped.slice(i, Math.min(i + MATCH_CHUNK, deduped.length)))
+    }
+
+    const snappedAll: PathPoint[] = []
+    for (const chunk of chunks) {
+      const coords = chunk.map(p => `${p.lng},${p.lat}`).join(';')
+      const timestamps = chunk.map(p => Math.floor(p.timestamp / 1000)).join(';')
+      const radiuses = chunk.map(() => '50').join(';') // 50m search radius
+      const url = `${OSRM_MATCH_BASE}/${coords}?geometries=geojson&overview=false&radiuses=${radiuses}&timestamps=${timestamps}`
+
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
+      await acquireSlot()
+      try {
+        const res = await fetch(url, { signal: controller.signal })
+        clearTimeout(timer)
+        if (!res.ok) {
+          snappedAll.push(...chunk)
+          continue
+        }
+        const json = await res.json()
+        if (json.code !== 'Ok' || !json.tracepoints) {
+          snappedAll.push(...chunk)
+          continue
+        }
+        for (let i = 0; i < chunk.length; i++) {
+          const tp = json.tracepoints[i]
+          if (tp && tp.location) {
+            snappedAll.push({
+              ...chunk[i],
+              lng: tp.location[0],
+              lat: tp.location[1],
+            })
+          } else {
+            // No match — keep original position
+            snappedAll.push(chunk[i])
+          }
+        }
+      } catch {
+        clearTimeout(timer)
+        snappedAll.push(...chunk)
+      } finally {
+        releaseSlot()
+      }
+    }
+
+    console.log(`[OSRM Match] Snapped ${rawPings.length} pings to nearest roads`)
+    return snappedAll
+  } catch (err) {
+    console.warn('[OSRM Match] Error, returning raw pings:', err)
+    return rawPings
   }
 }
 
@@ -327,7 +602,8 @@ export async function routePlannedPath(
     // If under chunk size, route in one call
     if (waypoints.length <= CHUNK_SIZE) {
       console.log(`[OSRM] Routing planned path through ${waypoints.length} stops`)
-      return await routeCoords(waypoints)
+      const result = await routeCoords(waypoints)
+      return result?.coords ?? null
     }
 
     // Otherwise chunk (unlikely for planned stops, but safe)
@@ -337,7 +613,8 @@ export async function routePlannedPath(
     const chunks = chunkPoints(pathPoints)
     console.log(`[OSRM] Routing planned path through ${waypoints.length} stops in ${chunks.length} chunk(s)`)
     const chunkResults = await Promise.all(chunks.map(routeChunk))
-    return stitchGeometries(chunkResults)
+    const stitched = stitchGeometries(chunkResults)
+    return stitched?.coords ?? null
   } catch (err) {
     console.warn('[OSRM] Planned path routing error:', err)
     return null

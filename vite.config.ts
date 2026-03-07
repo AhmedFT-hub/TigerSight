@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 export default defineConfig(({ mode }) => {
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: mode === 'production' ? 'https://tiger-sight.vercel.app/v10/agentic/control-tower/' : '/',
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     define: {
       'import.meta.env.VITE_FT_TMS_API_BASE_URL': JSON.stringify(clientBaseUrl),
       'import.meta.env.VITE_FT_TMS_UNIQUE_ID': JSON.stringify(ftTmsUniqueId),

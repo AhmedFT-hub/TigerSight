@@ -130,6 +130,7 @@ export default function NetworkDashboard() {
               status: 'active' as const,
               health: 'green' as const,
               throughput: 300,
+              placeFteid: b.placeFteid,
               ...(b.metadata && { metadata: b.metadata }),
             }
           })
@@ -493,15 +494,18 @@ export default function NetworkDashboard() {
     const isPlace = type === 'warehouse'
     let cancelled = false
     setLoadingJourneyCount(true)
-    const fetchCount = isBranch
-      ? fetchJourneyCountForBranch
+    const branchPlaceFteid = isBranch ? (selectedFacility as NetworkFacility).placeFteid : undefined
+    const outboundPromise = isBranch
+      ? fetchJourneyCountForBranch(selectedFacility.id, 'outbound')
       : isPlace
-        ? fetchJourneyCountForPlace
-        : fetchJourneyCountForConsignee
-    Promise.all([
-      fetchCount(selectedFacility.id, 'outbound'),
-      fetchCount(selectedFacility.id, 'inbound'),
-    ])
+        ? fetchJourneyCountForPlace(selectedFacility.id, 'outbound')
+        : fetchJourneyCountForConsignee(selectedFacility.id, 'outbound')
+    const inboundPromise = isBranch
+      ? fetchJourneyCountForBranch(selectedFacility.id, 'inbound', branchPlaceFteid)
+      : isPlace
+        ? fetchJourneyCountForPlace(selectedFacility.id, 'inbound')
+        : fetchJourneyCountForConsignee(selectedFacility.id, 'inbound')
+    Promise.all([outboundPromise, inboundPromise])
       .then(([outboundData, inboundData]) => {
         if (!cancelled) {
           setJourneyCount(outboundData ?? null)

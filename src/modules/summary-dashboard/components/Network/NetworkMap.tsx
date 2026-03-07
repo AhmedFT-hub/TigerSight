@@ -198,6 +198,7 @@ export default function NetworkMap({
     return () => cancelAnimationFrame(animRef.current)
   }, [])
 
+
   const facilityType = (f: NetworkFacility | BranchForNetwork): FacilityType =>
     'type' in f ? (f as NetworkFacility).type : 'branch'
 
@@ -886,6 +887,7 @@ export default function NetworkMap({
           )}
         </div>
       )}
+
     </div>
   )
 }

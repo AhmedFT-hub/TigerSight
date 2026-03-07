@@ -108,8 +108,11 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
             {agent.icon}
           </div>
 
-          {/* Title */}
+          {/* Title + Badge */}
           <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
             fontSize: 16,
             fontWeight: 600,
             color: '#FFFFFF',
@@ -117,6 +120,21 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
             letterSpacing: '-0.01em',
           }}>
             {agent.name}
+            {agent.statusBadge && (
+              <span style={{
+                fontSize: 10,
+                fontWeight: 600,
+                color: glowColor,
+                background: `rgba(${glowRgb}, 0.12)`,
+                border: `1px solid rgba(${glowRgb}, 0.25)`,
+                borderRadius: 6,
+                padding: '2px 7px',
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+              }}>
+                {agent.statusBadge}
+              </span>
+            )}
           </div>
 
           {/* Description */}

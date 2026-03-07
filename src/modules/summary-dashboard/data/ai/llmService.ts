@@ -1,14 +1,10 @@
-/* ── LLM Service — calls LiteLLM directly from the browser ──
- * The LiteLLM endpoint is internal (litellm.int.freighttiger.com) and only
- * reachable from within the FreightTiger network. Since users access the app
- * from that network, we call LiteLLM directly from the client.
+/* ── LLM Service — calls LiteLLM via Vercel serverless proxy ──
+ * Routes requests through /api/trip-summary so the API key stays server-side
+ * and the internal LiteLLM endpoint is reachable from Vercel's network.
  */
 
 import type { TripIntelligence } from './types'
 
-const LITELLM_URL = 'https://litellm.int.freighttiger.com/v1'
-const LITELLM_MODEL = 'gpt-4o-mini'
-const LITELLM_API_KEY = 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
 const TIMEOUT_MS = 60_000
 
 export function extractTag(text: string, tag: string): string {
@@ -25,50 +21,35 @@ export async function callLLM(
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
   try {
-    const response = await fetch(`${LITELLM_URL}/chat/completions`, {
+    const response = await fetch('/api/trip-summary', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${LITELLM_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: LITELLM_MODEL,
-        temperature: 0.2,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        max_tokens: 3000,
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ systemPrompt, userPrompt }),
       signal: controller.signal,
     })
 
     clearTimeout(timeoutId)
 
     if (!response.ok) {
-      const errText = await response.text().catch(() => '')
-      throw new Error(`LLM API error: ${response.status} ${errText}`)
+      const errData = await response.json().catch(() => ({}))
+      throw new Error(errData.error || `API error: ${response.status}`)
     }
 
     const data = await response.json()
-    const content = data.choices?.[0]?.message?.content
+    const intel = data.intelligence
 
-    if (!content) {
-      throw new Error('Empty response from LLM')
+    if (!intel || (!intel.overview && !intel.findings && !intel.diagnosis)) {
+      throw new Error('Could not parse LLM response')
     }
 
-    const overview = extractTag(content, 'OVERVIEW')
-    const findings = extractTag(content, 'KEY_FINDINGS')
-    const diagnosis = extractTag(content, 'OPERATIONAL_DIAGNOSIS')
-    const risk = extractTag(content, 'RISK_ASSESSMENT')
-    const nextMovement = extractTag(content, 'NEXT_EXPECTED_MOVEMENT')
-    const recommendation = extractTag(content, 'CONTROL_TOWER_RECOMMENDATION')
-
-    if (!overview && !findings && !diagnosis) {
-      throw new Error('Could not parse LLM response tags')
+    return {
+      overview: intel.overview || '',
+      findings: intel.findings || '',
+      diagnosis: intel.diagnosis || '',
+      risk: intel.risk || '',
+      nextMovement: intel.nextMovement || '',
+      recommendation: intel.recommendation || '',
     }
-
-    return { overview, findings, diagnosis, risk, nextMovement, recommendation }
   } catch (error) {
     clearTimeout(timeoutId)
     throw error instanceof Error ? error : new Error(String(error))

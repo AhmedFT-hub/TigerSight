@@ -1,4 +1,4 @@
-import { buildFtTmsUrl, ftTmsFetch, resolveUserContext } from './ftTmsClient'
+import { buildFtTmsUrl, ftTmsFetch, resolveUserContext, resolveCredentials } from './ftTmsClient'
 import { TokenManager } from '../auth/tokenManager'
 
 // Real API integration for FreightTiger TMS
@@ -102,7 +102,7 @@ const planningFetch = async (
       ...options,
       method: options.method ?? 'GET',
       headers,
-      credentials: 'include'
+      credentials: resolveCredentials(url)
     })
   }
 
@@ -322,11 +322,12 @@ const accessControlFetch = async (path: string, options: RequestInit = {}) => {
     headers['X-FT-USERID'] = userContext.userId
   }
 
-  const response = await fetch(`${ACCESS_CONTROL_BASE_URL}${path}`, {
+  const acUrl = `${ACCESS_CONTROL_BASE_URL}${path}`
+  const response = await fetch(acUrl, {
     ...options,
     method: options.method ?? 'GET',
     headers,
-    credentials: 'include'
+    credentials: resolveCredentials(acUrl)
   })
 
   if (!response.ok) {

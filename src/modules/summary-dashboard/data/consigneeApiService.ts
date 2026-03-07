@@ -45,7 +45,10 @@ const fetchConsigneePartnersRaw = async (): Promise<ConsigneeApiResponse['data']
     CacheTTL.MASTER_CONSIGNEES,
     async () => {
       const companyInfo = await getCompanyInfo()
-      if (!companyInfo) return []
+      if (!companyInfo) {
+        // Throw instead of returning [] so empty results don't get cached
+        throw new Error('Company info not available for consignee fetch')
+      }
 
       const baseUrl = buildFtTmsUrl('/api/eqs/v1/company/partners')
       const params = new URLSearchParams({
@@ -59,7 +62,10 @@ const fetchConsigneePartnersRaw = async (): Promise<ConsigneeApiResponse['data']
 
       const response = await ftTmsFetch(`${baseUrl}?${params}`)
       const result: ConsigneeApiResponse = await response.json()
-      if (!result.success || !result.data) return []
+      if (!result.success || !result.data || result.data.length === 0) {
+        // Throw so empty results don't get cached for 2 hours
+        throw new Error('Consignee API returned no data')
+      }
       return result.data
     }
   )

@@ -3,7 +3,7 @@ import { ApiError, isAuthError } from '../utils/apiUtils'
 import { AuthenticationError } from '../auth/authApiService'
 import { fetchIndentsCount, type IndentsApiResponse } from './indentsApiService'
 import { MODULE_URLS } from '../config/moduleNavigation'
-import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
+import { buildFtTmsUrl, ftTmsFetch, resolveCredentials } from './ftTmsClient'
 import { TokenManager } from '../auth/tokenManager'
 import { JOURNEY_COUNT_ONLY_MODE } from '../config/apiMode'
 
@@ -370,10 +370,11 @@ export const fetchJourneyMetricsFromAPI = async (globalFilters: GlobalFilters): 
       headers['X-FT-USERID'] = userContext.userId
     }
 
-    const response = await fetch(`${baseUrl}?${params.toString()}`, {
+    const fetchUrl = `${baseUrl}?${params.toString()}`
+    const response = await fetch(fetchUrl, {
       method: 'GET',
       headers,
-      credentials: 'include'
+      credentials: resolveCredentials(fetchUrl)
     })
     const data: JourneyApiResponse = await response.json()
     if (isLocalOnly) {

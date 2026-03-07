@@ -38,7 +38,9 @@ const fetchConsignorPartnersRaw = async (): Promise<ConsignorPartner[]> => {
     CacheTTL.MASTER_CONSIGNORS,
     async () => {
       const companyInfo = await getCompanyInfo()
-      if (!companyInfo) return []
+      if (!companyInfo) {
+        throw new Error('Company info not available for consignor fetch')
+      }
 
       const baseUrl = buildFtTmsUrl('/api/eqs/v1/company/partners')
       const params = new URLSearchParams({
@@ -55,7 +57,9 @@ const fetchConsignorPartnersRaw = async (): Promise<ConsignorPartner[]> => {
         success: boolean
         data: ConsignorPartner[]
       }
-      if (!result.success || !result.data) return []
+      if (!result.success || !result.data || result.data.length === 0) {
+        throw new Error('Consignor API returned no data')
+      }
       return result.data
     }
   )

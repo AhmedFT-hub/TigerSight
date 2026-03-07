@@ -1,5 +1,5 @@
 import type { GlobalFilters } from '../types/metrics'
-import { buildFtTmsUrl, ftTmsFetch } from './ftTmsClient'
+import { buildFtTmsUrl, ftTmsFetch, resolveCredentials } from './ftTmsClient'
 import { TokenManager } from '../auth/tokenManager'
 import { AuthenticationError } from '../auth/authApiService'
 import { ApiError } from '../utils/apiUtils'
@@ -98,10 +98,11 @@ export const fetchAllJourneysWithLocations = async (globalFilters: GlobalFilters
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
 
     const baseUrl = buildFtTmsUrl(apiPath)
-    const response = await fetch(`${baseUrl}?${params.toString()}`, {
+    const fetchUrl = `${baseUrl}?${params.toString()}`
+    const response = await fetch(fetchUrl, {
       method: 'GET',
       headers,
-      credentials: 'include'
+      credentials: resolveCredentials(fetchUrl)
     })
 
     const data: any = await response.json()
@@ -269,10 +270,11 @@ export const fetchJourneyRisks = async (globalFilters: GlobalFilters): Promise<J
 
     // Use exact same pattern as journeyApiService - build URL and fetch
     const baseUrl = buildFtTmsUrl(apiPath)
-    const response = await fetch(`${baseUrl}?${params.toString()}`, {
+    const fetchUrl = `${baseUrl}?${params.toString()}`
+    const response = await fetch(fetchUrl, {
       method: 'GET',
       headers,
-      credentials: 'include'
+      credentials: resolveCredentials(fetchUrl)
     })
     
     // Parse JSON first, then check success (exact same pattern as journeyApiService)
@@ -566,8 +568,30 @@ export type BranchJourneyDirection = 'outbound' | 'inbound'
 
 function buildJourneySearchParams(
   branchFteid: string,
-  direction: BranchJourneyDirection
+  direction: BranchJourneyDirection,
+  placeFteid?: string
 ): URLSearchParams {
+  if (direction === 'inbound') {
+    // Inbound: use branch_view with specific milestones (matches production curl)
+    const params = new URLSearchParams({
+      page: '1',
+      size: '20',
+      entity_type: 'CNR',
+      journey_status: 'IN_TRANSIT',
+      start_time_utc: 'Invalid Date',
+      end_time_utc: 'Invalid Date',
+      journey_direction: 'inbound',
+      journey_stop_type: 'drop',
+      'sort[sort_by]': 'created_at',
+      'sort[sort_by_order]': 'DESC',
+      branch_view: branchFteid,
+    })
+    ;['PLANNED', 'PENDING_PICKUP', 'IN_TRANSIT', 'CLOSED', 'AFTER_DESTINATION'].forEach((m) => params.append('milestones[]', m))
+    params.append('active_analytics[]', 'delay_in_minutes')
+    return params
+  }
+
+  // Outbound: existing logic
   const end = new Date()
   const start = new Date()
   start.setDate(start.getDate() - 32)
@@ -587,11 +611,11 @@ function buildJourneySearchParams(
     journey_status: 'IN_TRANSIT',
     start_time_utc: formatDate(start),
     end_time_utc: formatDate(end, true),
-    journey_direction: direction,
-    journey_stop_type: direction === 'outbound' ? 'source' : 'drop',
-    branch_view: branchFteid,
+    journey_direction: 'outbound',
+    journey_stop_type: 'source',
     'sort[sort_by]': 'created_at',
     'sort[sort_by_order]': 'DESC',
+    branch_view: branchFteid,
   })
   const milestones = ['PLANNED', 'BEFORE_ORIGIN', 'AT_ORIGIN', 'IN_TRANSIT', 'AT_DESTINATION', 'IN_RETURN', 'AFTER_DESTINATION', 'CLOSED']
   milestones.forEach((m) => params.append('milestones[]', m))
@@ -676,10 +700,11 @@ function buildJourneySearchParamsForConsignee(
 
 async function fetchJourneysForBranchDirection(
   branchFteid: string,
-  direction: BranchJourneyDirection
+  direction: BranchJourneyDirection,
+  placeFteid?: string
 ): Promise<ActiveJourneyForBranch[]> {
   const apiPath = '/api/journey-snapshot/v1/journeys/search'
-  const params = buildJourneySearchParams(branchFteid, direction)
+  const params = buildJourneySearchParams(branchFteid, direction, placeFteid)
   try {
     const token = TokenManager.getAccessToken()
     if (!token) return []
@@ -688,9 +713,12 @@ async function fetchJourneysForBranchDirection(
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    console.log(`[JourneySearch] ${direction} URL:`, url)
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data = (await res.json()) as { success?: boolean; data?: { journey_data?: JourneyDataItem[] }; journey_data?: JourneyDataItem[] }
+    console.log(`[JourneySearch] ${direction} response:`, JSON.stringify(data).slice(0, 500))
     const list = data?.data?.journey_data ?? data?.journey_data
+    console.log(`[JourneySearch] ${direction} journey_data count:`, list?.length ?? 'none/not-array')
     if (!Array.isArray(list)) return []
     return list.map((j: JourneyDataItem) => {
       const from = j.from ?? {}
@@ -758,7 +786,7 @@ async function fetchJourneysForPlaceDirection(
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data = (await res.json()) as { success?: boolean; data?: { journey_data?: JourneyDataItem[] }; journey_data?: JourneyDataItem[] }
     const list = data?.data?.journey_data ?? data?.journey_data
     if (!Array.isArray(list)) return []
@@ -825,7 +853,7 @@ async function fetchJourneysForConsigneeDirection(
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data = (await res.json()) as { success?: boolean; data?: { journey_data?: JourneyDataItem[] }; journey_data?: JourneyDataItem[] }
     const list = data?.data?.journey_data ?? data?.journey_data
     if (!Array.isArray(list)) return []
@@ -925,7 +953,7 @@ export async function fetchJourneyTrackingDetails(
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data = (await res.json()) as {
       success?: boolean
       data?: {
@@ -980,7 +1008,7 @@ export async function fetchJourneyTrackingPath(
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data = (await res.json()) as {
       success?: boolean
       data?: unknown
@@ -1062,7 +1090,7 @@ export async function fetchActiveTripJourneysForFacility(
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data = (await res.json()) as {
       success?: boolean
       data?: {
@@ -1237,32 +1265,54 @@ function formatDateForCountApi(d: Date, isEnd: boolean): string {
  */
 export const fetchJourneyCountForBranch = async (
   branchFteid: string,
-  direction: BranchJourneyDirection = 'outbound'
+  direction: BranchJourneyDirection = 'outbound',
+  _placeFteid?: string
 ): Promise<JourneyCountResponse | null> => {
   const apiPath = '/api/journey-snapshot/v1/journeys/count'
-  const end = new Date()
-  const start = new Date()
-  start.setDate(start.getDate() - 32)
-  const params = new URLSearchParams({
-    page: '1',
-    size: '20',
-    entity_type: 'CNR',
-    journey_status: 'IN_TRANSIT',
-    start_time_utc: formatDateForCountApi(start, false),
-    end_time_utc: formatDateForCountApi(end, true),
-    journey_direction: direction,
-    journey_stop_type: direction === 'outbound' ? 'source' : 'drop',
-    branch_view: branchFteid,
-    'sort[sort_by]': 'created_at',
-    'sort[sort_by_order]': 'DESC',
-  })
-  MILESTONES_ORDER.forEach((m) => params.append('milestones[]', m))
-  ;['long_stoppage', 'route_deviation', 'eway_bill'].forEach((a) =>
-    params.append('active_alerts[]', a)
-  )
-  ;['delay_in_minutes', 'expected_arrival'].forEach((a) =>
-    params.append('active_analytics[]', a)
-  )
+
+  let params: URLSearchParams
+  if (direction === 'inbound') {
+    // Inbound: use branch_view with specific milestones (matches production curl)
+    params = new URLSearchParams({
+      page: '1',
+      size: '20',
+      entity_type: 'CNR',
+      journey_status: 'IN_TRANSIT',
+      start_time_utc: 'Invalid Date',
+      end_time_utc: 'Invalid Date',
+      journey_direction: 'inbound',
+      journey_stop_type: 'drop',
+      'sort[sort_by]': 'created_at',
+      'sort[sort_by_order]': 'DESC',
+      branch_view: branchFteid,
+    })
+    ;['PLANNED', 'PENDING_PICKUP', 'IN_TRANSIT', 'CLOSED', 'AFTER_DESTINATION'].forEach((m) => params.append('milestones[]', m))
+    params.append('active_analytics[]', 'delay_in_minutes')
+  } else {
+    const end = new Date()
+    const start = new Date()
+    start.setDate(start.getDate() - 32)
+    params = new URLSearchParams({
+      page: '1',
+      size: '20',
+      entity_type: 'CNR',
+      journey_status: 'IN_TRANSIT',
+      start_time_utc: formatDateForCountApi(start, false),
+      end_time_utc: formatDateForCountApi(end, true),
+      journey_direction: 'outbound',
+      journey_stop_type: 'source',
+      'sort[sort_by]': 'created_at',
+      'sort[sort_by_order]': 'DESC',
+      branch_view: branchFteid,
+    })
+    MILESTONES_ORDER.forEach((m) => params.append('milestones[]', m))
+    ;['long_stoppage', 'route_deviation', 'eway_bill'].forEach((a) =>
+      params.append('active_alerts[]', a)
+    )
+    ;['delay_in_minutes', 'expected_arrival'].forEach((a) =>
+      params.append('active_analytics[]', a)
+    )
+  }
 
   try {
     const token = TokenManager.getAccessToken()
@@ -1275,7 +1325,7 @@ export const fetchJourneyCountForBranch = async (
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data: JourneyCountResponse = await res.json()
     return data?.success && data?.data?.milestone ? data : null
   } catch {
@@ -1327,7 +1377,7 @@ export const fetchJourneyCountForPlace = async (
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data: JourneyCountResponse = await res.json()
     return data?.success && data?.data?.milestone ? data : null
   } catch {
@@ -1379,7 +1429,7 @@ export const fetchJourneyCountForConsignee = async (
     if (userContext?.orgId) headers['X-FT-ORGID'] = userContext.orgId
     if (userContext?.userId) headers['X-FT-USERID'] = userContext.userId
     const url = buildFtTmsUrl(`${apiPath}?${params}`)
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' })
+    const res = await fetch(url, { method: 'GET', headers, credentials: resolveCredentials(url) })
     const data: JourneyCountResponse = await res.json()
     return data?.success && data?.data?.milestone ? data : null
   } catch {

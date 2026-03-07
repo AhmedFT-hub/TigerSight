@@ -12,6 +12,11 @@ import type { ExceptionItem, Severity, ExceptionCategory } from '../../data/exce
 import type { LiveVehicleLocation, JourneyTrackingDetails, PathPoint, JourneyAlert } from '../../data/liveVehicleService'
 import { HEATMAP_RANGES, ALERT_COLORS, TRUCK_COLORS, STOP_COLORS, ROUTE_COLORS } from '../../../../map/constants/ftDsColors'
 import type { DetentionEvent } from '../../../../map/layers/detentionLayers'
+import {
+  TooltipShell, StemTooltip, Badge, MetricPill, TTitle, TSub, TDim, TRow, TDivider, StatusDot,
+  AlertTriangleIcon, StopCircleIcon, ClockIcon, CheckIcon, ArrowInIcon, ArrowOutIcon,
+  formatAlertLabel, TOOLTIP_COLORS,
+} from './MapTooltips'
 import { useZoomLayerSwitch } from '../../../../map/hooks/useZoomLayerSwitch'
 
 interface ExceptionNetworkMapProps {
@@ -21,6 +26,7 @@ interface ExceptionNetworkMapProps {
   selectedVehicleId: string | null
   vehicleTrackingDetails?: JourneyTrackingDetails | null
   journeyPath?: PathPoint[]
+  rawGpsPings?: PathPoint[]
   onExceptionClick: (exception: ExceptionItem) => void
   onVehicleClick: (vehicle: LiveVehicleLocation) => void
   isLoading: boolean
@@ -369,6 +375,7 @@ export default function ExceptionNetworkMap({
   selectedVehicleId,
   vehicleTrackingDetails = null,
   journeyPath = [],
+  rawGpsPings = [],
   onExceptionClick,
   onVehicleClick,
   isLoading,
@@ -402,7 +409,8 @@ export default function ExceptionNetworkMap({
   const [alertTooltip, setAlertTooltip] = useState<{ x: number; y: number; alert: JourneyAlert; kind: 'stoppage' | 'deviation' | 'transit_delay' } | null>(null)
   const [showTooltips, setShowTooltips] = useState(true)
   const [use3dTruck, setUse3dTruck] = useState(true)
-  const [show3dBuildings, setShow3dBuildings] = useState(false)
+  const [show3dBuildings, setShow3dBuildings] = useState(true)
+  const [showPings, setShowPings] = useState(false)
   const [showMapControls, setShowMapControls] = useState(false)
   const MAP_STYLE = useMemo(() => buildMapStyle(isDark, show3dBuildings), [isDark, show3dBuildings])
   const mapControlsRef = useRef<HTMLDivElement>(null)
@@ -2181,8 +2189,25 @@ export default function ExceptionNetworkMap({
       // Stop labels removed — replaced by HTML floating tooltips below
     }
 
+    // ── GPS Pings layer — show raw GPS ping dots (not road-snapped) ──
+    if (showPings && hasSelection && rawGpsPings.length > 0) {
+      result.push(new ScatterplotLayer({
+        id: 'journey-pings',
+        data: rawGpsPings,
+        getPosition: (d: any) => [d.lng, d.lat],
+        getRadius: 4,
+        radiusMinPixels: 3,
+        radiusMaxPixels: 6,
+        getFillColor: [56, 189, 248, 200],
+        getLineColor: [255, 255, 255, 180],
+        lineWidthMinPixels: 1,
+        stroked: true,
+        pickable: false,
+      }))
+    }
+
     return result
-  }, [viewMode, activeCategoryFilter, exceptions, liveVehicles, showHeatmap, showVehicles, selectedExceptionId, selectedVehicleId, vehicleTrackingDetails, journeyPath, osrmPlannedRoute, hasSelection, onExceptionClick, onVehicleClick, routeCompleted, routeRemaining, routePlanned, isDeviation, detentionEvents, currentZoom, zoomShowHeatmap, zoomShowScatter, _pulseTick, isReplaying, replayProgress, replayVehicleProgress, replayTraceProgress, effectiveVehicleProgress, journeyAlerts, hoveredAlertId, onAlertHover, pathSegments, stoppageAlerts, triggeredReplayAlerts, triggeredReplayStops, tigerSightActive, use3dTruck])
+  }, [viewMode, activeCategoryFilter, exceptions, liveVehicles, showHeatmap, showVehicles, selectedExceptionId, selectedVehicleId, vehicleTrackingDetails, journeyPath, osrmPlannedRoute, hasSelection, onExceptionClick, onVehicleClick, routeCompleted, routeRemaining, routePlanned, isDeviation, detentionEvents, currentZoom, zoomShowHeatmap, zoomShowScatter, _pulseTick, isReplaying, replayProgress, replayVehicleProgress, replayTraceProgress, effectiveVehicleProgress, journeyAlerts, hoveredAlertId, onAlertHover, pathSegments, stoppageAlerts, triggeredReplayAlerts, triggeredReplayStops, tigerSightActive, use3dTruck, showPings, rawGpsPings])
 
   if (deferRender || !webglReady) {
     return (
@@ -2227,8 +2252,8 @@ export default function ExceptionNetworkMap({
         flexDirection: hasSelection && isReplaying ? 'column' : 'row',
         alignItems: hasSelection && isReplaying ? 'stretch' : 'center',
         flexWrap: 'nowrap',
-        overflowX: hasSelection && isReplaying ? undefined : 'auto',
-        overflowY: 'hidden',
+        overflowX: hasSelection ? undefined : 'auto',
+        overflowY: hasSelection ? undefined : 'hidden',
         maxWidth: hasSelection && isReplaying ? undefined : 'calc(100vw - 40px)',
         gap: hasSelection && isReplaying ? '8px' : '8px',
         transition: 'width 0.3s ease, padding 0.3s ease',
@@ -2386,6 +2411,62 @@ export default function ExceptionNetworkMap({
                   })}
                 </div>
               )}
+              {/* Inline gear for map controls */}
+              <div style={{ width: '1px', height: '22px', backgroundColor: 'var(--border)' }} />
+              <div ref={mapControlsRef} style={{ position: 'relative', flexShrink: 0 }}>
+                <button
+                  onClick={() => setShowMapControls(prev => !prev)}
+                  title="Map Controls"
+                  style={{
+                    width: 32, height: 32, borderRadius: '8px', border: '1px solid var(--border)',
+                    backgroundColor: showMapControls ? 'var(--input)' : 'var(--border)',
+                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={showMapControls ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform 0.2s', transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)' }}>
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+                  </svg>
+                </button>
+                {showMapControls && (
+                  <div style={{
+                    position: 'absolute', bottom: 40, right: 0,
+                    padding: '12px 14px', borderRadius: '12px',
+                    background: 'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))',
+                    backdropFilter: 'blur(20px) saturate(1.4)', WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)',
+                    minWidth: '180px', animation: 'exc-fade-up 0.15s ease-out',
+                  }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Tooltips</span>
+                      <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showTooltips ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Truck</span>
+                      <button onClick={() => setUse3dTruck(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: use3dTruck ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: use3dTruck ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Buildings</span>
+                      <button onClick={() => setShow3dBuildings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: show3dBuildings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: show3dBuildings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Pings</span>
+                      <button onClick={() => setShowPings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showPings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showPings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         ) : hasSelection ? (
@@ -2451,6 +2532,62 @@ export default function ExceptionNetworkMap({
                 </div>
               </>
             )}
+            {/* Inline gear for map controls */}
+            <div style={{ width: '1px', height: '22px', backgroundColor: 'var(--border)', flexShrink: 0 }} />
+            <div ref={mapControlsRef} style={{ position: 'relative', flexShrink: 0 }}>
+              <button
+                onClick={() => setShowMapControls(prev => !prev)}
+                title="Map Controls"
+                style={{
+                  width: 32, height: 32, borderRadius: '8px', border: '1px solid var(--border)',
+                  backgroundColor: showMapControls ? 'var(--input)' : 'var(--border)',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  transition: 'all 0.15s',
+                }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={showMapControls ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform 0.2s', transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)' }}>
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+                </svg>
+              </button>
+              {showMapControls && (
+                <div style={{
+                  position: 'absolute', bottom: 40, right: 0,
+                  padding: '12px 14px', borderRadius: '12px',
+                  background: 'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))',
+                  backdropFilter: 'blur(20px) saturate(1.4)', WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)',
+                  minWidth: '180px', animation: 'exc-fade-up 0.15s ease-out',
+                }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Tooltips</span>
+                    <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showTooltips ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Truck</span>
+                    <button onClick={() => setUse3dTruck(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: use3dTruck ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: use3dTruck ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Buildings</span>
+                    <button onClick={() => setShow3dBuildings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: show3dBuildings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: show3dBuildings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Pings</span>
+                    <button onClick={() => setShowPings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showPings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showPings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </>
         ) : (
           /* Default bar: severity + transit status legends */
@@ -2499,117 +2636,47 @@ export default function ExceptionNetworkMap({
         </div>
           </>
         )}
+
       </div>
 
-      {/* Glassmorphism hover tooltip */}
-      {showTooltips && tooltip && (
-        <div style={{
-          position: 'absolute',
-          left: Math.min(tooltip.x + 14, window.innerWidth - 280),
-          top: tooltip.y - 10,
-          padding: '12px 16px',
-          background: 'linear-gradient(135deg, rgba(15,23,42,0.88), rgba(30,41,59,0.85))',
-          backdropFilter: 'blur(20px) saturate(1.6)',
-          WebkitBackdropFilter: 'blur(20px) saturate(1.6)',
-          border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: '12px',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.04)',
-          pointerEvents: 'none',
-          zIndex: 20,
-          minWidth: '200px',
-          maxWidth: '260px',
-          animation: 'exc-fade-up 0.15s ease-out',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span style={{
-              width: '8px', height: '8px', borderRadius: '50%',
-              backgroundColor: `rgb(${SEVERITY_COLORS[tooltip.item.severity].slice(0, 3).join(',')})`,
-              boxShadow: `0 0 8px rgba(${SEVERITY_GLOW[tooltip.item.severity].join(',')},0.6)`,
-            }} />
-            <span style={{
-              fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
-              color: `rgb(${SEVERITY_COLORS[tooltip.item.severity].slice(0, 3).join(',')})`,
-            }}>
-              {tooltip.item.severity}
-            </span>
-          </div>
-          <div style={{ fontSize: '13px', fontWeight: 600, color: '#F1F5F9', lineHeight: 1.3, marginBottom: '6px' }}>
-            {tooltip.item.title}
-          </div>
-          <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>
-            <span>{tooltip.item.transporterName}</span>
-            <span>{tooltip.item.affectedJourneys} journeys</span>
-          </div>
-          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{
-              fontSize: '10px', fontWeight: 600, padding: '2px 8px', borderRadius: '6px',
-              backgroundColor: 'rgba(99,102,241,0.15)', color: '#A5B4FC',
-            }}>
-              {tooltip.item.durationMins} min
-            </span>
-            {tooltip.item.slaBreach && (
-              <span style={{
-                fontSize: '10px', fontWeight: 600, padding: '2px 8px', borderRadius: '6px',
-                backgroundColor: 'rgba(239,68,68,0.15)', color: '#FCA5A5',
-              }}>
-                SLA Breach
-              </span>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Exception hover tooltip */}
+      {showTooltips && tooltip && (() => {
+        const sevColor = `rgb(${SEVERITY_COLORS[tooltip.item.severity].slice(0, 3).join(',')})`
+        return (
+          <TooltipShell x={tooltip.x} y={tooltip.y} accentColor={sevColor} glowColor={sevColor} maxWidth={280} minWidth={210}>
+            <TRow gap={8} style={{ marginBottom: 6 }}>
+              <StatusDot color={sevColor} glow />
+              <Badge label={tooltip.item.severity} color={sevColor} size="xs" />
+            </TRow>
+            <TTitle style={{ marginBottom: 5 }}>{tooltip.item.title}</TTitle>
+            <TSub style={{ marginBottom: 8 }}>
+              {tooltip.item.transporterName} &middot; {tooltip.item.affectedJourneys} journeys
+            </TSub>
+            <TRow gap={6}>
+              <MetricPill icon={<ClockIcon size={9} color={TOOLTIP_COLORS.indigo} />} value={`${tooltip.item.durationMins} min`} color={TOOLTIP_COLORS.indigo} />
+              {tooltip.item.slaBreach && (
+                <Badge label="SLA Breach" color={TOOLTIP_COLORS.redMuted} bgAlpha={0.14} size="sm" />
+              )}
+            </TRow>
+          </TooltipShell>
+        )
+      })()}
 
       {/* Vehicle hover tooltip — only in all-vehicles view (no selection) */}
       {showTooltips && vehicleTooltip && !selectedVehicleId && !selectedExceptionId && (() => {
         const v = vehicleTooltip.item
         const sc = TRANSIT_STATUS_COLORS[v.journeyStatus] || TRANSIT_STATUS_DEFAULT
         const statusColor = `rgb(${sc[0]},${sc[1]},${sc[2]})`
-        const statusBg = `rgba(${sc[0]},${sc[1]},${sc[2]},0.12)`
         const statusLabel = (v.journeyStatus || 'UNKNOWN').replace(/_/g, ' ')
+        const slaColor = v.slaStatus === 'DELAYED' ? TOOLTIP_COLORS.red : TOOLTIP_COLORS.green
         return (
-          <div style={{
-            position: 'absolute',
-            left: Math.min(vehicleTooltip.x + 14, window.innerWidth - 300),
-            top: vehicleTooltip.y - 10,
-            padding: '14px 16px',
-            background: 'var(--popover)',
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
-            pointerEvents: 'none',
-            zIndex: 20,
-            minWidth: '220px',
-            maxWidth: '280px',
-            animation: 'exc-fade-up 0.15s ease-out',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-          }}>
-            {/* Vehicle Number */}
-            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--foreground)', lineHeight: 1.4 }}>
-              {v.vehicleNo || 'Unknown Vehicle'}
-            </span>
-
-            {/* SLA + Status */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{
-                fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px',
-                backgroundColor: v.slaStatus === 'DELAYED'
-                  ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)',
-                color: v.slaStatus === 'DELAYED' ? '#ef4444' : '#22c55e',
-                whiteSpace: 'nowrap', lineHeight: 1.4,
-              }}>
-                {v.slaStatus === 'DELAYED' ? 'Delayed' : 'On Time'}
-              </span>
-              <span style={{
-                fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px',
-                backgroundColor: statusBg, color: statusColor,
-                whiteSpace: 'nowrap', lineHeight: 1.4,
-              }}>
-                {statusLabel}
-              </span>
-            </div>
-          </div>
+          <TooltipShell x={vehicleTooltip.x} y={vehicleTooltip.y} maxWidth={280} minWidth={210}>
+            <TTitle style={{ marginBottom: 8 }}>{v.vehicleNo || 'Unknown Vehicle'}</TTitle>
+            <TRow gap={6}>
+              <Badge label={v.slaStatus === 'DELAYED' ? 'Delayed' : 'On Time'} color={slaColor} size="sm" bgAlpha={0.14} />
+              <Badge label={statusLabel} color={statusColor} size="sm" bgAlpha={0.12} uppercase={false} />
+            </TRow>
+          </TooltipShell>
         )
       })()}
 
@@ -2721,91 +2788,37 @@ export default function ExceptionNetworkMap({
       {showTooltips && isReplaying && triggeredReplayAlerts.length > 0 && (() => {
         try {
           const vp = new WebMercatorViewport({ width: window.innerWidth, height: window.innerHeight, ...viewState })
-          const STEM_HEIGHT = 40 // px distance tooltip floats above the dot
           return triggeredReplayAlerts.map((ra) => {
             const pos = ra.displayPos
             if (!pos) return null
             const [sx, sy] = vp.project([pos.lon, pos.lat])
             if (sx < -100 || sx > window.innerWidth + 100 || sy < -100 || sy > window.innerHeight + 100) return null
             const isStoppage = ra.alert_name === 'long_stoppage'
-            const alertLabel = ra.alert_name === 'long_stoppage' ? 'Long Stoppage'
-              : ra.alert_name === 'route_deviation' ? 'Route Deviation'
-              : ra.alert_name === 'transit_delay' ? 'Transit Delay'
-              : ra.alert_name === 'sta_breach' ? 'STA Breach'
-              : ra.alert_name === 'untracked' ? 'Untracked'
-              : ra.alert_name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
             return (
-              <div key={ra.alert_id} style={{ position: 'absolute', left: sx, top: sy - STEM_HEIGHT, zIndex: 18, pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}>
-                {/* Tooltip card */}
-                <div style={{
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  background: 'rgba(15,23,42,0.92)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(239,68,68,0.3)',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.4), 0 0 12px rgba(239,68,68,0.15)',
-                  maxWidth: '220px',
-                  whiteSpace: 'nowrap',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                    {isStoppage ? (
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2.5" strokeLinecap="round">
-                        <circle cx="12" cy="12" r="10" /><rect x="9" y="9" width="6" height="6" rx="1" />
-                      </svg>
-                    ) : (
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2.5" strokeLinecap="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                        <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
-                    )}
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#F87171' }}>{alertLabel}</span>
-                    {ra.alert_duration > 0 && (
-                      <span style={{
-                        fontSize: 9, fontWeight: 600, padding: '1px 5px', borderRadius: '4px',
-                        background: 'rgba(239,68,68,0.18)', color: '#F87171', marginLeft: 'auto',
-                      }}>
-                        {formatDur(ra.alert_duration)}
-                      </span>
-                    )}
-                  </div>
-                  {ra.alert_display_text && (
-                    <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', margin: '0 0 2px', lineHeight: 1.3, whiteSpace: 'normal' }}>
-                      {ra.alert_display_text}
-                    </p>
+              <StemTooltip key={ra.alert_id} screenX={sx} screenY={sy} stemHeight={44} accentColor={TOOLTIP_COLORS.red} glowColor={TOOLTIP_COLORS.red} zIndex={18}>
+                <TRow gap={6} style={{ marginBottom: 3 }}>
+                  {isStoppage ? <StopCircleIcon size={12} /> : <AlertTriangleIcon size={12} />}
+                  <span style={{ fontSize: 11, fontWeight: 700, color: TOOLTIP_COLORS.redMuted }}>{formatAlertLabel(ra.alert_name)}</span>
+                  {ra.alert_duration > 0 && (
+                    <MetricPill value={formatDur(ra.alert_duration)} color={TOOLTIP_COLORS.red} />
                   )}
-                  {ra.alert_start_location && (
-                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
-                      {ra.alert_start_location}
-                    </span>
-                  )}
-                </div>
-                {/* Vertical stem connecting tooltip to the dot on the path */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{
-                    width: 1.5, height: STEM_HEIGHT - 12,
-                    background: 'linear-gradient(to bottom, rgba(239,68,68,0.6), rgba(239,68,68,0.1))',
-                  }} />
-                  <div style={{
-                    width: 8, height: 8, borderRadius: '50%',
-                    background: '#EF4444',
-                    boxShadow: '0 0 8px rgba(239,68,68,0.6)',
-                  }} />
-                </div>
-              </div>
+                </TRow>
+                {ra.alert_display_text && (
+                  <TSub style={{ whiteSpace: 'normal', marginBottom: 2 }}>{ra.alert_display_text}</TSub>
+                )}
+                {ra.alert_start_location && <TDim>{ra.alert_start_location}</TDim>}
+              </StemTooltip>
             )
           })
         } catch { return null }
       })()}
 
       {/* Stop floating tooltips — origin, via, destination with ETA & delay */}
-      {/* During replay: only show stops the vehicle has reached */}
       {showTooltips && hasSelection && vehicleTrackingDetails && vehicleTrackingDetails.stops.length > 0 && !(isReplaying && replayVehicleProgress <= 0) && (() => {
         try {
           const vp = new WebMercatorViewport({ width: window.innerWidth, height: window.innerHeight, ...viewState })
-          const STOP_STEM = 40
-          const stopColorMap: Record<string, string> = {
-            origin: 'rgba(0,153,77,', destination: 'rgba(221,106,0,', via: 'rgba(56,189,248,',
+          const stopAccentMap: Record<string, string> = {
+            origin: TOOLTIP_COLORS.greenDark, destination: TOOLTIP_COLORS.amber, via: TOOLTIP_COLORS.blue,
           }
           const stopLabelMap: Record<string, string> = {
             origin: 'Origin', destination: 'Destination', via: 'Via Stop',
@@ -2832,12 +2845,11 @@ export default function ExceptionNetworkMap({
           return vehicleTrackingDetails.stops.map((stop, idx) => {
             if (!stop.point || (!stop.point.lat && !stop.point.lon)) return null
             if (stop.point.lat === 0 && stop.point.lon === 0) return null
-            // During replay, only show stops the vehicle has reached
             if (isReplaying && !triggeredReplayStops.has(idx)) return null
             const [sx, sy] = vp.project([stop.point.lon, stop.point.lat])
             if (sx < -100 || sx > window.innerWidth + 100 || sy < -100 || sy > window.innerHeight + 100) return null
             const t = stop.journey_stop_type
-            const accent = stopColorMap[t] || stopColorMap.via
+            const accent = stopAccentMap[t] || TOOLTIP_COLORS.blue
             const label = stopLabelMap[t] || 'Stop'
             const name = stop.display_name || stop.branch_name || stop.branch_address_label || ''
             const eta = fmtDt(stop.ETA)
@@ -2845,220 +2857,110 @@ export default function ExceptionNetworkMap({
             const gateIn = fmtDt(stop.gate_in)
             const gateOut = fmtDt(stop.gate_out)
             const { delayed, delayText } = computeDelay(stop.ETA, stop.sta)
+            const stemColor = delayed ? TOOLTIP_COLORS.red : accent
             return (
-              <div key={`stop-tt-${idx}`} style={{ position: 'absolute', left: sx, top: sy - STOP_STEM, zIndex: 16, pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}>
-                <div style={{
-                  padding: '7px 11px',
-                  borderRadius: '8px',
-                  background: 'rgba(15,23,42,0.92)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  border: delayed ? '1px solid rgba(239,68,68,0.35)' : `1px solid ${accent}0.3)`,
-                  boxShadow: delayed
-                    ? '0 4px 16px rgba(0,0,0,0.35), 0 0 8px rgba(239,68,68,0.12)'
-                    : `0 4px 16px rgba(0,0,0,0.35), 0 0 8px ${accent}0.1)`,
-                  maxWidth: '240px',
-                  whiteSpace: 'nowrap',
-                }}>
-                  {/* Header row: badge + achieved/active + delay pill */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
-                    <span style={{
-                      fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: '3px', textTransform: 'uppercase', letterSpacing: '0.5px',
-                      background: `${accent}0.15)`, color: `${accent}0.9)`,
-                    }}>{label}</span>
-                    {stop.is_achieved && (
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(52,211,153,0.8)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    )}
-                    {stop.is_active_stop && (
-                      <span style={{ fontSize: 8, fontWeight: 600, padding: '1px 4px', borderRadius: '3px', background: 'rgba(56,189,248,0.15)', color: 'rgba(56,189,248,0.9)' }}>ACTIVE</span>
-                    )}
-                    {delayed && delayText && (
-                      <span style={{
-                        fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: '3px', marginLeft: 'auto',
-                        background: 'rgba(239,68,68,0.15)', color: '#F87171',
-                      }}>DELAYED {delayText}</span>
-                    )}
-                  </div>
-                  {/* Stop name */}
-                  {name && (
-                    <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', margin: '0 0 2px', lineHeight: 1.3, whiteSpace: 'normal', maxWidth: '220px' }}>{name}</p>
+              <StemTooltip key={`stop-tt-${idx}`} screenX={sx} screenY={sy} stemHeight={44} accentColor={stemColor} glowColor={delayed ? TOOLTIP_COLORS.red : undefined} zIndex={16}>
+                {/* Header: type badge + status indicators + delay */}
+                <TRow gap={5} style={{ marginBottom: 4 }}>
+                  <Badge label={label} color={accent} size="xs" />
+                  {stop.is_achieved && <CheckIcon />}
+                  {stop.is_active_stop && <Badge label="ACTIVE" color={TOOLTIP_COLORS.blue} size="xs" pulse />}
+                  {delayed && delayText && (
+                    <Badge label={`DELAYED ${delayText}`} color={TOOLTIP_COLORS.redMuted} size="xs" style={{ marginLeft: 'auto' }} />
                   )}
-                  {/* Completed stop: entry, exit, time spent */}
-                  {stop.is_achieved && (gateIn || gateOut) && (() => {
-                    let timeSpent: string | null = null
-                    if (stop.gate_in && stop.gate_out) {
-                      try {
-                        const diffMin = Math.round((new Date(stop.gate_out).getTime() - new Date(stop.gate_in).getTime()) / 60000)
-                        if (diffMin > 0) {
-                          const h = Math.floor(diffMin / 60)
-                          const m = diffMin % 60
-                          timeSpent = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`
-                        }
-                      } catch { /* ignore */ }
-                    }
-                    return (
-                      <div style={{ marginTop: 3, fontSize: 9, lineHeight: 1.5 }}>
+                </TRow>
+                {/* Stop name */}
+                {name && <TSub style={{ whiteSpace: 'normal', maxWidth: 220, marginBottom: 2 }}>{name}</TSub>}
+                {/* Completed stop: entry, exit, time spent */}
+                {stop.is_achieved && (gateIn || gateOut) && (() => {
+                  let timeSpent: string | null = null
+                  if (stop.gate_in && stop.gate_out) {
+                    try {
+                      const diffMin = Math.round((new Date(stop.gate_out).getTime() - new Date(stop.gate_in).getTime()) / 60000)
+                      if (diffMin > 0) {
+                        const h = Math.floor(diffMin / 60)
+                        const m = diffMin % 60
+                        timeSpent = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`
+                      }
+                    } catch { /* ignore */ }
+                  }
+                  return (
+                    <>
+                      <TDivider />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                         {gateIn && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(52,211,153,0.7)" strokeWidth="2.5" strokeLinecap="round">
-                              <polyline points="15 3 21 3 21 9" /><line x1="21" y1="3" x2="14" y2="10" /><path d="M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5" />
-                            </svg>
-                            <span style={{ color: 'rgba(52,211,153,0.7)' }}>Entry: {gateIn}</span>
-                          </div>
+                          <TRow gap={4}>
+                            <ArrowInIcon />
+                            <TDim style={{ color: 'rgba(52,211,153,0.7)' }}>Entry: {gateIn}</TDim>
+                          </TRow>
                         )}
                         {gateOut && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(239,68,68,0.6)" strokeWidth="2.5" strokeLinecap="round">
-                              <polyline points="9 21 3 21 3 15" /><line x1="3" y1="21" x2="10" y2="14" /><path d="M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5" />
-                            </svg>
-                            <span style={{ color: 'rgba(239,68,68,0.6)' }}>Exit: {gateOut}</span>
-                          </div>
+                          <TRow gap={4}>
+                            <ArrowOutIcon />
+                            <TDim style={{ color: 'rgba(239,68,68,0.6)' }}>Exit: {gateOut}</TDim>
+                          </TRow>
                         )}
                         {timeSpent && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
-                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="2.5" strokeLinecap="round">
-                              <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-                            </svg>
-                            <span style={{ color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>Time spent: {timeSpent}</span>
-                          </div>
+                          <TRow gap={4}>
+                            <ClockIcon color="rgba(255,255,255,0.45)" size={9} />
+                            <TDim style={{ fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>Time spent: {timeSpent}</TDim>
+                          </TRow>
                         )}
                       </div>
-                    )
-                  })()}
-                  {/* ETA row — show for all non-achieved stops */}
-                  {!stop.is_achieved && eta && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={delayed ? '#F87171' : 'rgba(255,255,255,0.5)'} strokeWidth="2.5" strokeLinecap="round">
-                        <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-                      </svg>
-                      <span style={{ fontSize: 10, fontWeight: 600, color: delayed ? '#F87171' : 'rgba(255,255,255,0.7)' }}>ETA: {eta}</span>
-                    </div>
-                  )}
-                  {/* STA row */}
-                  {sta && (
-                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', display: 'block', marginTop: 1 }}>STA: {sta}</span>
-                  )}
-                </div>
-                {/* Stem */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{
-                    width: 1.5, height: STOP_STEM - 10,
-                    background: delayed
-                      ? 'linear-gradient(to bottom, rgba(239,68,68,0.5), rgba(239,68,68,0.1))'
-                      : `linear-gradient(to bottom, ${accent}0.5), ${accent}0.1))`,
-                  }} />
-                  <div style={{
-                    width: 7, height: 7, borderRadius: '50%',
-                    background: delayed ? 'rgba(239,68,68,0.8)' : `${accent}0.8)`,
-                    boxShadow: delayed ? '0 0 6px rgba(239,68,68,0.4)' : `0 0 6px ${accent}0.4)`,
-                  }} />
-                </div>
-              </div>
+                    </>
+                  )
+                })()}
+                {/* ETA row */}
+                {!stop.is_achieved && eta && (
+                  <TRow gap={4} style={{ marginTop: 3 }}>
+                    <ClockIcon color={delayed ? TOOLTIP_COLORS.redMuted : 'rgba(255,255,255,0.5)'} />
+                    <span style={{ fontSize: 10, fontWeight: 600, color: delayed ? TOOLTIP_COLORS.redMuted : 'rgba(255,255,255,0.7)' }}>ETA: {eta}</span>
+                  </TRow>
+                )}
+                {/* STA row */}
+                {sta && <TDim style={{ display: 'block', marginTop: 2 }}>STA: {sta}</TDim>}
+              </StemTooltip>
             )
           })
         } catch { return null }
       })()}
 
-      {/* ── TigerSight orange alert tooltips — all alerts shown simultaneously ── */}
+      {/* TigerSight orange alert tooltips — all alerts shown simultaneously */}
       {showTooltips && tigerSightActive && journeyAlerts.length > 0 && (() => {
         try {
           const vp = new WebMercatorViewport({ width: window.innerWidth, height: window.innerHeight, ...viewState })
-          const TS_STEM = 44
           return journeyAlerts.map((alert) => {
             const pos = alert.alert_start_position
             if (!pos) return null
             const [sx, sy] = vp.project([pos.lon, pos.lat])
             if (sx < -100 || sx > window.innerWidth + 100 || sy < -100 || sy > window.innerHeight + 100) return null
             const isStoppage = alert.alert_name === 'long_stoppage'
-            const alertLabel = alert.alert_name === 'long_stoppage' ? 'Long Stoppage'
-              : alert.alert_name === 'route_deviation' ? 'Route Deviation'
-              : alert.alert_name === 'transit_delay' ? 'Transit Delay'
-              : alert.alert_name === 'sta_breach' ? 'STA Breach'
-              : alert.alert_name === 'untracked' ? 'Untracked'
-              : alert.alert_name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
             const isHighlighted = alert.alert_id === hoveredAlertId
             return (
-              <div key={`ts-alert-${alert.alert_id}`} style={{
-                position: 'absolute', left: sx, top: sy - TS_STEM, zIndex: 19, pointerEvents: 'none',
-                transform: 'translate(-50%, -100%)',
-                transition: 'transform 0.3s ease, filter 0.3s ease',
-                filter: isHighlighted ? 'brightness(1.2)' : 'none',
-              }}>
-                <div style={{
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  background: 'rgba(15,23,42,0.92)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  border: `1px solid rgba(254,142,17,${isHighlighted ? '0.6' : '0.3'})`,
-                  boxShadow: isHighlighted
-                    ? '0 4px 20px rgba(0,0,0,0.4), 0 0 16px rgba(254,142,17,0.3)'
-                    : '0 4px 20px rgba(0,0,0,0.4), 0 0 12px rgba(254,142,17,0.1)',
-                  maxWidth: '220px',
-                  whiteSpace: 'nowrap',
-                  transition: 'border-color 0.3s, box-shadow 0.3s',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                    {isStoppage ? (
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FE8E11" strokeWidth="2.5" strokeLinecap="round">
-                        <circle cx="12" cy="12" r="10" /><rect x="9" y="9" width="6" height="6" rx="1" />
-                      </svg>
-                    ) : (
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FE8E11" strokeWidth="2.5" strokeLinecap="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                        <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
-                    )}
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#FE8E11' }}>{alertLabel}</span>
-                    {alert.alert_duration > 0 && (
-                      <span style={{
-                        fontSize: 9, fontWeight: 600, padding: '1px 5px', borderRadius: '4px',
-                        background: 'rgba(254,142,17,0.18)', color: '#FE8E11', marginLeft: 'auto',
-                      }}>
-                        {formatDur(alert.alert_duration)}
-                      </span>
-                    )}
-                  </div>
-                  {alert.alert_display_text && (
-                    <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', margin: '0 0 2px', lineHeight: 1.3, whiteSpace: 'normal' }}>
-                      {alert.alert_display_text}
-                    </p>
+              <StemTooltip key={`ts-alert-${alert.alert_id}`} screenX={sx} screenY={sy} stemHeight={48} accentColor={TOOLTIP_COLORS.orange} glowColor={TOOLTIP_COLORS.orange} zIndex={19} highlighted={isHighlighted}>
+                <TRow gap={6} style={{ marginBottom: 3 }}>
+                  {isStoppage ? <StopCircleIcon color={TOOLTIP_COLORS.orange} size={12} /> : <AlertTriangleIcon color={TOOLTIP_COLORS.orange} size={12} />}
+                  <span style={{ fontSize: 11, fontWeight: 700, color: TOOLTIP_COLORS.orange }}>{formatAlertLabel(alert.alert_name)}</span>
+                  {alert.alert_duration > 0 && (
+                    <MetricPill value={formatDur(alert.alert_duration)} color={TOOLTIP_COLORS.orange} />
                   )}
-                  {alert.alert_start_location && (
-                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
-                      {alert.alert_start_location}
-                    </span>
-                  )}
-                </div>
-                {/* Stem + dot */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{
-                    width: 1.5, height: TS_STEM - 12,
-                    background: `linear-gradient(to bottom, rgba(254,142,17,${isHighlighted ? '0.8' : '0.5'}), rgba(254,142,17,0.1))`,
-                    transition: 'background 0.3s',
-                  }} />
-                  <div style={{
-                    width: isHighlighted ? 10 : 8, height: isHighlighted ? 10 : 8, borderRadius: '50%',
-                    background: '#FE8E11',
-                    boxShadow: `0 0 ${isHighlighted ? '12' : '8'}px rgba(254,142,17,0.6)`,
-                    transition: 'width 0.3s, height 0.3s, box-shadow 0.3s',
-                  }} />
-                </div>
-              </div>
+                </TRow>
+                {alert.alert_display_text && (
+                  <TSub style={{ whiteSpace: 'normal', marginBottom: 2 }}>{alert.alert_display_text}</TSub>
+                )}
+                {alert.alert_start_location && <TDim>{alert.alert_start_location}</TDim>}
+              </StemTooltip>
             )
           })
         } catch { return null }
       })()}
 
-      {/* ── TigerSight orange stop tooltips — origin, via, destination ── */}
+      {/* TigerSight orange stop tooltips — origin, via, destination */}
       {showTooltips && tigerSightActive && vehicleTrackingDetails && vehicleTrackingDetails.stops.length > 0 && (() => {
         try {
           const vp = new WebMercatorViewport({ width: window.innerWidth, height: window.innerHeight, ...viewState })
-          const TS_STOP_STEM = 40
           const tsStopColor: Record<string, string> = {
-            origin: '#22C55E', destination: '#DD6A00', via: '#38BDF8',
+            origin: TOOLTIP_COLORS.green, destination: TOOLTIP_COLORS.amber, via: TOOLTIP_COLORS.blue,
           }
           const tsStopLabel: Record<string, string> = {
             origin: 'Origin', destination: 'Destination', via: 'Via Stop',
@@ -3071,40 +2973,15 @@ export default function ExceptionNetworkMap({
             const t = stop.journey_stop_type
             const label = tsStopLabel[t] || 'Stop'
             const name = stop.display_name || stop.branch_name || stop.branch_address_label || ''
-            const accentColor = tsStopColor[t] || '#FE8E11'
+            const accent = tsStopColor[t] || TOOLTIP_COLORS.orange
             return (
-              <div key={`ts-stop-${idx}`} style={{ position: 'absolute', left: sx, top: sy - TS_STOP_STEM, zIndex: 17, pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}>
-                <div style={{
-                  padding: '6px 10px',
-                  borderRadius: '8px',
-                  background: 'rgba(15,23,42,0.92)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(254,142,17,0.25)',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.35), 0 0 8px rgba(254,142,17,0.08)',
-                  maxWidth: '200px',
-                  whiteSpace: 'nowrap',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 2 }}>
-                    <span style={{
-                      fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: '3px', textTransform: 'uppercase', letterSpacing: '0.5px',
-                      background: 'rgba(254,142,17,0.15)', color: '#FE8E11',
-                    }}>{label}</span>
-                    {stop.is_achieved && (
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={accentColor} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    )}
-                  </div>
-                  {name && (
-                    <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', margin: 0, lineHeight: 1.3, whiteSpace: 'normal', maxWidth: '180px' }}>{name}</p>
-                  )}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{ width: 1.5, height: TS_STOP_STEM - 10, background: 'linear-gradient(to bottom, rgba(254,142,17,0.4), rgba(254,142,17,0.1))' }} />
-                  <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#FE8E11', boxShadow: '0 0 6px rgba(254,142,17,0.4)' }} />
-                </div>
-              </div>
+              <StemTooltip key={`ts-stop-${idx}`} screenX={sx} screenY={sy} stemHeight={42} accentColor={TOOLTIP_COLORS.orange} zIndex={17} maxWidth={210}>
+                <TRow gap={5} style={{ marginBottom: 3 }}>
+                  <Badge label={label} color={accent} size="xs" />
+                  {stop.is_achieved && <CheckIcon color={accent} />}
+                </TRow>
+                {name && <TSub style={{ whiteSpace: 'normal', maxWidth: 180 }}>{name}</TSub>}
+              </StemTooltip>
             )
           })
         } catch { return null }
@@ -3112,163 +2989,27 @@ export default function ExceptionNetworkMap({
 
       {/* Alert tooltip — appears on hover over geofence or deviation segment */}
       {showTooltips && alertTooltip && !isReplaying && (
-        <div style={{
-          position: 'absolute',
-          left: alertTooltip.x + 12,
-          top: alertTooltip.y - 8,
-          zIndex: 20,
-          pointerEvents: 'none',
-          maxWidth: '280px',
-          padding: '12px 14px',
-          borderRadius: '12px',
-          background: 'rgba(15,23,42,0.92)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          border: '1px solid rgba(239,68,68,0.25)',
-          borderLeft: '3px solid #EF4444',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            {alertTooltip.kind === 'stoppage' ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round">
-                <circle cx="12" cy="12" r="10" /><rect x="9" y="9" width="6" height="6" rx="1" />
-              </svg>
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round">
-                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-            )}
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#EF4444' }}>
+        <TooltipShell x={alertTooltip.x} y={alertTooltip.y} accentColor={TOOLTIP_COLORS.red} glowColor={TOOLTIP_COLORS.red} maxWidth={290} borderLeft>
+          <TRow gap={8} style={{ marginBottom: 6 }}>
+            {alertTooltip.kind === 'stoppage' ? <StopCircleIcon size={14} /> : <AlertTriangleIcon size={14} />}
+            <TTitle style={{ color: TOOLTIP_COLORS.red }}>
               {alertTooltip.kind === 'stoppage' ? 'Long Stoppage' : alertTooltip.kind === 'transit_delay' ? 'Transit Delay' : 'Route Deviation'}
-            </span>
-          </div>
+            </TTitle>
+          </TRow>
           {alertTooltip.alert.alert_display_text && (
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', margin: '0 0 6px', lineHeight: 1.4 }}>
-              {alertTooltip.alert.alert_display_text}
-            </p>
+            <TSub style={{ marginBottom: 6 }}>{alertTooltip.alert.alert_display_text}</TSub>
           )}
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <TRow gap={8}>
             {alertTooltip.alert.alert_duration > 0 && (
-              <span style={{
-                fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: '6px',
-                background: 'rgba(239,68,68,0.15)', color: '#F87171',
-              }}>
-                {formatDur(alertTooltip.alert.alert_duration)}
-              </span>
+              <MetricPill icon={<ClockIcon size={9} color={TOOLTIP_COLORS.redMuted} />} value={formatDur(alertTooltip.alert.alert_duration)} color={TOOLTIP_COLORS.red} />
             )}
             {alertTooltip.alert.alert_start_location && (
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
-                {alertTooltip.alert.alert_start_location}
-              </span>
+              <TDim>{alertTooltip.alert.alert_start_location}</TDim>
             )}
-          </div>
-        </div>
+          </TRow>
+        </TooltipShell>
       )}
 
-      {/* ── Floating map controls panel — bottom-right gear button + dropdown ── */}
-      <div ref={mapControlsRef} style={{ position: 'absolute', right: 20, bottom: 20, zIndex: 15 }}>
-        {/* Gear button */}
-        <button
-          onClick={() => setShowMapControls(prev => !prev)}
-          style={{
-            width: 36, height: 36, borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)',
-            background: 'linear-gradient(135deg, rgba(15,23,42,0.85), rgba(30,41,59,0.8))',
-            backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'transform 0.2s, border-color 0.2s',
-            transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)',
-            borderColor: showMapControls ? 'rgba(56,189,248,0.4)' : 'rgba(255,255,255,0.12)',
-          }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
-          </svg>
-        </button>
-
-        {/* Dropdown panel */}
-        {showMapControls && (
-          <div style={{
-            position: 'absolute', bottom: 44, right: 0,
-            padding: '12px 14px', borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))',
-            backdropFilter: 'blur(20px) saturate(1.4)', WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)',
-            minWidth: '180px',
-            animation: 'exc-fade-up 0.15s ease-out',
-          }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-              Map Controls
-            </div>
-
-            {/* Toggle: Show Tooltips */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Tooltips</span>
-              <button
-                onClick={() => setShowTooltips(prev => !prev)}
-                style={{
-                  width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: showTooltips ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)',
-                  position: 'relative', transition: 'background 0.2s',
-                }}
-              >
-                <div style={{
-                  width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                  position: 'absolute', top: 2,
-                  left: showTooltips ? 18 : 2,
-                  transition: 'left 0.2s',
-                  boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                }} />
-              </button>
-            </div>
-
-            {/* Toggle: 3D Truck */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Truck</span>
-              <button
-                onClick={() => setUse3dTruck(prev => !prev)}
-                style={{
-                  width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: use3dTruck ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)',
-                  position: 'relative', transition: 'background 0.2s',
-                }}
-              >
-                <div style={{
-                  width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                  position: 'absolute', top: 2,
-                  left: use3dTruck ? 18 : 2,
-                  transition: 'left 0.2s',
-                  boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                }} />
-              </button>
-            </div>
-
-            {/* Toggle: 3D Buildings */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Buildings</span>
-              <button
-                onClick={() => setShow3dBuildings(prev => !prev)}
-                style={{
-                  width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: show3dBuildings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)',
-                  position: 'relative', transition: 'background 0.2s',
-                }}
-              >
-                <div style={{
-                  width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                  position: 'absolute', top: 2,
-                  left: show3dBuildings ? 18 : 2,
-                  transition: 'left 0.2s',
-                  boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                }} />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   )
 }
