@@ -9,7 +9,8 @@ import type { Plant, Consignee } from './mockData'
 import { generateRecommendations } from './scoringModel'
 import type { Recommendation } from './types'
 import AnalysisOverlay, { ResetOverlay } from './AnalysisOverlay'
-import { getNetworkMaster, refreshNetworkMaster } from './networkDataService'
+import { getNetworkMaster, refreshNetworkMaster, hasCachedMaster, type LoadingProgress } from './networkDataService'
+import NetworkOnboarding from './NetworkOnboarding'
 
 // ── Design Tokens ──
 const C = {
@@ -107,10 +108,14 @@ export default function NetworkOptimizer() {
   const [LANES, setLANES] = useState(MOCK_LANES)
   const [isRealData, setIsRealData] = useState(false)
   const [dataLoading, setDataLoading] = useState(true)
+  const [showOnboarding, setShowOnboarding] = useState(() => !hasCachedMaster())
+  const [loadingProgress, setLoadingProgress] = useState<LoadingProgress | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    getNetworkMaster().then(master => {
+    getNetworkMaster((progress) => {
+      if (!cancelled) setLoadingProgress(progress)
+    }).then(master => {
       if (cancelled) return
       setPLANTS(master.plants)
       setCONSIGNEES(master.consignees)
@@ -434,6 +439,11 @@ export default function NetworkOptimizer() {
     <div ref={containerRef} style={{ position: 'relative', width: '100%', height: 'calc(100vh - 140px)', minHeight: '500px', background: C.bg, fontFamily: FONT_B, color: C.text, overflow: 'hidden' }}>
       <style>{CSS}</style>
 
+      {/* ═══ ONBOARDING SCREEN (first-time data collection) ═══ */}
+      {showOnboarding && dataLoading && (
+        <NetworkOnboarding progress={loadingProgress} onComplete={() => setShowOnboarding(false)} />
+      )}
+
       {/* ═══ MAIN MAP (bottom layer — shows optimized in split mode, appropriate layers in other modes) ═══ */}
       <DeckGL viewState={viewState} onViewStateChange={handleViewStateChange} controller={true} layers={mainLayers} style={{ position: 'absolute', inset: 0 }} glOptions={GL_OPTS}
         onClick={(info: any) => { if (!info.object && mode !== 'split') setClickInfo(null) }}>
@@ -520,7 +530,7 @@ export default function NetworkOptimizer() {
           <div style={{ position: 'absolute', top: 20, left: 20, zIndex: 10, ...GLASS, borderRadius: 12, padding: '18px 22px', minWidth: 220, animation: 'fade-in 0.6s ease-out' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div style={{ fontFamily: FONT_D, fontSize: 11, fontWeight: 700, color: C.muted, letterSpacing: '0.18em', textTransform: 'uppercase' }}>CURRENT NETWORK</div>
-              <button type="button" onClick={() => { setDataLoading(true); refreshNetworkMaster().then(m => { setPLANTS(m.plants); setCONSIGNEES(m.consignees); setLANES(m.lanes); setIsRealData(m.isReal); setDataLoading(false) }).catch(() => setDataLoading(false)) }} title="Refresh network data from API" style={{ background: 'transparent', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: '2px 4px', opacity: dataLoading ? 0.3 : 0.7 }} disabled={dataLoading}>↻</button>
+              <button type="button" onClick={() => { setDataLoading(true); setShowOnboarding(true); setLoadingProgress(null); refreshNetworkMaster((p) => setLoadingProgress(p)).then(m => { setPLANTS(m.plants); setCONSIGNEES(m.consignees); setLANES(m.lanes); setIsRealData(m.isReal); setDataLoading(false) }).catch(() => setDataLoading(false)) }} title="Refresh network data from API" style={{ background: 'transparent', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13, padding: '2px 4px', opacity: dataLoading ? 0.3 : 0.7 }} disabled={dataLoading}>↻</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: isRealData ? C.success : C.warning, boxShadow: `0 0 6px ${isRealData ? C.success : C.warning}60` }} />

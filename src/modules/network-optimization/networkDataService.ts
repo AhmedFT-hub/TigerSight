@@ -76,7 +76,9 @@ function destKey(to: JourneyFromTo): string {
  * Fetch all closed journeys from the search API, paginating until done.
  * Returns raw journey items with from/to data.
  */
-async function fetchAllClosedJourneys(): Promise<JourneyItem[]> {
+async function fetchAllClosedJourneys(
+  onPageFetched?: (page: number, totalSoFar: number) => void
+): Promise<JourneyItem[]> {
   const allJourneys: JourneyItem[] = []
   const pageSize = 200
   let page = 1
@@ -114,6 +116,7 @@ async function fetchAllClosedJourneys(): Promise<JourneyItem[]> {
 
       allJourneys.push(...journeyData)
       console.log(`[NetworkData] Page ${page}: ${journeyData.length} journeys (total: ${allJourneys.length})`)
+      onPageFetched?.(page, allJourneys.length)
 
       // Stop if we got fewer than pageSize (last page)
       if (journeyData.length < pageSize) {
@@ -336,27 +339,61 @@ export interface NetworkMaster {
   isReal: boolean // true if from API, false if using mock fallback
 }
 
+export type LoadingPhase = 'checking-cache' | 'fetching' | 'processing' | 'optimizing' | 'done'
+export interface LoadingProgress {
+  phase: LoadingPhase
+  journeysFetched: number
+  currentPage: number
+  plantsFound?: number
+  consigneesFound?: number
+  lanesFound?: number
+}
+
+/** Check if a valid cached master exists (without loading it) */
+export function hasCachedMaster(): boolean {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (!raw) return false
+    const cached: CachedMaster = JSON.parse(raw)
+    return Date.now() - cached.fetchedAt <= CACHE_TTL_MS
+  } catch { return false }
+}
+
 /**
  * Get the network master data. Tries:
  * 1. localStorage cache (if not expired)
  * 2. Fetch from API → process → cache
  * 3. Fall back to mock data
  */
-export async function getNetworkMaster(): Promise<NetworkMaster> {
+export async function getNetworkMaster(
+  onProgress?: (progress: LoadingProgress) => void
+): Promise<NetworkMaster> {
+  onProgress?.({ phase: 'checking-cache', journeysFetched: 0, currentPage: 0 })
+
   // 1. Check cache
   const cached = loadCachedMaster()
   if (cached) {
+    onProgress?.({ phase: 'done', journeysFetched: 0, currentPage: 0, plantsFound: cached.plants.length, consigneesFound: cached.consignees.length, lanesFound: cached.lanes.length })
     return { plants: cached.plants, consignees: cached.consignees, lanes: cached.lanes, isReal: true }
   }
 
   // 2. Fetch from API
   try {
-    const journeys = await fetchAllClosedJourneys()
+    onProgress?.({ phase: 'fetching', journeysFetched: 0, currentPage: 1 })
+    const journeys = await fetchAllClosedJourneys((page, total) => {
+      onProgress?.({ phase: 'fetching', journeysFetched: total, currentPage: page })
+    })
+
     if (journeys.length > 0) {
+      onProgress?.({ phase: 'processing', journeysFetched: journeys.length, currentPage: 0 })
       const { plants, consignees, lanes } = processJourneys(journeys)
+
+      onProgress?.({ phase: 'optimizing', journeysFetched: journeys.length, currentPage: 0, plantsFound: plants.length, consigneesFound: consignees.length, lanesFound: lanes.length })
+
       // Only use real data if we got meaningful results
       if (plants.length >= 1 && consignees.length >= 2 && lanes.length >= 2) {
         saveMaster(plants, consignees, lanes)
+        onProgress?.({ phase: 'done', journeysFetched: journeys.length, currentPage: 0, plantsFound: plants.length, consigneesFound: consignees.length, lanesFound: lanes.length })
         return { plants, consignees, lanes, isReal: true }
       }
       console.warn(`[NetworkData] Insufficient data (${plants.length} plants, ${consignees.length} consignees), falling back to mock`)
@@ -367,11 +404,14 @@ export async function getNetworkMaster(): Promise<NetworkMaster> {
 
   // 3. Fallback to mock data
   const { PLANTS, CONSIGNEES, LANES } = await import('./mockData')
+  onProgress?.({ phase: 'done', journeysFetched: 0, currentPage: 0, plantsFound: PLANTS.length, consigneesFound: CONSIGNEES.length, lanesFound: LANES.length })
   return { plants: PLANTS, consignees: CONSIGNEES, lanes: LANES, isReal: false }
 }
 
 /** Force refresh the cached master by re-fetching from the API */
-export async function refreshNetworkMaster(): Promise<NetworkMaster> {
+export async function refreshNetworkMaster(
+  onProgress?: (progress: LoadingProgress) => void
+): Promise<NetworkMaster> {
   localStorage.removeItem(CACHE_KEY)
-  return getNetworkMaster()
+  return getNetworkMaster(onProgress)
 }
