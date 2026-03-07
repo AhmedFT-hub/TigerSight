@@ -351,9 +351,13 @@ export default function ExceptionCommandConsole() {
 
   // Delay bucket filtering: try client-side first, fall back to server-side API re-fetch
   useEffect(() => {
+    const isLastMile = activeStatusTab === 'Last Mile'
+
     if (!activeDelayBucket) {
-      // No filter — restore full cached list
-      if (allVehiclesCache.length > 0) {
+      // No bucket filter — if Last Mile is active, restore last-mile vehicles; otherwise restore full cache
+      if (isLastMile) {
+        setLiveVehicles(lastMileVehicles)
+      } else if (allVehiclesCache.length > 0) {
         setLiveVehicles(allVehiclesCache)
       }
       setIsDelayFiltering(false)
@@ -375,6 +379,19 @@ export default function ExceptionCommandConsole() {
       maxMins = parseInt(rangeMatch[2]) * 60
     }
 
+    // Last Mile: always filter client-side from the proximity-filtered set
+    if (isLastMile) {
+      const filtered = lastMileVehicles.filter(v => {
+        const d = v.delayMinutes
+        if (d == null) return false
+        return d >= minMins && d < maxMins
+      })
+      console.log(`[DelayBucket] Last Mile client-side filter ${bucketCfg.label}: ${filtered.length}/${lastMileVehicles.length} vehicles`)
+      setLiveVehicles(filtered)
+      setIsDelayFiltering(false)
+      return
+    }
+
     // Check if we have client-side delay data available
     const source = allVehiclesCache.length > 0 ? allVehiclesCache : liveVehicles
     const vehiclesWithDelay = source.filter(v => v.delayMinutes != null && v.delayMinutes > 0)
@@ -391,7 +408,6 @@ export default function ExceptionCommandConsole() {
       setIsDelayFiltering(false)
     } else {
       // Server-side filtering — re-fetch from live-lite API with delay_in_minutes_tb[]
-      // Map apiValue to API-supported bucket format
       const API_BUCKET_MAP: Record<string, string> = {
         '0-6h': '0-6h', '6-12h': '6-12h', '12h+': '12h+',
         '0-6': '0-6h', '6-12': '6-12h', '12+': '12h+',
@@ -415,7 +431,7 @@ export default function ExceptionCommandConsole() {
         })
       return () => { cancelled = true }
     }
-  }, [activeDelayBucket, delayBucketConfig, allVehiclesCache])
+  }, [activeDelayBucket, activeStatusTab, delayBucketConfig, allVehiclesCache, lastMileVehicles])
 
   // Load branch options from get_child API
   useEffect(() => {
@@ -494,9 +510,60 @@ export default function ExceptionCommandConsole() {
     return () => { cancelled = true }
   }, [activeStatusTab, selectedBranchFilter, selectedTransporterFilter, allVehiclesCache, lastMileRadiusKm])
 
+  // Helper: get the Last Mile vehicle subset from the cache
+  const lastMileVehicles = useMemo(() => {
+    return allVehiclesCache.filter(v => {
+      if (!v.destLat || !v.destLng || !v.latitude || !v.longitude) return false
+      if (v.journeyStatus !== 'IN_TRANSIT') return false
+      return haversineKm(v.latitude, v.longitude, v.destLat, v.destLng) <= lastMileRadiusKm
+    })
+  }, [allVehiclesCache, lastMileRadiusKm])
+
   // Re-derive categorySummary and delayBuckets when status tab changes
   useEffect(() => {
     if (!countResult) return
+    const isLastMile = activeStatusTab === 'Last Mile'
+
+    // Last Mile: compute delay data client-side from proximity-filtered vehicles
+    if (isLastMile) {
+      const delayed = lastMileVehicles.filter(v => v.slaStatus === 'DELAYED')
+      setTotalDelayed(delayed.length)
+
+      // Compute delay buckets from vehicle delayMinutes
+      let b0_6 = 0, b6_12 = 0, b12plus = 0
+      for (const v of delayed) {
+        const mins = v.delayMinutes ?? 0
+        if (mins >= 720) b12plus++
+        else if (mins >= 360) b6_12++
+        else b0_6++
+      }
+      if (b0_6 > 0 || b6_12 > 0 || b12plus > 0) {
+        setDelayBuckets({ '0-6h': b0_6, '6-12h': b6_12, '12h+': b12plus })
+      } else {
+        setDelayBuckets(null)
+      }
+
+      // Category/alert counts from last mile vehicles — derived from each vehicle's alerts array
+      let longStoppageCount = 0, transitDelayCount = 0, routeDeviationCount = 0
+      for (const v of lastMileVehicles) {
+        if (v.alerts) {
+          for (const a of v.alerts) {
+            if (a.alert_name === 'long_stoppage') longStoppageCount++
+            else if (a.alert_name === 'transit_delay') transitDelayCount++
+            else if (a.alert_name === 'route_deviation') routeDeviationCount++
+          }
+        }
+      }
+      setCategorySummary([
+        { category: 'long_stoppages', label: CATEGORY_LABELS.long_stoppages, count: longStoppageCount },
+        { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: transitDelayCount },
+        { category: 'route_deviations', label: CATEGORY_LABELS.route_deviations, count: routeDeviationCount },
+        { category: 'diversions', label: CATEGORY_LABELS.diversions, count: 0 },
+        { category: 'detention', label: CATEGORY_LABELS.detention, count: 0 },
+      ])
+      return
+    }
+
     const milestoneKey = STATUS_TO_MILESTONE[activeStatusTab]
     if (!milestoneKey) {
       // "All" — use aggregated totals from full count result
@@ -542,17 +609,9 @@ export default function ExceptionCommandConsole() {
     } else {
       setDelayBuckets(null)
     }
-  }, [activeStatusTab, countResult])
+  }, [activeStatusTab, countResult, lastMileVehicles])
 
-  // Last Mile count: how many IN_TRANSIT vehicles in cache are within radius of destination
-  const lastMileCount = useMemo(() => {
-    return allVehiclesCache.filter(v => {
-      if (!v.destLat || !v.destLng || !v.latitude || !v.longitude) return false
-      // Only count IN_TRANSIT vehicles
-      if (v.journeyStatus !== 'IN_TRANSIT') return false
-      return haversineKm(v.latitude, v.longitude, v.destLat, v.destLng) <= lastMileRadiusKm
-    }).length
-  }, [allVehiclesCache, lastMileRadiusKm])
+  const lastMileCount = lastMileVehicles.length
 
   // statusFilteredVehicles: apply search query filtering on vehicle number, fuid, journey ID
   const statusFilteredVehicles = useMemo(() => {
