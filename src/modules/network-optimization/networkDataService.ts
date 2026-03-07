@@ -4,10 +4,19 @@
  * and caches the result in localStorage as a "network master".
  */
 import { ftTmsFetch, buildFtTmsUrl } from '../../modules/summary-dashboard/data/ftTmsClient'
+import { TokenManager } from '../../modules/summary-dashboard/auth/tokenManager'
 import type { Plant, Consignee, Lane } from './mockData'
 
-const CACHE_KEY = 'network_optimizer_master'
+const CACHE_KEY_PREFIX = 'network_optimizer_master'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours
+
+/** Get a user-scoped cache key so each user gets their own master */
+function getCacheKey(): string {
+  const ctx = TokenManager.getUserContext()
+  const userId = ctx?.userId || 'anonymous'
+  const orgId = ctx?.orgId || 'default'
+  return `${CACHE_KEY_PREFIX}_${orgId}_${userId}`
+}
 
 interface CachedMaster {
   plants: Plant[]
@@ -307,7 +316,7 @@ function processJourneys(journeys: JourneyItem[]): { plants: Plant[]; consignees
 /** Try to load cached master from localStorage */
 function loadCachedMaster(): CachedMaster | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY)
+    const raw = localStorage.getItem(getCacheKey())
     if (!raw) return null
     const cached: CachedMaster = JSON.parse(raw)
     if (Date.now() - cached.fetchedAt > CACHE_TTL_MS) {
@@ -325,7 +334,7 @@ function loadCachedMaster(): CachedMaster | null {
 function saveMaster(plants: Plant[], consignees: Consignee[], lanes: Lane[]) {
   try {
     const cached: CachedMaster = { plants, consignees, lanes, fetchedAt: Date.now() }
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cached))
+    localStorage.setItem(getCacheKey(), JSON.stringify(cached))
     console.log('[NetworkData] Saved master to localStorage')
   } catch (err) {
     console.warn('[NetworkData] Failed to save master to localStorage:', err)
@@ -352,7 +361,7 @@ export interface LoadingProgress {
 /** Check if a valid cached master exists (without loading it) */
 export function hasCachedMaster(): boolean {
   try {
-    const raw = localStorage.getItem(CACHE_KEY)
+    const raw = localStorage.getItem(getCacheKey())
     if (!raw) return false
     const cached: CachedMaster = JSON.parse(raw)
     return Date.now() - cached.fetchedAt <= CACHE_TTL_MS
@@ -412,6 +421,6 @@ export async function getNetworkMaster(
 export async function refreshNetworkMaster(
   onProgress?: (progress: LoadingProgress) => void
 ): Promise<NetworkMaster> {
-  localStorage.removeItem(CACHE_KEY)
+  localStorage.removeItem(getCacheKey())
   return getNetworkMaster(onProgress)
 }
