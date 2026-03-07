@@ -55,6 +55,17 @@ const STATUS_TO_JOURNEY_STATUS: Record<string, string> = {
   'At Plant': 'AT_ORIGIN',
   'In-Transit': 'IN_TRANSIT',
   'At Destination': 'AT_DESTINATION',
+  'Last Mile': 'IN_TRANSIT', // fetches IN_TRANSIT, then client-side filters by proximity to destination
+}
+
+/** Haversine distance between two lat/lng points in km */
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLng = (lng2 - lng1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
 /** Map status tab labels → milestone keys used in the count API breakdown */
@@ -63,6 +74,7 @@ const STATUS_TO_MILESTONE: Record<string, string> = {
   'At Plant': 'AT_ORIGIN',
   'In-Transit': 'IN_TRANSIT',
   'At Destination': 'AT_DESTINATION',
+  'Last Mile': 'IN_TRANSIT',
 }
 
 const CATEGORY_LABELS: Record<ExceptionCategory, string> = {
@@ -97,6 +109,7 @@ export default function ExceptionCommandConsole() {
   const [liveVehicles, setLiveVehicles] = useState<LiveVehicleLocation[]>([])
   const [allVehiclesCache, setAllVehiclesCache] = useState<LiveVehicleLocation[]>([])
   const [isDelayFiltering, setIsDelayFiltering] = useState(false)
+  const [lastMileRadiusKm, setLastMileRadiusKm] = useState(100)
 
   // Customizable delay bucket config (persisted per session)
   const [delayBucketConfig, setDelayBucketConfig] = useState<DelayBucketConfig[]>(loadBucketConfig)
@@ -431,6 +444,7 @@ export default function ExceptionCommandConsole() {
     const journeyStatus = STATUS_TO_JOURNEY_STATUS[activeStatusTab]
     const hasDropdownFilter = !!(selectedBranchFilter || selectedTransporterFilter)
     const hasStatusFilter = !!journeyStatus
+    const isLastMile = activeStatusTab === 'Last Mile'
 
     if (!hasDropdownFilter && !hasStatusFilter) {
       // "All" with no dropdown filters — restore cached default list
@@ -456,6 +470,15 @@ export default function ExceptionCommandConsole() {
       .then(vehicles => enrichVehiclesWithBearing(vehicles).catch(() => vehicles))
       .then(vehicles => {
         if (cancelled) return
+        // Last Mile: post-filter to only vehicles within radius of destination
+        if (isLastMile) {
+          vehicles = vehicles.filter(v => {
+            if (!v.destLat || !v.destLng || !v.latitude || !v.longitude) return false
+            const dist = haversineKm(v.latitude, v.longitude, v.destLat, v.destLng)
+            return dist <= lastMileRadiusKm
+          })
+          console.log(`[VehicleFilter] Last Mile: ${vehicles.length} vehicles within ${lastMileRadiusKm}km of destination`)
+        }
         console.log(`[VehicleFilter] Got ${vehicles.length} vehicles`)
         setLiveVehicles(vehicles)
         setIsDropdownFiltering(false)
@@ -469,7 +492,7 @@ export default function ExceptionCommandConsole() {
       })
 
     return () => { cancelled = true }
-  }, [activeStatusTab, selectedBranchFilter, selectedTransporterFilter, allVehiclesCache])
+  }, [activeStatusTab, selectedBranchFilter, selectedTransporterFilter, allVehiclesCache, lastMileRadiusKm])
 
   // Re-derive categorySummary and delayBuckets when status tab changes
   useEffect(() => {
@@ -520,6 +543,16 @@ export default function ExceptionCommandConsole() {
       setDelayBuckets(null)
     }
   }, [activeStatusTab, countResult])
+
+  // Last Mile count: how many IN_TRANSIT vehicles in cache are within radius of destination
+  const lastMileCount = useMemo(() => {
+    return allVehiclesCache.filter(v => {
+      if (!v.destLat || !v.destLng || !v.latitude || !v.longitude) return false
+      // Only count IN_TRANSIT vehicles
+      if (v.journeyStatus !== 'IN_TRANSIT') return false
+      return haversineKm(v.latitude, v.longitude, v.destLat, v.destLng) <= lastMileRadiusKm
+    }).length
+  }, [allVehiclesCache, lastMileRadiusKm])
 
   // statusFilteredVehicles: apply search query filtering on vehicle number, fuid, journey ID
   const statusFilteredVehicles = useMemo(() => {
@@ -916,6 +949,9 @@ export default function ExceptionCommandConsole() {
           transporterBreakdown={transporterBreakdown}
           branchBreakdown={branchBreakdown}
           routeBreakdown={routeBreakdown}
+          lastMileRadiusKm={lastMileRadiusKm}
+          onLastMileRadiusChange={setLastMileRadiusKm}
+          lastMileCount={lastMileCount}
         />
       </div>
 

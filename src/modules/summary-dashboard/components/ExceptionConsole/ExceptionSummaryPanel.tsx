@@ -49,6 +49,9 @@ interface ExceptionSummaryPanelProps {
   /** All vehicles (with delayMinutes enriched) for client-side bucket counting */
   allVehicles?: LiveVehicleLocation[]
   onStatusTabFilter?: (tab: string) => void
+  lastMileRadiusKm?: number
+  onLastMileRadiusChange?: (km: number) => void
+  lastMileCount?: number
   // Dropdown filter props
   branchFilterOptions?: { value: string; label: string }[]
   transporterFilterOptions?: { value: string; label: string }[]
@@ -75,7 +78,7 @@ interface ExceptionSummaryPanelProps {
   routeBreakdown?: DimensionCount[] | null
 }
 
-const STATUS_TABS = ['All', 'En route to loading', 'At Plant', 'In-Transit', 'At Destination'] as const
+const STATUS_TABS = ['All', 'En route to loading', 'At Plant', 'In-Transit', 'At Destination', 'Last Mile'] as const
 const SLICE_TABS = ['Branches', 'Transporters', 'Routes'] as const
 const SLICE_DIMENSION: Record<(typeof SLICE_TABS)[number], 'branch' | 'transporter' | 'route'> = {
   Branches: 'branch',
@@ -454,6 +457,9 @@ export default function ExceptionSummaryPanel({
   onCategoryFilter,
   onDelayBucketFilter,
   onStatusTabFilter,
+  lastMileRadiusKm = 100,
+  onLastMileRadiusChange,
+  lastMileCount,
   branchFilterOptions = [],
   transporterFilterOptions = [],
   selectedBranchFilter = '',
@@ -683,10 +689,11 @@ export default function ExceptionSummaryPanel({
         })}
       </div>
 
-      {/* Status tabs: All, En route to loading, At Plant, In-Transit, At Destination */}
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', flexShrink: 0 }}>
+      {/* Status tabs */}
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', flexShrink: 0, alignItems: 'center' }}>
         {STATUS_TABS.map((tab) => {
           const isActive = statusTab === tab
+          const isLastMile = tab === 'Last Mile'
           return (
             <button
               key={tab}
@@ -695,18 +702,40 @@ export default function ExceptionSummaryPanel({
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',
-                border: `1px solid ${FIGMA.tertiary}`,
-                background: isActive ? FIGMA.borderSecondary : 'transparent',
-                color: FIGMA.primary,
+                border: `1px solid ${isLastMile && isActive ? '#F59E0B' : FIGMA.tertiary}`,
+                background: isActive ? (isLastMile ? 'rgba(245,158,11,0.12)' : FIGMA.borderSecondary) : 'transparent',
+                color: isLastMile && isActive ? '#F59E0B' : FIGMA.primary,
                 fontSize: '16px',
                 fontWeight: isActive ? 600 : 400,
                 cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
               }}
             >
               {tab}
+              {isLastMile && lastMileCount != null && (
+                <span style={{ fontSize: 12, fontWeight: 700, background: isActive ? '#F59E0B' : FIGMA.tertiary, color: isActive ? '#000' : FIGMA.primary, borderRadius: 10, padding: '1px 7px', minWidth: 20, textAlign: 'center' }}>{lastMileCount}</span>
+              )}
             </button>
           )
         })}
+        {/* Last Mile radius config — visible when Last Mile tab is active */}
+        {statusTab === 'Last Mile' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 4, padding: '4px 12px', borderRadius: 8, border: `1px solid ${FIGMA.tertiary}`, background: 'rgba(245,158,11,0.06)' }}>
+            <span style={{ fontSize: 13, color: FIGMA.tertiary, whiteSpace: 'nowrap' }}>Radius:</span>
+            <input
+              type="number"
+              min={10}
+              max={500}
+              step={10}
+              value={lastMileRadiusKm}
+              onChange={e => onLastMileRadiusChange?.(Math.max(10, Math.min(500, Number(e.target.value) || 100)))}
+              style={{ width: 52, padding: '4px 6px', borderRadius: 6, border: `1px solid ${FIGMA.tertiary}`, background: 'transparent', color: FIGMA.primary, fontSize: 14, fontWeight: 600, textAlign: 'center' }}
+            />
+            <span style={{ fontSize: 13, color: FIGMA.tertiary }}>km</span>
+          </div>
+        )}
       </div>
 
       {/* Dropdown filters: Branch, Transporter */}
