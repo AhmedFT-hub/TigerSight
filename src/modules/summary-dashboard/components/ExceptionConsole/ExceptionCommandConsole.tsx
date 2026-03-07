@@ -526,17 +526,17 @@ export default function ExceptionCommandConsole() {
 
     // Last Mile: compute delay data client-side from proximity-filtered vehicles
     if (isLastMile) {
-      const delayed = lastMileVehicles.filter(v => v.slaStatus === 'DELAYED')
-      setTotalDelayed(delayed.length)
-
-      // Compute delay buckets from vehicle delayMinutes
+      // Count delay buckets from ALL last-mile vehicles with delayMinutes > 0
+      // (matches the filter logic so counts equal what clicking a bucket shows)
       let b0_6 = 0, b6_12 = 0, b12plus = 0
-      for (const v of delayed) {
-        const mins = v.delayMinutes ?? 0
+      for (const v of lastMileVehicles) {
+        const mins = v.delayMinutes
+        if (mins == null || mins <= 0) continue
         if (mins >= 720) b12plus++
         else if (mins >= 360) b6_12++
         else b0_6++
       }
+      setTotalDelayed(b0_6 + b6_12 + b12plus)
       if (b0_6 > 0 || b6_12 > 0 || b12plus > 0) {
         setDelayBuckets({ '0-6h': b0_6, '6-12h': b6_12, '12h+': b12plus })
       } else {
