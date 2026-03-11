@@ -1,9 +1,15 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { Bar } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip as ChartTooltip } from 'chart.js'
+import type { ChartEvent, ActiveElement } from 'chart.js'
 import type { ExceptionItem, Severity, ExceptionCategory, DelayBuckets, DimensionCount } from '../../data/exceptionCommandService'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ChartTooltip)
+
+interface DimensionFilter {
+  type: 'branch' | 'transporter' | 'consignee'
+  name: string
+}
 
 interface ExceptionFeedPanelProps {
   exceptions: ExceptionItem[]
@@ -19,6 +25,8 @@ interface ExceptionFeedPanelProps {
   transporterBreakdown?: DimensionCount[] | null
   branchBreakdown?: DimensionCount[] | null
   consigneeBreakdown?: DimensionCount[] | null
+  activeDimensionFilter?: DimensionFilter | null
+  onDimensionFilter?: (filter: DimensionFilter | null) => void
 }
 
 const SEVERITY_COLOR: Record<Severity, string> = {
@@ -41,24 +49,55 @@ function formatDelayHrs(mins: number): string {
   return h <= 0 ? '<1 hr' : `${h} hr`
 }
 
-function BreakdownBarChart({ title, data, color }: { title: string; data: DimensionCount[]; color: string }) {
+function BreakdownBarChart({
+  title, data, color, dimensionType, activeName, onBarClick,
+}: {
+  title: string
+  data: DimensionCount[]
+  color: string
+  dimensionType: 'branch' | 'transporter' | 'consignee'
+  activeName?: string | null
+  onBarClick: (filter: DimensionFilter | null) => void
+}) {
   const sorted = [...data].sort((a, b) => b.count - a.count)
   const maxVal = sorted.length > 0 ? sorted[0].count : 0
+  const chartRef = useRef<any>(null)
 
   const chartData = {
     labels: sorted.map(d => d.name.length > 10 ? d.name.slice(0, 9) + '…' : d.name),
     datasets: [{
       data: sorted.map(d => d.count),
-      backgroundColor: sorted.map((d) => d.count === maxVal ? color : `${color}66`),
+      backgroundColor: sorted.map((d) => {
+        if (activeName) {
+          return d.name === activeName ? color : `${color}30`
+        }
+        return d.count === maxVal ? color : `${color}66`
+      }),
+      hoverBackgroundColor: color,
       borderRadius: 4,
       barThickness: 20,
       maxBarThickness: 28,
     }],
   }
 
+  const handleClick = (_event: ChartEvent, elements: ActiveElement[]) => {
+    if (elements.length === 0) {
+      onBarClick(null)
+      return
+    }
+    const idx = elements[0].index
+    const name = sorted[idx].name
+    if (activeName === name) {
+      onBarClick(null)
+    } else {
+      onBarClick({ type: dimensionType, name })
+    }
+  }
+
   const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    onClick: handleClick,
     plugins: {
       legend: { display: false },
     },
@@ -80,20 +119,40 @@ function BreakdownBarChart({ title, data, color }: { title: string; data: Dimens
       },
     },
     layout: { padding: { top: 20 } },
+    onHover: (event: any) => {
+      const el = event?.native?.target
+      if (el) el.style.cursor = 'pointer'
+    },
   } as const
 
   return (
     <div style={{
-      border: '1px solid var(--border)',
+      border: `1px solid ${activeName ? color + '40' : 'var(--border)'}`,
       borderRadius: '8px',
       padding: '14px 16px',
       flexShrink: 0,
+      transition: 'border-color 0.15s',
     }}>
-      <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: '10px', textTransform: 'uppercase' as const, letterSpacing: '0.04em' }}>
-        {title}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-foreground)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          {title}
+        </span>
+        {activeName && (
+          <button
+            type="button"
+            onClick={() => onBarClick(null)}
+            style={{
+              fontSize: '11px', color: color, background: `${color}18`, border: `1px solid ${color}40`,
+              borderRadius: '4px', padding: '2px 8px', cursor: 'pointer', fontWeight: 600,
+            }}
+          >
+            {activeName} ✕
+          </button>
+        )}
       </div>
       <div style={{ height: 160, position: 'relative' }}>
         <Bar
+          ref={chartRef}
           data={chartData}
           options={chartOptions}
           plugins={[{
@@ -129,6 +188,8 @@ export default function ExceptionFeedPanel({
   transporterBreakdown: realTransporterBreakdown,
   branchBreakdown: realBranchBreakdown,
   consigneeBreakdown: realConsigneeBreakdown,
+  activeDimensionFilter = null,
+  onDimensionFilter,
 }: ExceptionFeedPanelProps) {
   const total = exceptions.length
 
@@ -178,6 +239,10 @@ export default function ExceptionFeedPanel({
   const panelTitle = activeCategoryFilter
     ? CATEGORY_TITLE[activeCategoryFilter]
     : 'Exceptions'
+
+  const handleBarClick = (filter: DimensionFilter | null) => {
+    onDimensionFilter?.(filter)
+  }
 
   if (isLoading) {
     return (
@@ -238,13 +303,34 @@ export default function ExceptionFeedPanel({
       {/* Stacked bar charts: Branch → Transporter → Consignee */}
       <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {branchCounts.length > 0 && (
-          <BreakdownBarChart title="Branch" data={branchCounts} color="#FE8E11" />
+          <BreakdownBarChart
+            title="Branch"
+            data={branchCounts}
+            color="#FE8E11"
+            dimensionType="branch"
+            activeName={activeDimensionFilter?.type === 'branch' ? activeDimensionFilter.name : null}
+            onBarClick={handleBarClick}
+          />
         )}
         {transporterCounts.length > 0 && (
-          <BreakdownBarChart title="Transporter" data={transporterCounts} color="#FE8E11" />
+          <BreakdownBarChart
+            title="Transporter"
+            data={transporterCounts}
+            color="#FE8E11"
+            dimensionType="transporter"
+            activeName={activeDimensionFilter?.type === 'transporter' ? activeDimensionFilter.name : null}
+            onBarClick={handleBarClick}
+          />
         )}
         {consigneeCounts.length > 0 && (
-          <BreakdownBarChart title="Consignee" data={consigneeCounts} color="#FE8E11" />
+          <BreakdownBarChart
+            title="Consignee"
+            data={consigneeCounts}
+            color="#FE8E11"
+            dimensionType="consignee"
+            activeName={activeDimensionFilter?.type === 'consignee' ? activeDimensionFilter.name : null}
+            onBarClick={handleBarClick}
+          />
         )}
 
         {/* Journey list */}

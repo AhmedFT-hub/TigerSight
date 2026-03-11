@@ -100,6 +100,7 @@ export default function ExceptionCommandConsole() {
   const [activeSeverityFilter, setActiveSeverityFilter] = useState<Severity | null>(null)
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<ExceptionCategory | null>(null)
   const [activeDelayBucket, setActiveDelayBucket] = useState<string | null>(null)
+  const [activeDimensionFilter, setActiveDimensionFilter] = useState<{ type: 'branch' | 'transporter' | 'consignee'; name: string } | null>(null)
   const [activeStatusTab, setActiveStatusTab] = useState<string>('All')
 
   // Dropdown filters
@@ -693,8 +694,14 @@ export default function ExceptionCommandConsole() {
       else if (activeDelayBucket === '6-12') result = result.filter(e => (e.durationMins ?? 0) >= m360 && (e.durationMins ?? 0) < m720)
       else result = result.filter(e => (e.durationMins ?? 0) >= m720)
     }
+    if (activeDimensionFilter) {
+      const { type, name } = activeDimensionFilter
+      if (type === 'branch') result = result.filter(e => (e.originName || e.location || 'Unknown') === name)
+      else if (type === 'transporter') result = result.filter(e => (e.transporterName || 'Others') === name)
+      else if (type === 'consignee') result = result.filter(e => (e.destinationName || 'Unknown') === name)
+    }
     return result
-  }, [exceptions, activeSeverityFilter, activeCategoryFilter, activeDelayBucket])
+  }, [exceptions, activeSeverityFilter, activeCategoryFilter, activeDelayBucket, activeDimensionFilter])
 
   // exceptionsForSlice = same as filteredExceptions (no separate dimension filter)
   const exceptionsBeforeDimensionFilter = filteredExceptions
@@ -709,6 +716,14 @@ export default function ExceptionCommandConsole() {
     setActiveCategoryFilter(category)
     setSelectedExceptionId(null)
     setIsDetailOpen(false)
+  }, [])
+
+  const handleDimensionFilter = useCallback((filter: { type: 'branch' | 'transporter' | 'consignee'; name: string } | null) => {
+    setActiveDimensionFilter(prev => {
+      if (!filter) return null
+      if (prev && prev.type === filter.type && prev.name === filter.name) return null
+      return filter
+    })
   }, [])
 
   const handleDelayBucketFilter = useCallback((bucket: string | null) => {
@@ -1252,11 +1267,13 @@ export default function ExceptionCommandConsole() {
               onExceptionClick={handleExceptionClick}
               onExceptionSelect={handleExceptionSelect}
               onDelayBucketFilter={handleDelayBucketFilter}
-              onBack={() => handleCategoryFilter(null)}
+              onBack={() => { handleCategoryFilter(null); setActiveDimensionFilter(null) }}
               delayBuckets={delayBuckets}
               transporterBreakdown={transporterBreakdown}
               branchBreakdown={branchBreakdown}
               consigneeBreakdown={consigneeBreakdown}
+              activeDimensionFilter={activeDimensionFilter}
+              onDimensionFilter={handleDimensionFilter}
             />
           </>
         )}
