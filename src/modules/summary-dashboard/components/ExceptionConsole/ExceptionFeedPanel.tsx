@@ -46,39 +46,40 @@ function BreakdownBarChart({ title, data, color }: { title: string; data: Dimens
   const maxVal = sorted.length > 0 ? sorted[0].count : 0
 
   const chartData = {
-    labels: sorted.map(d => d.name.length > 18 ? d.name.slice(0, 16) + '…' : d.name),
+    labels: sorted.map(d => d.name.length > 10 ? d.name.slice(0, 9) + '…' : d.name),
     datasets: [{
       data: sorted.map(d => d.count),
       backgroundColor: sorted.map((d) => d.count === maxVal ? color : `${color}66`),
       borderRadius: 4,
-      barThickness: 22,
+      barThickness: 20,
+      maxBarThickness: 28,
     }],
   }
 
   const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    indexAxis: 'y' as const,
     plugins: {
       legend: { display: false },
-      datalabels: { display: false },
     },
     scales: {
-      x: {
+      y: {
         display: false,
         beginAtZero: true,
         grid: { display: false },
       },
-      y: {
+      x: {
         grid: { display: false },
         ticks: {
           color: 'rgba(255,255,255,0.5)',
-          font: { size: 11 },
+          font: { size: 10 },
+          maxRotation: 45,
+          minRotation: 0,
         },
         border: { display: false },
       },
     },
-    layout: { padding: { right: 40 } },
+    layout: { padding: { top: 20 } },
   } as const
 
   return (
@@ -91,7 +92,7 @@ function BreakdownBarChart({ title, data, color }: { title: string; data: Dimens
       <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: '10px', textTransform: 'uppercase' as const, letterSpacing: '0.04em' }}>
         {title}
       </div>
-      <div style={{ height: Math.max(sorted.length * 34, 80), position: 'relative' }}>
+      <div style={{ height: 160, position: 'relative' }}>
         <Bar
           data={chartData}
           options={chartOptions}
@@ -103,12 +104,11 @@ function BreakdownBarChart({ title, data, color }: { title: string; data: Dimens
               if (!meta.data.length) return
               const bar = meta.data[0] as any
               ctx.save()
-              ctx.fillStyle = 'var(--foreground)'
-              ctx.font = 'bold 12px Inter, sans-serif'
+              ctx.font = 'bold 11px Inter, sans-serif'
               ctx.fillStyle = '#ffffff'
-              ctx.textAlign = 'left'
-              ctx.textBaseline = 'middle'
-              ctx.fillText(String(maxVal), bar.x + 6, bar.y)
+              ctx.textAlign = 'center'
+              ctx.textBaseline = 'bottom'
+              ctx.fillText(String(maxVal), bar.x, bar.y - 4)
               ctx.restore()
             },
           }]}
