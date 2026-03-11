@@ -1,15 +1,15 @@
 // TigerSight unified design tokens for all Agent UI components
 export const C = {
-  bg: '#020408',
-  surface: '#0A0F1A',
+  bg: '#000000',
+  surface: '#0a0a0a',
   accent: '#FE8E11',
   accentLight: '#F4A854',
   success: '#00FF88',
   danger: '#FF3366',
   warning: '#FFB800',
   text: '#F0F4FF',
-  muted: '#4A5568',
-  border: '#1A2535',
+  muted: '#525252',
+  border: '#1a1a1a',
 } as const
 
 export const FONT_D = "'Syne', 'Inter', sans-serif"
@@ -17,7 +17,7 @@ export const FONT_M = "'JetBrains Mono', 'Geist Mono', 'SF Mono', monospace"
 export const FONT_B = "'Inter', -apple-system, sans-serif"
 
 export const GLASS = {
-  background: 'rgba(10, 15, 26, 0.88)',
+  background: 'rgba(10, 10, 10, 0.88)',
   backdropFilter: 'blur(24px)',
   WebkitBackdropFilter: 'blur(24px)',
 } as const
@@ -27,7 +27,7 @@ export const tsInputStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px 12px',
   fontSize: 13,
-  background: 'rgba(2, 4, 8, 0.6)',
+  background: 'rgba(0, 0, 0, 0.6)',
   border: `1px solid ${C.border}`,
   borderRadius: 8,
   color: C.text,
