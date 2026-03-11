@@ -8,10 +8,10 @@ export function createIndiaBoundaryLayer(id = 'india-boundary') {
     data: GEOJSON_URL,
     filled: false,
     stroked: true,
-    getLineColor: [255, 255, 255, 60],
+    getLineColor: [74, 74, 74, 180],
     getLineWidth: 1,
-    lineWidthMinPixels: 1,
-    lineWidthMaxPixels: 2,
+    lineWidthMinPixels: 0.5,
+    lineWidthMaxPixels: 1.5,
     pickable: false,
   })
 }
