@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
+import { Radar } from 'react-chartjs-2'
+import { Chart as ChartJS, RadialLinearScale, PointElement, LineElement, Filler, Tooltip as ChartTooltip } from 'chart.js'
 import type { ExceptionItem, Severity, ExceptionCategory, DelayBuckets, DimensionCount } from '../../data/exceptionCommandService'
+
+ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, ChartTooltip)
 
 interface ExceptionFeedPanelProps {
   exceptions: ExceptionItem[]
@@ -17,7 +21,7 @@ interface ExceptionFeedPanelProps {
   /** Real API dimension breakdowns — if provided, used instead of client-side aggregation */
   transporterBreakdown?: DimensionCount[] | null
   branchBreakdown?: DimensionCount[] | null
-  routeBreakdown?: DimensionCount[] | null
+  consigneeBreakdown?: DimensionCount[] | null
 }
 
 const SEVERITY_COLOR: Record<Severity, string> = {
@@ -35,11 +39,11 @@ const CATEGORY_TITLE: Record<ExceptionCategory, string> = {
   detention: 'Detention',
 }
 
-type DimensionTab = 'branches' | 'transporters' | 'routes'
-const DIMENSION_TAB_TYPE: Record<DimensionTab, 'branch' | 'transporter' | 'route'> = {
+type DimensionTab = 'branches' | 'transporters' | 'consignees'
+const DIMENSION_TAB_TYPE: Record<DimensionTab, 'branch' | 'transporter' | 'consignee'> = {
   branches: 'branch',
   transporters: 'transporter',
-  routes: 'route',
+  consignees: 'consignee',
 }
 
 function formatDelayHrs(mins: number): string {
@@ -60,7 +64,7 @@ export default function ExceptionFeedPanel({
   delayBuckets: realDelayBuckets,
   transporterBreakdown: realTransporterBreakdown,
   branchBreakdown: realBranchBreakdown,
-  routeBreakdown: realRouteBreakdown,
+  consigneeBreakdown: realConsigneeBreakdown,
 }: ExceptionFeedPanelProps) {
   const [dimensionTab, setDimensionTab] = useState<DimensionTab>('transporters')
 
@@ -114,24 +118,24 @@ export default function ExceptionFeedPanel({
     return entries.slice(0, 6).map(([name, count]) => ({ name, count }))
   }, [exceptions, realBranchBreakdown])
 
-  const routeCounts = useMemo(() => {
-    if (realRouteBreakdown && realRouteBreakdown.length > 0) {
-      return realRouteBreakdown.slice(0, 6)
+  const consigneeCounts = useMemo(() => {
+    if (realConsigneeBreakdown && realConsigneeBreakdown.length > 0) {
+      return realConsigneeBreakdown.slice(0, 6)
     }
     const map = new Map<string, number>()
     exceptions.forEach(e => {
-      const key = `${e.originName || 'Unknown'} → ${e.destinationName || 'Unknown'}`
-      map.set(key, (map.get(key) || 0) + 1)
+      const name = e.destinationName || 'Unknown'
+      map.set(name, (map.get(name) || 0) + 1)
     })
     const entries = Array.from(map.entries()).sort((a, b) => b[1] - a[1])
     return entries.slice(0, 6).map(([name, count]) => ({ name, count }))
-  }, [exceptions, realRouteBreakdown])
+  }, [exceptions, realConsigneeBreakdown])
 
   const dimensionChartData = useMemo(() => {
     if (dimensionTab === 'transporters') return transporterCounts
     if (dimensionTab === 'branches') return branchCounts
-    return routeCounts
-  }, [dimensionTab, transporterCounts, branchCounts, routeCounts])
+    return consigneeCounts
+  }, [dimensionTab, transporterCounts, branchCounts, consigneeCounts])
 
   const criticalJourneys = useMemo(() => {
     // Show all journeys of the active exception category, sorted by severity then duration
@@ -253,9 +257,9 @@ export default function ExceptionFeedPanel({
         </div>
       </div>
 
-      {/* Tabs: Branches | Transporters | Routes */}
+      {/* Tabs: Branches | Transporters | Consignees */}
       <div style={{ display: 'flex', gap: '12px', padding: '0 20px 20px', flexShrink: 0 }}>
-        {(['branches', 'transporters', 'routes'] as DimensionTab[]).map(tab => {
+        {(['branches', 'transporters', 'consignees'] as DimensionTab[]).map(tab => {
           const isActive = dimensionTab === tab
           return (
             <button
@@ -282,68 +286,64 @@ export default function ExceptionFeedPanel({
 
       {/* Content: bar chart by dimension (Branches / Transporters / Routes) + Critical Journeys */}
       <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {dimensionChartData.length > 0 && (
-          <div style={{
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            padding: '16px',
-            boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
-            minWidth: 0,
-            overflow: 'hidden',
-            flexShrink: 0,
-          }}>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: '12px', textTransform: 'capitalize' }}>
-              {dimensionTab}
+        {dimensionChartData.length > 0 && (() => {
+          const accentColor = dimensionTab === 'branches'
+            ? 'rgba(23, 184, 190, 1)'
+            : dimensionTab === 'consignees'
+              ? 'rgba(156, 39, 176, 1)'
+              : 'rgba(59, 130, 246, 1)'
+          const accentBg = dimensionTab === 'branches'
+            ? 'rgba(23, 184, 190, 0.18)'
+            : dimensionTab === 'consignees'
+              ? 'rgba(156, 39, 176, 0.18)'
+              : 'rgba(59, 130, 246, 0.18)'
+          const radarData = {
+            labels: dimensionChartData.map(t => t.name.length > 14 ? t.name.slice(0, 12) + '...' : t.name),
+            datasets: [{
+              label: dimensionTab.charAt(0).toUpperCase() + dimensionTab.slice(1),
+              data: dimensionChartData.map(t => t.count),
+              backgroundColor: accentBg,
+              borderColor: accentColor,
+              borderWidth: 2,
+              pointBackgroundColor: accentColor,
+              pointBorderColor: '#fff',
+              pointRadius: 3,
+              pointHoverRadius: 5,
+            }],
+          }
+          const radarOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              r: {
+                beginAtZero: true,
+                ticks: { display: false, stepSize: Math.max(1, Math.ceil(Math.max(...dimensionChartData.map(t => t.count), 1) / 4)) },
+                grid: { color: 'rgba(255,255,255,0.08)' },
+                angleLines: { color: 'rgba(255,255,255,0.08)' },
+                pointLabels: { color: 'rgba(255,255,255,0.6)', font: { size: 10 } },
+              },
+            },
+          } as const
+          return (
+            <div style={{
+              border: '1px solid var(--border)',
+              borderRadius: '8px',
+              padding: '16px',
+              boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
+              minWidth: 0,
+              overflow: 'hidden',
+              flexShrink: 0,
+            }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: '12px', textTransform: 'capitalize' }}>
+                {dimensionTab}
+              </div>
+              <div style={{ height: '200px', position: 'relative' }}>
+                <Radar data={radarData} options={radarOptions} />
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '120px', minWidth: 0 }}>
-              {dimensionChartData.map((t) => {
-                const max = Math.max(...dimensionChartData.map(x => x.count), 1)
-                const h = (t.count / max) * 88
-                return (
-                  <div
-                    key={t.name}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: 0,
-                      borderRadius: '4px',
-                    }}
-                  >
-                    <div style={{
-                      width: '100%',
-                      maxWidth: '40px',
-                      height: `${Math.max(h, 4)}px`,
-                      minHeight: '4px',
-                      background: dimensionTab === 'branches'
-                        ? 'linear-gradient(180deg, #17B8BE 0%, #0e8a8f 100%)'
-                        : dimensionTab === 'routes'
-                          ? 'linear-gradient(180deg, #9C27B0 0%, #6a1b9a 100%)'
-                          : 'linear-gradient(180deg, #3B82F6 0%, #1d4ed8 100%)',
-                      borderRadius: '4px 4px 0 0',
-                      flexShrink: 0,
-                    }} />
-                    <span style={{
-                      fontSize: '10px',
-                      color: 'var(--muted-foreground)',
-                      textAlign: 'center',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      width: '100%',
-                      maxWidth: dimensionTab === 'routes' ? '72px' : '56px',
-                    }}>
-                      {t.name}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
+          )
+        })()}
 
         {/* JOURNEYS for this exception category */}
         <div style={{ minWidth: 0 }}>

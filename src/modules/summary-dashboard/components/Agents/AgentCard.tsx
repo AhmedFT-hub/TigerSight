@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback } from 'react'
 import type { Agent } from '../../data/agentsService'
+import { C, FONT_D, FONT_B, GLASS } from './agentTheme'
 
 interface AgentCardProps {
   agent: Agent
@@ -29,7 +30,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{
-        width: 320,
+        width: '100%',
         position: 'relative',
         padding: 0,
         cursor: agent.enabled ? 'pointer' : 'default',
@@ -38,7 +39,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
         borderRadius: 16,
         background: 'transparent',
         opacity: agent.enabled ? 1 : 0.45,
-        fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+        fontFamily: FONT_B,
         transition: 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s',
         transform: isHovered && agent.enabled ? 'translateY(-4px)' : 'translateY(0)',
       }}
@@ -50,7 +51,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
         borderRadius: 17,
         background: isHovered && agent.enabled
           ? `conic-gradient(from ${(mousePos.x + mousePos.y) * 0.5}deg at ${mousePos.x}px ${mousePos.y}px, ${glowColor}90, transparent 40%, ${glowColor}50, transparent 70%, ${glowColor}90)`
-          : `linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03))`,
+          : `linear-gradient(135deg, ${C.border}, ${C.border}4D)`,
         transition: 'opacity 0.4s',
         opacity: isHovered ? 1 : 0.6,
         pointerEvents: 'none',
@@ -60,9 +61,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
       <div style={{
         position: 'relative',
         borderRadius: 16,
-        background: 'rgba(12, 12, 14, 0.85)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
+        ...GLASS,
         overflow: 'hidden',
       }}>
         {/* Mouse-tracking spotlight */}
@@ -82,7 +81,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
           height: 2,
           background: agent.enabled
             ? `linear-gradient(90deg, transparent, ${glowColor}, transparent)`
-            : 'linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent)',
+            : `linear-gradient(90deg, transparent, ${C.border}, transparent)`,
           opacity: isHovered ? 1 : 0.5,
           transition: 'opacity 0.4s',
         }} />
@@ -95,8 +94,8 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
             borderRadius: 12,
             background: agent.enabled
               ? `linear-gradient(135deg, rgba(${glowRgb}, 0.15), rgba(${glowRgb}, 0.05))`
-              : 'rgba(255,255,255,0.04)',
-            border: `1px solid ${agent.enabled ? `rgba(${glowRgb}, 0.2)` : 'rgba(255,255,255,0.06)'}`,
+              : C.surface,
+            border: `1px solid ${agent.enabled ? `rgba(${glowRgb}, 0.2)` : `${C.border}99`}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -115,7 +114,8 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
             gap: 8,
             fontSize: 16,
             fontWeight: 600,
-            color: '#FFFFFF',
+            fontFamily: FONT_D,
+            color: C.text,
             marginBottom: 8,
             letterSpacing: '-0.01em',
           }}>
@@ -140,7 +140,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
           {/* Description */}
           <div style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,0.45)',
+            color: `${C.text}70`,
             lineHeight: 1.55,
             marginBottom: 18,
           }}>
@@ -155,9 +155,9 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
                 style={{
                   fontSize: 11,
                   fontWeight: 500,
-                  color: agent.enabled ? glowColor : 'rgba(255,255,255,0.25)',
-                  background: agent.enabled ? `rgba(${glowRgb}, 0.08)` : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${agent.enabled ? `rgba(${glowRgb}, 0.18)` : 'rgba(255,255,255,0.06)'}`,
+                  color: agent.enabled ? glowColor : `${C.text}40`,
+                  background: agent.enabled ? `rgba(${glowRgb}, 0.08)` : `${C.border}4D`,
+                  border: `1px solid ${agent.enabled ? `rgba(${glowRgb}, 0.18)` : `${C.border}99`}`,
                   borderRadius: 20,
                   padding: '4px 10px',
                   letterSpacing: '0.01em',
@@ -176,7 +176,7 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
             justifyContent: 'space-between',
             marginTop: 20,
             paddingTop: 14,
-            borderTop: '1px solid rgba(255,255,255,0.05)',
+            borderTop: `1px solid ${C.border}80`,
           }}>
             {agent.enabled ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -184,18 +184,18 @@ export default function AgentCard({ agent, onClick }: AgentCardProps) {
                   width: 6,
                   height: 6,
                   borderRadius: '50%',
-                  background: '#22C55E',
-                  boxShadow: '0 0 6px rgba(34,197,94,0.4)',
+                  background: C.success,
+                  boxShadow: `0 0 6px ${C.success}66`,
                 }} />
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', fontWeight: 500 }}>Active</span>
+                <span style={{ fontSize: 11, color: `${C.text}66`, fontWeight: 500 }}>Active</span>
               </div>
             ) : (
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontStyle: 'italic' }}>Coming soon</span>
+              <span style={{ fontSize: 11, color: `${C.text}40`, fontStyle: 'italic' }}>Coming soon</span>
             )}
             {agent.enabled && (
               <span style={{
                 fontSize: 12,
-                color: isHovered ? glowColor : 'rgba(255,255,255,0.2)',
+                color: isHovered ? glowColor : `${C.text}33`,
                 transition: 'all 0.3s',
                 transform: isHovered ? 'translateX(2px)' : 'translateX(0)',
                 display: 'inline-block',

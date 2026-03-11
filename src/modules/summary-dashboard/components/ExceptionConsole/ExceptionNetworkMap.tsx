@@ -48,7 +48,10 @@ interface ExceptionNetworkMapProps {
   journeyAlerts?: JourneyAlert[]
   hoveredAlertId?: string | null
   onAlertHover?: (id: string | null) => void
+  alertAgentData?: Map<string, { status: string; reason: string | null; confidence: number }>
   tigerSightActive?: boolean
+  streetViewMode?: boolean
+  onStreetViewClick?: (lat: number, lng: number) => void
 }
 
 const INITIAL_VIEW = {
@@ -133,17 +136,19 @@ const SEVERITY_GLOW: Record<Severity, [number, number, number]> = {
 // Transit status colors
 const TRANSIT_STATUS_COLORS: Record<string, [number, number, number, number]> = {
   IN_TRANSIT:        [0, 109, 211, 220],    // blue — actively moving
-  AT_ORIGIN:         [0, 153, 77, 220],     // green — at origin/loading
+  AT_ORIGIN:         [139, 90, 43, 220],    // brown — at plant/loading
   BEFORE_ORIGIN:     [245, 124, 0, 220],    // orange — before origin
-  AT_DESTINATION:    [122, 47, 0, 220],     // brown — at destination
+  AT_DESTINATION:    [0, 153, 77, 220],     // green — at destination
   IN_RETURN:         [128, 0, 128, 220],    // purple — return leg
   AFTER_DESTINATION: [73, 85, 106, 220],    // grey — after destination
   PLANNED:           [179, 217, 255, 220],  // light blue — planned
   CLOSED:            [197, 202, 211, 180],  // muted grey — closed
 }
 const TRANSIT_STATUS_DEFAULT: [number, number, number, number] = [179, 217, 255, 200]
+const TRANSIT_DELAY_COLOR: [number, number, number, number] = [220, 38, 38, 230] // red — transit delay alert
 
 function getVehicleColorByStatus(vehicle: LiveVehicleLocation): [number, number, number, number] {
+  if (vehicle.alerts?.some(a => a.alert_name === 'transit_delay')) return TRANSIT_DELAY_COLOR
   return TRANSIT_STATUS_COLORS[vehicle.journeyStatus] || TRANSIT_STATUS_DEFAULT
 }
 const VEHICLE_NATURAL_COLOR: [number, number, number, number] = [255, 255, 255, 255]
@@ -397,7 +402,10 @@ export default function ExceptionNetworkMap({
   journeyAlerts = [],
   hoveredAlertId = null,
   onAlertHover,
+  alertAgentData = new Map(),
   tigerSightActive = false,
+  streetViewMode = false,
+  onStreetViewClick,
 }: ExceptionNetworkMapProps) {
   const { isDark } = useTheme()
   const [webglReady, setWebglReady] = useState(false)
@@ -1422,12 +1430,15 @@ export default function ExceptionNetworkMap({
           const pos = sa.alert_start_position!
           const isHovered = sa.alert_id === hoveredAlertId
           // TigerSight orange vs default red
-          const geoR = tigerSightActive ? 254 : ALERT_COLORS.GEOFENCE[0]
-          const geoG = tigerSightActive ? 142 : ALERT_COLORS.GEOFENCE[1]
-          const geoB = tigerSightActive ? 17 : ALERT_COLORS.GEOFENCE[2]
-          const lineR = tigerSightActive ? 254 : ALERT_COLORS.ICON[0]
-          const lineG = tigerSightActive ? 142 : ALERT_COLORS.ICON[1]
-          const lineB = tigerSightActive ? 17 : ALERT_COLORS.ICON[2]
+          const agentInfo = alertAgentData.get(sa.alert_id)
+          const isAgentResolved = agentInfo?.status === 'AUTO_RESOLVED' || sa.alert_status === 'AUTO_RESOLVED'
+          const useOrange = tigerSightActive || isAgentResolved
+          const geoR = useOrange ? 254 : ALERT_COLORS.GEOFENCE[0]
+          const geoG = useOrange ? 142 : ALERT_COLORS.GEOFENCE[1]
+          const geoB = useOrange ? 17 : ALERT_COLORS.GEOFENCE[2]
+          const lineR = useOrange ? 254 : ALERT_COLORS.ICON[0]
+          const lineG = useOrange ? 142 : ALERT_COLORS.ICON[1]
+          const lineB = useOrange ? 17 : ALERT_COLORS.ICON[2]
           // Geofence ring
           result.push(new ScatterplotLayer({
             id: `exc-geofence-${i}`,
@@ -1459,7 +1470,7 @@ export default function ExceptionNetworkMap({
             data: [{ position: [pos.lon, pos.lat] as [number, number] }],
             getPosition: (d: any) => d.position,
             getRadius: 100,
-            getFillColor: [ALERT_COLORS.ICON[0], ALERT_COLORS.ICON[1], ALERT_COLORS.ICON[2], 220] as [number, number, number, number],
+            getFillColor: (useOrange ? [254, 142, 17, 220] : [ALERT_COLORS.ICON[0], ALERT_COLORS.ICON[1], ALERT_COLORS.ICON[2], 220]) as [number, number, number, number],
             stroked: false, pickable: false,
             radiusMinPixels: 4, radiusMaxPixels: 8,
           }))
@@ -2207,7 +2218,7 @@ export default function ExceptionNetworkMap({
     }
 
     return result
-  }, [viewMode, activeCategoryFilter, exceptions, liveVehicles, showHeatmap, showVehicles, selectedExceptionId, selectedVehicleId, vehicleTrackingDetails, journeyPath, osrmPlannedRoute, hasSelection, onExceptionClick, onVehicleClick, routeCompleted, routeRemaining, routePlanned, isDeviation, detentionEvents, currentZoom, zoomShowHeatmap, zoomShowScatter, _pulseTick, isReplaying, replayProgress, replayVehicleProgress, replayTraceProgress, effectiveVehicleProgress, journeyAlerts, hoveredAlertId, onAlertHover, pathSegments, stoppageAlerts, triggeredReplayAlerts, triggeredReplayStops, tigerSightActive, use3dTruck, showPings, rawGpsPings])
+  }, [viewMode, activeCategoryFilter, exceptions, liveVehicles, showHeatmap, showVehicles, selectedExceptionId, selectedVehicleId, vehicleTrackingDetails, journeyPath, osrmPlannedRoute, hasSelection, onExceptionClick, onVehicleClick, routeCompleted, routeRemaining, routePlanned, isDeviation, detentionEvents, currentZoom, zoomShowHeatmap, zoomShowScatter, _pulseTick, isReplaying, replayProgress, replayVehicleProgress, replayTraceProgress, effectiveVehicleProgress, journeyAlerts, hoveredAlertId, onAlertHover, pathSegments, stoppageAlerts, triggeredReplayAlerts, triggeredReplayStops, tigerSightActive, use3dTruck, showPings, rawGpsPings, alertAgentData])
 
   if (deferRender || !webglReady) {
     return (
@@ -2231,6 +2242,12 @@ export default function ExceptionNetworkMap({
         controller={true}
         layers={layers}
         onViewStateChange={handleViewStateChange}
+        onClick={(info) => {
+          if (streetViewMode && onStreetViewClick && !info.object && info.coordinate) {
+            onStreetViewClick(info.coordinate[1], info.coordinate[0])
+          }
+        }}
+        getCursor={({ isDragging }) => streetViewMode ? (isDragging ? 'grabbing' : 'crosshair') : (isDragging ? 'grabbing' : 'grab')}
         style={{ position: 'absolute', inset: '0' }}
       >
         <MapLibreMap mapStyle={MAP_STYLE as any} attributionControl={false} />
@@ -2592,25 +2609,11 @@ export default function ExceptionNetworkMap({
         ) : (
           /* Default bar: severity + transit status legends */
           <>
-        {/* Severity legend inline */}
-        {(['critical', 'high', 'medium', 'low'] as const).map(sev => (
-          <div key={sev} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-            <span style={{
-              width: '6px', height: '6px', borderRadius: '50%',
-              backgroundColor: `rgb(${SEVERITY_COLORS[sev].slice(0, 3).join(',')})`,
-              boxShadow: `0 0 6px rgba(${SEVERITY_GLOW[sev].join(',')},0.5)`,
-            }} />
-            <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.45)', textTransform: 'capitalize' }}>{sev}</span>
-          </div>
-        ))}
-
-        <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)', flexShrink: 0 }} />
-
         {/* Transit status legend */}
         {([
-          ['IN_TRANSIT', 'In Transit'],
-          ['AT_ORIGIN', 'At Origin'],
           ['BEFORE_ORIGIN', 'Before Origin'],
+          ['AT_ORIGIN', 'At Plant'],
+          ['IN_TRANSIT', 'In-Transit'],
           ['AT_DESTINATION', 'At Dest'],
         ] as const).map(([key, label]) => {
           const c = TRANSIT_STATUS_COLORS[key]
@@ -2621,19 +2624,6 @@ export default function ExceptionNetworkMap({
             </div>
           )
         })}
-
-        <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)', flexShrink: 0 }} />
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '0 6px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          <span style={{
-            width: '6px', height: '6px', borderRadius: '50%',
-            backgroundColor: isLoading ? '#F59E0B' : '#22C55E',
-            boxShadow: isLoading ? '0 0 8px #F59E0B80' : '0 0 8px #22C55E80',
-          }} />
-          <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', fontVariantNumeric: 'tabular-nums' }}>
-            {exceptions.length} exc · {liveVehicles.length} vehicles
-          </span>
-        </div>
           </>
         )}
 
@@ -2668,12 +2658,11 @@ export default function ExceptionNetworkMap({
         const sc = TRANSIT_STATUS_COLORS[v.journeyStatus] || TRANSIT_STATUS_DEFAULT
         const statusColor = `rgb(${sc[0]},${sc[1]},${sc[2]})`
         const statusLabel = (v.journeyStatus || 'UNKNOWN').replace(/_/g, ' ')
-        const slaColor = v.slaStatus === 'DELAYED' ? TOOLTIP_COLORS.red : TOOLTIP_COLORS.green
         return (
           <TooltipShell x={vehicleTooltip.x} y={vehicleTooltip.y} maxWidth={280} minWidth={210}>
             <TTitle style={{ marginBottom: 8 }}>{v.vehicleNo || 'Unknown Vehicle'}</TTitle>
             <TRow gap={6}>
-              <Badge label={v.slaStatus === 'DELAYED' ? 'Delayed' : 'On Time'} color={slaColor} size="sm" bgAlpha={0.14} />
+              {v.slaStatus === 'DELAYED' && <Badge label="STA Breach" color={TOOLTIP_COLORS.red} size="sm" bgAlpha={0.14} />}
               <Badge label={statusLabel} color={statusColor} size="sm" bgAlpha={0.12} uppercase={false} />
             </TRow>
           </TooltipShell>
@@ -2949,6 +2938,11 @@ export default function ExceptionNetworkMap({
                   <TSub style={{ whiteSpace: 'normal', marginBottom: 2 }}>{alert.alert_display_text}</TSub>
                 )}
                 {alert.alert_start_location && <TDim>{alert.alert_start_location}</TDim>}
+                {(() => {
+                  const agentInfo = alertAgentData.get(alert.alert_id)
+                  if (!agentInfo?.reason) return null
+                  return <TSub style={{ whiteSpace: 'normal', marginTop: 3, fontStyle: 'italic', color: 'rgba(254,142,17,0.75)' }}>{agentInfo.reason}</TSub>
+                })()}
               </StemTooltip>
             )
           })
@@ -2989,7 +2983,7 @@ export default function ExceptionNetworkMap({
 
       {/* Alert tooltip — appears on hover over geofence or deviation segment */}
       {showTooltips && alertTooltip && !isReplaying && (
-        <TooltipShell x={alertTooltip.x} y={alertTooltip.y} accentColor={TOOLTIP_COLORS.red} glowColor={TOOLTIP_COLORS.red} maxWidth={290} borderLeft>
+        <TooltipShell x={alertTooltip.x} y={alertTooltip.y} accentColor={(() => { const ai = alertAgentData.get(alertTooltip.alert.alert_id); return (ai?.status === 'AUTO_RESOLVED' || alertTooltip.alert.alert_status === 'AUTO_RESOLVED') ? TOOLTIP_COLORS.orange : TOOLTIP_COLORS.red })()} glowColor={(() => { const ai = alertAgentData.get(alertTooltip.alert.alert_id); return (ai?.status === 'AUTO_RESOLVED' || alertTooltip.alert.alert_status === 'AUTO_RESOLVED') ? TOOLTIP_COLORS.orange : TOOLTIP_COLORS.red })()} maxWidth={290} borderLeft>
           <TRow gap={8} style={{ marginBottom: 6 }}>
             {alertTooltip.kind === 'stoppage' ? <StopCircleIcon size={14} /> : <AlertTriangleIcon size={14} />}
             <TTitle style={{ color: TOOLTIP_COLORS.red }}>
@@ -3007,6 +3001,23 @@ export default function ExceptionNetworkMap({
               <TDim>{alertTooltip.alert.alert_start_location}</TDim>
             )}
           </TRow>
+          {(() => {
+            const agentInfo = alertAgentData.get(alertTooltip.alert.alert_id)
+            const isAgentResolved = agentInfo?.status === 'AUTO_RESOLVED' || alertTooltip.alert.alert_status === 'AUTO_RESOLVED'
+            if (!isAgentResolved && !agentInfo?.reason) return null
+            return (
+              <>
+                <TDivider />
+                <TRow gap={6} style={{ marginTop: 4 }}>
+                  <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 4, background: 'rgba(254,142,17,0.15)', color: TOOLTIP_COLORS.orange, letterSpacing: '0.04em' }}>AGENT</span>
+                  {isAgentResolved && <span style={{ fontSize: 9, fontWeight: 600, color: TOOLTIP_COLORS.orange }}>Auto-Resolved</span>}
+                </TRow>
+                {agentInfo?.reason && (
+                  <TSub style={{ whiteSpace: 'normal', marginTop: 3, color: 'rgba(254,142,17,0.8)' }}>{agentInfo.reason}</TSub>
+                )}
+              </>
+            )
+          })()}
         </TooltipShell>
       )}
 

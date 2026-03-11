@@ -103,6 +103,10 @@ class ApiCacheStore {
     for (const key of this.cache.keys()) {
       if (key.startsWith(prefix)) this.cache.delete(key)
     }
+    // Also clear in-flight requests so dedup doesn't return stale promises
+    for (const key of this.inflight.keys()) {
+      if (key.startsWith(prefix)) this.inflight.delete(key)
+    }
   }
 
   clearAll(): void {

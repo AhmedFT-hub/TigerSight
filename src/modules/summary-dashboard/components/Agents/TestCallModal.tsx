@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { testCall, pollCallResult, fetchAgentDetails, fetchWorkspaceNumbers } from '../../data/agentsService'
 import type { AssistantDisplayItem, AgentDetails, WorkspaceNumber } from '../../data/agentsService'
+import { C, FONT_D, FONT_B, tsInputStyle, tsLabelStyle } from './agentTheme'
 
 interface TestCallModalProps {
   item: AssistantDisplayItem
@@ -10,26 +11,13 @@ interface TestCallModalProps {
 type CallStatus = 'idle' | 'calling' | 'polling' | 'completed' | 'failed'
 
 const inputStyle: React.CSSProperties = {
-  width: '100%',
+  ...tsInputStyle,
   padding: '9px 11px',
   fontSize: 12,
-  background: 'rgba(0,0,0,0.3)',
-  border: '1px solid rgba(255,255,255,0.1)',
-  borderRadius: 7,
-  color: '#FFF',
-  outline: 'none',
-  fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
-  boxSizing: 'border-box',
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
-  color: 'rgba(255,255,255,0.35)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
-  marginBottom: 4,
-  display: 'block',
+  ...tsLabelStyle,
 }
 
 export default function TestCallModal({ item, onClose }: TestCallModalProps) {
@@ -180,11 +168,11 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
   }, [isValid, calleeName, phoneNumber, fromNumber, customArgsText, maxCallLength, retryCount, callStartTime, callEndTime, item.ringgAgentId, item.id, stopPolling])
 
   const statusColor: Record<CallStatus, string> = {
-    idle: 'rgba(255,255,255,0.3)',
-    calling: 'rgba(255,255,255,0.7)',
-    polling: 'rgba(255,255,255,0.7)',
-    completed: '#22C55E',
-    failed: '#EF4444',
+    idle: C.muted,
+    calling: C.accent,
+    polling: C.accent,
+    completed: C.success,
+    failed: C.danger,
   }
 
   const statusLabel: Record<CallStatus, string> = {
@@ -203,7 +191,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
         style={{
           position: 'fixed',
           inset: 0,
-          background: 'rgba(0,0,0,0.6)',
+          background: `${C.bg}B3`,
           zIndex: 999,
           display: 'flex',
           alignItems: 'center',
@@ -219,36 +207,36 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
             maxWidth: '92vw',
             maxHeight: '85vh',
             overflow: 'auto',
-            background: 'rgba(18, 18, 20, 0.98)',
+            background: `${C.surface}FA`,
             backdropFilter: 'blur(24px)',
             WebkitBackdropFilter: 'blur(24px)',
-            border: '1px solid rgba(255,255,255,0.1)',
+            border: `1px solid ${C.border}`,
             borderRadius: 14,
             animation: 'modalScaleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
-            fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+            fontFamily: FONT_B,
           }}
         >
           {/* Header */}
           <div style={{
             padding: '18px 22px',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
+            borderBottom: `1px solid ${C.border}99`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: '#FFF' }}>Test Call</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>{item.name}</div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: C.text, fontFamily: FONT_D }}>Test Call</div>
+              <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{item.name}</div>
             </div>
             <button
               type="button"
               onClick={onClose}
               disabled={isBusy}
               style={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: `${C.border}99`,
+                border: `1px solid ${C.border}`,
                 borderRadius: 8,
-                color: 'rgba(255,255,255,0.5)',
+                color: `${C.text}80`,
                 cursor: isBusy ? 'not-allowed' : 'pointer',
                 fontSize: 14,
                 width: 32,
@@ -287,7 +275,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   disabled={isBusy}
                   style={inputStyle}
                 />
-                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginTop: 2 }}>
+                <div style={{ fontSize: 10, color: `${C.text}33`, marginTop: 2 }}>
                   +91 added automatically if no country code
                 </div>
               </div>
@@ -300,12 +288,12 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   <div style={{
                     width: 14,
                     height: 14,
-                    border: '2px solid rgba(255,255,255,0.08)',
-                    borderTopColor: 'rgba(255,255,255,0.35)',
+                    border: `2px solid ${C.border}`,
+                    borderTopColor: C.accent,
                     borderRadius: '50%',
                     animation: 'spin 0.8s linear infinite',
                   }} />
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)' }}>Loading numbers...</span>
+                  <span style={{ fontSize: 11, color: `${C.text}40` }}>Loading numbers...</span>
                 </div>
               ) : workspaceNumbers.length > 0 ? (
                 <select
@@ -330,7 +318,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   style={{ ...inputStyle, maxWidth: 240 }}
                 />
               )}
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginTop: 2 }}>
+              <div style={{ fontSize: 10, color: `${C.text}33`, marginTop: 2 }}>
                 {workspaceNumbers.length > 0 ? 'Select a provisioned workspace number' : 'Enter a provisioned workspace number'}
               </div>
             </div>
@@ -343,12 +331,12 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
               style={{
                 background: 'none',
                 border: 'none',
-                color: 'rgba(255,255,255,0.35)',
+                color: C.muted,
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 500,
                 padding: '4px 0',
-                fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                fontFamily: FONT_B,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
@@ -370,9 +358,9 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
               <div style={{
                 padding: 14,
                 marginBottom: 16,
-                background: 'rgba(0,0,0,0.12)',
+                background: `${C.surface}80`,
                 borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.04)',
+                border: `1px solid ${C.border}`,
               }}>
                 <div style={{ marginBottom: 10 }}>
                   <label style={labelStyle}>Custom Variables</label>
@@ -384,7 +372,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                     rows={3}
                     style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5 }}
                   />
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginTop: 2 }}>
+                  <div style={{ fontSize: 10, color: `${C.text}33`, marginTop: 2 }}>
                     One per line: key: value
                   </div>
                 </div>
@@ -420,12 +408,12 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   padding: '9px 24px',
                   fontSize: 12,
                   fontWeight: 600,
-                  color: isValid && !isBusy ? '#FFF' : 'rgba(255,255,255,0.3)',
-                  background: isValid && !isBusy ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${isValid && !isBusy ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                  color: isValid && !isBusy ? C.text : C.muted,
+                  background: isValid && !isBusy ? `${C.accent}1F` : C.surface,
+                  border: `1px solid ${isValid && !isBusy ? C.border : `${C.border}99`}`,
                   borderRadius: 8,
                   cursor: isValid && !isBusy ? 'pointer' : 'not-allowed',
-                  fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                  fontFamily: FONT_B,
                   transition: 'all 0.2s',
                 }}
               >
@@ -439,11 +427,11 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   style={{
                     padding: '9px 16px',
                     fontSize: 12,
-                    color: 'rgba(255,255,255,0.35)',
+                    color: C.muted,
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                    fontFamily: FONT_B,
                   }}
                 >
                   Cancel
@@ -464,7 +452,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                     {statusLabel[callStatus]}
                   </span>
                   {callId && (
-                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginLeft: 8 }}>{callId}</span>
+                    <span style={{ fontSize: 10, color: `${C.text}33`, marginLeft: 8 }}>{callId}</span>
                   )}
                 </div>
               )}
@@ -485,21 +473,21 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   {/* Analysis Data — most important */}
                   {analysisData && Object.keys(analysisData).length > 0 && (
                     <div style={{
-                      background: 'rgba(34,197,94,0.06)',
-                      border: '1px solid rgba(34,197,94,0.15)',
+                      background: `${C.success}0F`,
+                      border: `1px solid ${C.success}26`,
                       borderRadius: 10,
                       padding: 14,
                     }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(34,197,94,0.8)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: `${C.success}CC`, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
                         Analysis
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                         {Object.entries(analysisData).map(([key, val]) => (
                           <div key={key}>
-                            <div style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>
+                            <div style={{ fontSize: 10, fontWeight: 600, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>
                               {key.replace(/_/g, ' ')}
                             </div>
-                            <div style={{ fontSize: 13, color: '#FFF', fontWeight: 500 }}>
+                            <div style={{ fontSize: 13, color: C.text, fontWeight: 500 }}>
                               {val || '—'}
                             </div>
                           </div>
@@ -513,33 +501,33 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                     display: 'flex',
                     gap: 16,
                     padding: '10px 14px',
-                    background: 'rgba(255,255,255,0.03)',
+                    background: `${C.surface}80`,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.05)',
+                    border: `1px solid ${C.border}80`,
                     flexWrap: 'wrap',
                   }}>
                     {subStatus && (
                       <div>
-                        <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</div>
-                        <div style={{ fontSize: 12, color: subStatus === 'ACCEPTED' ? '#22C55E' : 'rgba(255,255,255,0.7)', fontWeight: 600 }}>{subStatus}</div>
+                        <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</div>
+                        <div style={{ fontSize: 12, color: subStatus === 'ACCEPTED' ? C.success : `${C.text}B3`, fontWeight: 600 }}>{subStatus}</div>
                       </div>
                     )}
                     {duration != null && (
                       <div>
-                        <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Duration</div>
-                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>{Math.round(duration)}s</div>
+                        <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Duration</div>
+                        <div style={{ fontSize: 12, color: `${C.text}B3` }}>{Math.round(duration)}s</div>
                       </div>
                     )}
                     {(agentMsgs != null || userMsgs != null) && (
                       <div>
-                        <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Messages</div>
-                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>Agent: {agentMsgs ?? 0} · User: {userMsgs ?? 0}</div>
+                        <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Messages</div>
+                        <div style={{ fontSize: 12, color: `${C.text}B3` }}>Agent: {agentMsgs ?? 0} · User: {userMsgs ?? 0}</div>
                       </div>
                     )}
                     {callCost != null && (
                       <div>
-                        <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cost</div>
-                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>₹{callCost}</div>
+                        <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cost</div>
+                        <div style={{ fontSize: 12, color: `${C.text}B3` }}>₹{callCost}</div>
                       </div>
                     )}
                   </div>
@@ -547,14 +535,14 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                   {/* Transcript */}
                   {Array.isArray(transcript) && transcript.length > 0 && (
                     <div style={{
-                      background: 'rgba(0,0,0,0.15)',
-                      border: '1px solid rgba(255,255,255,0.05)',
+                      background: `${C.bg}26`,
+                      border: `1px solid ${C.border}80`,
                       borderRadius: 10,
                       padding: 14,
                       maxHeight: 260,
                       overflow: 'auto',
                     }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
                         Transcript
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -570,7 +558,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                               <div style={{
                                 fontSize: 9,
                                 fontWeight: 700,
-                                color: isBot ? 'rgba(96,165,250,0.7)' : 'rgba(255,255,255,0.4)',
+                                color: isBot ? `${C.accent}B3` : `${C.text}66`,
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.04em',
                                 minWidth: 36,
@@ -581,7 +569,7 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
                               </div>
                               <div style={{
                                 fontSize: 12,
-                                color: isBot ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.85)',
+                                color: isBot ? `${C.text}A6` : `${C.text}D9`,
                                 lineHeight: 1.55,
                               }}>
                                 {text}
@@ -600,12 +588,12 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
             {callResult?._timeout && (
               <div style={{
                 marginTop: 14,
-                background: 'rgba(0,0,0,0.2)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: `${C.bg}33`,
+                border: `1px solid ${C.border}99`,
                 borderRadius: 8,
                 padding: 14,
                 fontSize: 12,
-                color: 'rgba(255,255,255,0.5)',
+                color: `${C.text}80`,
               }}>
                 Call completed (poll timeout — check dashboard for details).
               </div>
@@ -615,12 +603,12 @@ export default function TestCallModal({ item, onClose }: TestCallModalProps) {
             {error && (
               <div style={{
                 marginTop: 14,
-                background: 'rgba(239,68,68,0.08)',
-                border: '1px solid rgba(239,68,68,0.15)',
+                background: `${C.danger}14`,
+                border: `1px solid ${C.danger}26`,
                 borderRadius: 8,
                 padding: 12,
                 fontSize: 12,
-                color: '#EF4444',
+                color: C.danger,
               }}>
                 {error}
               </div>

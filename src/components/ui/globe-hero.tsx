@@ -32,7 +32,7 @@ const Globe: React.FC<{
       <mesh>
         <sphereGeometry args={[radius, 64, 64]} />
         <meshBasicMaterial
-          color="#f4f4f5"
+          color="hsl(var(--foreground))"
           transparent
           opacity={0.15}
           wireframe

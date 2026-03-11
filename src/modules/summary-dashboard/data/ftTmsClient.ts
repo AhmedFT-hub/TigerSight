@@ -143,11 +143,11 @@ export const ftTmsFetch = async (pathOrUrl: string, options: RequestInit = {}): 
     return headers
   }
 
-  const isEqsRequest = url.includes('/api/eqs/')
-  const deskToken = isEqsRequest ? TokenManager.getDeskToken() : null
+  const needsDeskToken = url.includes('/api/eqs/') || url.includes('/api/control-tower-service/')
+  const deskToken = needsDeskToken ? TokenManager.getDeskToken() : null
   const usingDeskToken = Boolean(deskToken)
 
-  // Prefer desk token for EQS requests; otherwise use login/access token.
+  // Prefer desk token for EQS and control-tower-service requests; otherwise use login/access token.
   let token = deskToken || TokenManager.getAccessToken()
   if (import.meta.env.DEV) {
     try {

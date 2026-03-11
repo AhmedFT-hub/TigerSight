@@ -6,6 +6,7 @@ export interface Plant {
   monthlyVolume: number
   utilization: number
   state: string
+  supportedMaterials?: string[]
 }
 
 export interface Consignee {
@@ -18,6 +19,7 @@ export interface Consignee {
   currentPlant: string
   monthlyShipments: number
   demandTons: number
+  materialType?: string
 }
 
 export interface Lane {
@@ -29,10 +31,24 @@ export interface Lane {
   costPerShipment: number
 }
 
+export interface MaterialType {
+  id: string
+  name: string
+  hazardous: boolean
+}
+
+export const MATERIAL_TYPES: MaterialType[] = [
+  { id: 'M1', name: 'Steel Sheets', hazardous: false },
+  { id: 'M2', name: 'Auto Components', hazardous: false },
+  { id: 'M3', name: 'Hazardous Chemicals', hazardous: true },
+  { id: 'M4', name: 'Heavy Machinery', hazardous: false },
+  { id: 'M5', name: 'Finished Vehicles', hazardous: false },
+]
+
 export const PLANTS: Plant[] = [
-  { id: "P1", name: "Pune Plant", lat: 18.5204, lon: 73.8567, monthlyVolume: 2420, utilization: 81, state: "Maharashtra" },
-  { id: "P2", name: "Chennai Plant", lat: 13.0827, lon: 80.2707, monthlyVolume: 1850, utilization: 67, state: "Tamil Nadu" },
-  { id: "P3", name: "Delhi Plant", lat: 28.7041, lon: 77.1025, monthlyVolume: 3100, utilization: 89, state: "Delhi" },
+  { id: "P1", name: "Pune Plant", lat: 18.5204, lon: 73.8567, monthlyVolume: 2420, utilization: 81, state: "Maharashtra", supportedMaterials: ['M1', 'M2', 'M4', 'M5'] },
+  { id: "P2", name: "Chennai Plant", lat: 13.0827, lon: 80.2707, monthlyVolume: 1850, utilization: 67, state: "Tamil Nadu", supportedMaterials: ['M1', 'M2', 'M3', 'M5'] },
+  { id: "P3", name: "Delhi Plant", lat: 28.7041, lon: 77.1025, monthlyVolume: 3100, utilization: 89, state: "Delhi", supportedMaterials: ['M1', 'M2', 'M4', 'M5'] },
 ]
 
 export const CONSIGNEES: Consignee[] = [
@@ -69,4 +85,46 @@ export const LANES: Lane[] = [
   { plantId: "P1", consigneeId: "C9", distanceKm: 360, avgTransitHrs: 12, otif: 90, costPerShipment: 18000 },
   { plantId: "P2", consigneeId: "C9", distanceKm: 840, avgTransitHrs: 26, otif: 83, costPerShipment: 38000 },
   { plantId: "P1", consigneeId: "C10", distanceKm: 80, avgTransitHrs: 4, otif: 97, costPerShipment: 6000 },
+]
+
+export interface WeightProfile {
+  id: string
+  name: string
+  icon: string
+  weights: { cost: number; distance: number; otif: number; transit: number }
+}
+
+export const WEIGHT_PROFILES: WeightProfile[] = [
+  { id: 'cost_first', name: 'Cost Leader', icon: '₹', weights: { cost: 0.6, distance: 0.2, otif: 0.1, transit: 0.1 } },
+  { id: 'balanced', name: 'Balanced', icon: '⚖', weights: { cost: 0.4, distance: 0.3, otif: 0.2, transit: 0.1 } },
+  { id: 'service_first', name: 'Service Excellence', icon: '🎯', weights: { cost: 0.1, distance: 0.2, otif: 0.5, transit: 0.2 } },
+]
+
+export const SEASONAL_DEMAND: Record<string, number[]> = {
+  C1: [1.0, 0.9, 1.1, 1.2, 1.0, 0.8, 0.9, 1.0, 1.3, 1.4, 1.5, 1.6],
+  C2: [1.0, 1.0, 1.0, 1.1, 1.2, 1.0, 0.9, 0.9, 1.0, 1.1, 1.2, 1.0],
+  C3: [0.9, 0.9, 1.0, 1.1, 1.0, 0.8, 0.8, 0.9, 1.1, 1.3, 1.4, 1.5],
+  C4: [1.1, 1.0, 1.0, 1.2, 1.3, 1.1, 0.9, 0.8, 1.0, 1.2, 1.4, 1.5],
+  C5: [1.0, 1.0, 1.1, 1.0, 0.9, 0.8, 0.9, 1.0, 1.2, 1.3, 1.4, 1.3],
+  C6: [0.8, 0.9, 1.0, 1.1, 1.0, 0.9, 0.8, 0.9, 1.0, 1.2, 1.3, 1.4],
+  C7: [1.2, 1.1, 1.0, 0.9, 0.8, 0.7, 0.8, 0.9, 1.1, 1.3, 1.5, 1.6],
+  C8: [1.0, 1.0, 1.1, 1.2, 1.1, 0.9, 0.8, 0.9, 1.0, 1.2, 1.3, 1.4],
+  C9: [1.1, 1.0, 1.0, 1.1, 1.2, 1.0, 0.9, 0.9, 1.0, 1.1, 1.3, 1.5],
+  C10: [1.0, 0.9, 1.0, 1.1, 1.0, 0.9, 0.8, 0.9, 1.1, 1.3, 1.5, 1.7],
+}
+
+export interface MultiStopRoute {
+  id: string
+  plantId: string
+  stops: string[]
+  totalDistanceKm: number
+  currentCostPerTrip: number
+  avgTransitHrs: number
+  otif: number
+  tripsPerMonth: number
+}
+
+export const MULTI_STOP_ROUTES: MultiStopRoute[] = [
+  { id: 'MSR1', plantId: 'P1', stops: ['C1', 'C2', 'C3'], totalDistanceKm: 980, currentCostPerTrip: 52000, avgTransitHrs: 36, otif: 81, tripsPerMonth: 20 },
+  { id: 'MSR2', plantId: 'P3', stops: ['C7', 'C8'], totalDistanceKm: 520, currentCostPerTrip: 28000, avgTransitHrs: 18, otif: 89, tripsPerMonth: 15 },
 ]

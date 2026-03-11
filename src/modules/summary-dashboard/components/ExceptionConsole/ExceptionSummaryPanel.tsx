@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
-import { Chart as ChartJS, ArcElement } from 'chart.js'
+import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip } from 'chart.js'
 import { Doughnut } from 'react-chartjs-2'
 import type {
   Severity,
@@ -14,7 +14,7 @@ import type {
 import type { DelayBucketConfig } from './ExceptionCommandConsole'
 import type { LiveVehicleLocation } from '../../data/liveVehicleService'
 import { fetchBranchChildren } from '../../data/branchApiService'
-ChartJS.register(ArcElement)
+ChartJS.register(ArcElement, ChartTooltip)
 
 export type LeftPanelView = 'exceptions' | 'vehicles'
 
@@ -75,15 +75,15 @@ interface ExceptionSummaryPanelProps {
   /** Real API dimension breakdowns — if provided, used instead of client-side aggregation */
   transporterBreakdown?: DimensionCount[] | null
   branchBreakdown?: DimensionCount[] | null
-  routeBreakdown?: DimensionCount[] | null
+  consigneeBreakdown?: DimensionCount[] | null
 }
 
 const STATUS_TABS = ['All', 'En route to loading', 'At Plant', 'In-Transit', 'At Destination', 'Last Mile'] as const
-const SLICE_TABS = ['Branches', 'Transporters', 'Routes'] as const
-const SLICE_DIMENSION: Record<(typeof SLICE_TABS)[number], 'branch' | 'transporter' | 'route'> = {
+const SLICE_TABS = ['Branches', 'Transporters', 'Consignees'] as const
+const SLICE_DIMENSION: Record<(typeof SLICE_TABS)[number], 'branch' | 'transporter' | 'consignee'> = {
   Branches: 'branch',
   Transporters: 'transporter',
-  Routes: 'route',
+  Consignees: 'consignee',
 }
 // Fallback when no exception data (Figma sample)
 const MOCK_BRANCHES = [
@@ -480,7 +480,7 @@ export default function ExceptionSummaryPanel({
   allVehicles = [],
   transporterBreakdown: realTransporterBreakdown,
   branchBreakdown: realBranchBreakdown,
-  routeBreakdown: realRouteBreakdown,
+  consigneeBreakdown: realConsigneeBreakdown,
 }: ExceptionSummaryPanelProps) {
   const [sliceTab, setSliceTab] = useState<(typeof SLICE_TABS)[number]>('Branches')
   const [sliceOn, setSliceOn] = useState(false)
@@ -590,7 +590,7 @@ export default function ExceptionSummaryPanel({
     // Prefer real API breakdown data when available
     const realData = dim === 'branch' ? realBranchBreakdown
       : dim === 'transporter' ? realTransporterBreakdown
-      : realRouteBreakdown
+      : realConsigneeBreakdown
     if (realData && realData.length > 0) {
       const top = realData.slice(0, 6)
       const max = Math.max(...top.map(d => d.count), 1)
@@ -605,13 +605,13 @@ export default function ExceptionSummaryPanel({
       let key: string
       if (dim === 'branch') key = e.originName || e.location || 'Unknown'
       else if (dim === 'transporter') key = e.transporterName || 'Others'
-      else key = `${e.originName || 'Unknown'} → ${e.destinationName || 'Unknown'}`
+      else key = e.destinationName || 'Unknown'
       map.set(key, (map.get(key) || 0) + 1)
     })
     const entries = Array.from(map.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6)
     const max = Math.max(...entries.map(([, c]) => c), 1)
     return entries.map(([name, count]) => ({ name, count, fillPercent: Math.round((count / max) * 100), dimensionValue: name }))
-  }, [exceptionsForSlice, sliceTab, realBranchBreakdown, realTransporterBreakdown, realRouteBreakdown])
+  }, [exceptionsForSlice, sliceTab, realBranchBreakdown, realTransporterBreakdown, realConsigneeBreakdown])
 
   if (isLoading) {
     return (
@@ -647,116 +647,6 @@ export default function ExceptionSummaryPanel({
         gap: '20px',
       }}
     >
-      {/* Segmented: All Vehicles | Exceptions */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '4px',
-          padding: '8px',
-          borderRadius: '8px',
-          background: FIGMA.bgSecondary,
-        }}
-      >
-        {(['vehicles', 'exceptions'] as const).map((view) => {
-          const isActive = leftPanelView === view
-          const label = view === 'vehicles' ? 'All Vehicles' : 'Exceptions'
-          return (
-            <button
-              key={view}
-              type="button"
-              onClick={() => onLeftPanelViewChange?.(view)}
-              style={{
-                flex: 1,
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '12px',
-                padding: '8px 12px',
-                borderRadius: '4px',
-                border: 'none',
-                background: isActive ? FIGMA.bgPrimary : 'transparent',
-                color: isActive ? FIGMA.primary : FIGMA.secondary,
-                fontSize: '14px',
-                fontWeight: 500,
-                cursor: 'pointer',
-                boxShadow: isActive ? '0px 4px 4px 0px rgba(0,0,0,0.08)' : 'none',
-              }}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Status tabs */}
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', flexShrink: 0, alignItems: 'center' }}>
-        {STATUS_TABS.map((tab) => {
-          const isActive = statusTab === tab
-          const isLastMile = tab === 'Last Mile'
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => onStatusTabFilter?.(tab)}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                border: `1px solid ${isLastMile && isActive ? '#F59E0B' : FIGMA.tertiary}`,
-                background: isActive ? (isLastMile ? 'rgba(245,158,11,0.12)' : FIGMA.borderSecondary) : 'transparent',
-                color: isLastMile && isActive ? '#F59E0B' : FIGMA.primary,
-                fontSize: '16px',
-                fontWeight: isActive ? 600 : 400,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              {tab}
-              {isLastMile && lastMileCount != null && (
-                <span style={{ fontSize: 12, fontWeight: 700, background: isActive ? '#F59E0B' : FIGMA.tertiary, color: isActive ? '#000' : FIGMA.primary, borderRadius: 10, padding: '1px 7px', minWidth: 20, textAlign: 'center' }}>{lastMileCount}</span>
-              )}
-            </button>
-          )
-        })}
-        {/* Last Mile radius config — visible when Last Mile tab is active */}
-        {statusTab === 'Last Mile' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 4, padding: '4px 12px', borderRadius: 8, border: `1px solid ${FIGMA.tertiary}`, background: 'rgba(245,158,11,0.06)' }}>
-            <span style={{ fontSize: 13, color: FIGMA.tertiary, whiteSpace: 'nowrap' }}>Radius:</span>
-            <input
-              type="number"
-              min={10}
-              max={500}
-              step={10}
-              value={lastMileRadiusKm}
-              onChange={e => onLastMileRadiusChange?.(Math.max(10, Math.min(500, Number(e.target.value) || 100)))}
-              style={{ width: 52, padding: '4px 6px', borderRadius: 6, border: `1px solid ${FIGMA.tertiary}`, background: 'transparent', color: FIGMA.primary, fontSize: 14, fontWeight: 600, textAlign: 'center' }}
-            />
-            <span style={{ fontSize: 13, color: FIGMA.tertiary }}>km</span>
-          </div>
-        )}
-      </div>
-
-      {/* Dropdown filters: Branch, Transporter */}
-      <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
-        <SearchableDropdown
-          options={branchFilterOptions}
-          value={selectedBranchFilter}
-          onChange={v => onBranchFilterChange?.(v)}
-          placeholder="All Branches"
-          isLoading={isDropdownFiltering && !!selectedBranchFilter}
-          onSearch={q => fetchBranchChildren(q)}
-        />
-        <SearchableDropdown
-          options={transporterFilterOptions}
-          value={selectedTransporterFilter}
-          onChange={v => onTransporterFilterChange?.(v)}
-          placeholder="All Transporters"
-          isLoading={isDropdownFiltering && !!selectedTransporterFilter}
-        />
-      </div>
-
       {/* Big number: vehicles count (All Vehicles) or exception total (Exceptions) */}
       <div
         style={{
@@ -962,75 +852,77 @@ export default function ExceptionSummaryPanel({
             </button>
           </div>
 
-          {/* Branches / Transporters / Routes tabs + list */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flexShrink: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-              <div style={{ display: 'flex', gap: '4px' }}>
-                {SLICE_TABS.map((tab) => {
-                  const isActive = sliceTab === tab
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setSliceTab(tab)}
-                      style={{
-                        padding: '8px 16px',
-                        borderRadius: '8px',
-                        border: `1px solid ${FIGMA.tertiary}`,
-                        background: isActive ? FIGMA.borderSecondary : 'transparent',
-                        color: FIGMA.primary,
-                        fontSize: '16px',
-                        fontWeight: isActive ? 600 : 400,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {tab}
-                    </button>
-                  )
-                })}
-              </div>
-              <button
-                type="button"
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '100px',
-                  background: FIGMA.primary,
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: FIGMA.bgPrimary,
-                }}
-                aria-label="More"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {sliceListItems.map((b) => (
-                <div
-                  key={b.dimensionValue}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '16px' }}>
-                    <span style={{ color: FIGMA.primary, fontWeight: 400 }}>{b.name}</span>
-                    <span style={{ color: FIGMA.secondary, fontWeight: 600 }}>{b.count}</span>
-                  </div>
-                  <div style={{ height: '16px', borderRadius: '4px', overflow: 'hidden', background: FIGMA.borderSecondary }}>
-                    <div style={{ width: `${b.fillPercent}%`, height: '100%', background: b.fillPercent > 70 ? '#FF3533' : '#1890FF', borderRadius: '4px' }} />
-                  </div>
+          {/* Branches / Transporters / Routes tabs + list — only when slice toggle is on */}
+          {sliceOn && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  {SLICE_TABS.map((tab) => {
+                    const isActive = sliceTab === tab
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setSliceTab(tab)}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '8px',
+                          border: `1px solid ${FIGMA.tertiary}`,
+                          background: isActive ? FIGMA.borderSecondary : 'transparent',
+                          color: FIGMA.primary,
+                          fontSize: '16px',
+                          fontWeight: isActive ? 600 : 400,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {tab}
+                      </button>
+                    )
+                  })}
                 </div>
-              ))}
+                <button
+                  type="button"
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '100px',
+                    background: FIGMA.primary,
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: FIGMA.bgPrimary,
+                  }}
+                  aria-label="More"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {sliceListItems.map((b) => (
+                  <div
+                    key={b.dimensionValue}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '16px' }}>
+                      <span style={{ color: FIGMA.primary, fontWeight: 400 }}>{b.name}</span>
+                      <span style={{ color: FIGMA.secondary, fontWeight: 600 }}>{b.count}</span>
+                    </div>
+                    <div style={{ height: '16px', borderRadius: '4px', overflow: 'hidden', background: FIGMA.borderSecondary }}>
+                      <div style={{ width: `${b.fillPercent}%`, height: '100%', background: b.fillPercent > 70 ? '#FF3533' : '#1890FF', borderRadius: '4px' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 
-      {/* All Vehicles view: only SLICE + Branches list (simplified) */}
+      {/* All Vehicles view: only SLICE + horizontal bar charts */}
       {leftPanelView === 'vehicles' && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
@@ -1065,6 +957,7 @@ export default function ExceptionSummaryPanel({
               />
             </button>
           </div>
+          {sliceOn && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flexShrink: 0 }}>
             <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', flexShrink: 0 }}>
               {SLICE_TABS.map((tab) => {
@@ -1107,6 +1000,7 @@ export default function ExceptionSummaryPanel({
               ))}
             </div>
           </div>
+          )}
         </>
       )}
     </div>

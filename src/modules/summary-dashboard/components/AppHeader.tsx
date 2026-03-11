@@ -50,7 +50,7 @@ const MENU_ITEMS = [
 export default function AppHeader() {
   const { user, logout, isAuthenticated } = useAuth()
   const navigate = useNavigate()
-  const { isDark, toggleTheme } = useTheme()
+  const { isDark, toggleTheme, variant, setVariant } = useTheme()
   const [companyDisplayName, setCompanyDisplayName] = useState('')
   const { data: hierarchyData, error: hierarchyError } = useCompanyHierarchy()
 
@@ -215,17 +215,22 @@ export default function AppHeader() {
           >
             <BellIcon size={20} />
           </button>
-          {/* Theme toggle */}
-          <button type="button" onClick={toggleTheme} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} style={{
-            width: 24, height: 24, padding: 0, border: 'none',
-            background: 'transparent', cursor: 'pointer', color: 'var(--muted-foreground)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'color 0.15s',
-          }}
-            onMouseEnter={e => { e.currentTarget.style.color = 'var(--foreground)' }}
-            onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted-foreground)' }}
+          {/* Theme variant toggle */}
+          <button
+            type="button"
+            onClick={() => setVariant(variant === 'origin-ui' ? 'ft-dark' : 'origin-ui')}
+            title={variant === 'origin-ui' ? 'Switch to FT Dark theme' : 'Switch to Origin UI theme'}
+            style={{
+              height: 24, padding: '0 6px', border: '1px solid var(--border)',
+              borderRadius: 6, background: 'var(--secondary)', cursor: 'pointer',
+              color: 'var(--muted-foreground)', fontSize: 10, fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              transition: 'color 0.15s, border-color 0.15s', letterSpacing: '0.02em',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color = 'var(--foreground)'; e.currentTarget.style.borderColor = 'var(--ring)' }}
+            onMouseLeave={e => { e.currentTarget.style.color = 'var(--muted-foreground)'; e.currentTarget.style.borderColor = 'var(--border)' }}
           >
-            {isDark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+            {variant === 'origin-ui' ? 'OUI' : 'FT'}
           </button>
         </div>
 

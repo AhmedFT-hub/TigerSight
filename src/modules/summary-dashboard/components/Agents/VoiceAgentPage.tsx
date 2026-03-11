@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
+import { C, FONT_D, FONT_M, FONT_B } from './agentTheme'
 import {
   fetchRinggAssistants,
   ringgToDisplayItem,
@@ -54,15 +55,15 @@ export default function VoiceAgentPage({ onCreateClick, onPlaygroundClick, onBac
           style={{
             background: 'none',
             border: 'none',
-            color: 'rgba(255,255,255,0.4)',
+            color: C.muted,
             cursor: 'pointer',
             fontSize: 13,
             padding: 0,
-            fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+            fontFamily: FONT_M,
             transition: 'color 0.2s',
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)' }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.4)' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = `${C.text}B3` }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = C.muted }}
         >
           ← Back to Agents
         </button>
@@ -71,18 +72,18 @@ export default function VoiceAgentPage({ onCreateClick, onPlaygroundClick, onBac
             <h2 style={{
               fontSize: 22,
               fontWeight: 600,
-              color: '#FFF',
+              color: C.text,
               margin: '0 0 6px',
               letterSpacing: '-0.01em',
-              fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+              fontFamily: FONT_D,
             }}>
               Voice Calling Agent
             </h2>
             <p style={{
               fontSize: 13,
-              color: 'rgba(255,255,255,0.38)',
+              color: C.muted,
               margin: 0,
-              fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+              fontFamily: FONT_B,
             }}>
               Manage your automated voice calling assistants.
             </p>
@@ -95,26 +96,24 @@ export default function VoiceAgentPage({ onCreateClick, onPlaygroundClick, onBac
                 padding: '9px 20px',
                 fontSize: 13,
                 fontWeight: 600,
-                color: '#FFF',
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.18)',
-                borderRadius: 10,
+                color: `${C.text}B3`,
+                background: C.surface,
+                border: `1px solid ${C.border}`,
+                borderRadius: 8,
                 cursor: 'pointer',
-                fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                fontFamily: FONT_B,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
                 transition: 'all 0.2s',
                 letterSpacing: '0.01em',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.15)'
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.25)'
-                e.currentTarget.style.transform = 'translateY(-1px)'
+                e.currentTarget.style.background = `${C.accent}1F`
+                e.currentTarget.style.borderColor = `${C.accent}40`
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.18)'
-                e.currentTarget.style.transform = 'translateY(0)'
+                e.currentTarget.style.background = C.surface
+                e.currentTarget.style.borderColor = C.border
               }}
             >
               Playground
@@ -126,26 +125,24 @@ export default function VoiceAgentPage({ onCreateClick, onPlaygroundClick, onBac
                 padding: '9px 20px',
                 fontSize: 13,
                 fontWeight: 600,
-                color: '#FFF',
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.18)',
-                borderRadius: 10,
+                color: C.text,
+                background: `${C.accent}1F`,
+                border: `1px solid ${C.accent}40`,
+                borderRadius: 8,
                 cursor: 'pointer',
-                fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                fontFamily: FONT_B,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
                 transition: 'all 0.2s',
                 letterSpacing: '0.01em',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.15)'
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.25)'
-                e.currentTarget.style.transform = 'translateY(-1px)'
+                e.currentTarget.style.background = `${C.accent}33`
+                e.currentTarget.style.borderColor = `${C.accent}66`
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.18)'
-                e.currentTarget.style.transform = 'translateY(0)'
+                e.currentTarget.style.background = `${C.accent}1F`
+                e.currentTarget.style.borderColor = `${C.accent}40`
               }}
             >
               + Create Assistant
@@ -167,15 +164,15 @@ export default function VoiceAgentPage({ onCreateClick, onPlaygroundClick, onBac
           <div style={{
             width: 32,
             height: 32,
-            border: '3px solid rgba(255,255,255,0.08)',
-            borderTopColor: 'rgba(255,255,255,0.5)',
+            border: `3px solid ${C.border}`,
+            borderTopColor: C.accent,
             borderRadius: '50%',
             animation: 'spin 0.8s linear infinite',
           }} />
           <span style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,0.3)',
-            fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+            color: C.muted,
+            fontFamily: FONT_B,
           }}>
             Loading assistants…
           </span>
@@ -188,9 +185,9 @@ export default function VoiceAgentPage({ onCreateClick, onPlaygroundClick, onBac
         <div style={{
           textAlign: 'center',
           padding: '60px 20px',
-          color: 'rgba(255,255,255,0.25)',
+          color: C.muted,
           fontSize: 14,
-          fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+          fontFamily: FONT_B,
         }}>
           <div style={{ fontSize: 36, marginBottom: 12, opacity: 0.4 }}>📞</div>
           No assistants yet. Click "Create Assistant" to get started.

@@ -184,7 +184,10 @@ export async function generateFleetInsight(input: FleetSignalInput): Promise<Tig
   }
 }
 
-/* ── Raw LLM call via Vercel serverless proxy ── */
+/* ── Raw LLM call — direct to LiteLLM (internal, requires VPN) ── */
+const LITELLM_URL = 'https://litellm.int.freighttiger.com/v1'
+const LITELLM_MODEL = 'gpt-4o-mini'
+const LITELLM_API_KEY = 'sk-rC4J0IuSHW7xA5tk5IzWQQ'
 const TIMEOUT_MS = 60_000
 
 async function callLLMRaw(systemPrompt: string, userPrompt: string): Promise<string> {
@@ -192,23 +195,35 @@ async function callLLMRaw(systemPrompt: string, userPrompt: string): Promise<str
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
   try {
-    const response = await fetch('/api/fleet-insight', {
+    const response = await fetch(`${LITELLM_URL}/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ systemPrompt, userPrompt }),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${LITELLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: LITELLM_MODEL,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: 3000,
+      }),
       signal: controller.signal,
     })
 
     clearTimeout(timeoutId)
 
     if (!response.ok) {
-      const errData = await response.json().catch(() => ({}))
-      throw new Error(errData.error || `API error: ${response.status}`)
+      const errText = await response.text().catch(() => '')
+      throw new Error(`LLM API error: ${response.status} ${errText}`)
     }
 
     const data = await response.json()
-    if (!data.content) throw new Error('Empty response from LLM')
-    return data.content
+    const content = data.choices?.[0]?.message?.content
+    if (!content) throw new Error('Empty response from LLM')
+    return content
   } catch (error) {
     clearTimeout(timeoutId)
     throw error instanceof Error ? error : new Error(String(error))

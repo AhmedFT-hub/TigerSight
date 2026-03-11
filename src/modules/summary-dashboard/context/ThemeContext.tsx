@@ -1,16 +1,20 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 
 type Theme = 'light' | 'dark'
+type ThemeVariant = 'origin-ui' | 'ft-dark'
 
 interface ThemeContextValue {
   theme: Theme
   toggleTheme: () => void
   isDark: boolean
+  variant: ThemeVariant
+  setVariant: (v: ThemeVariant) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 const STORAGE_KEY = 'ts-theme'
+const VARIANT_KEY = 'ts-theme-variant'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
@@ -21,6 +25,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return 'dark'
   })
 
+  const [variant, setVariant] = useState<ThemeVariant>(() => {
+    try {
+      const stored = localStorage.getItem(VARIANT_KEY)
+      if (stored === 'origin-ui' || stored === 'ft-dark') return stored as ThemeVariant
+    } catch {}
+    return 'origin-ui'
+  })
+
   useEffect(() => {
     const root = document.documentElement
     if (theme === 'dark') {
@@ -28,15 +40,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } else {
       root.classList.remove('dark')
     }
+    // Apply variant class
+    root.classList.remove('ft-dark', 'origin-ui')
+    root.classList.add(variant)
     try {
       localStorage.setItem(STORAGE_KEY, theme)
+      localStorage.setItem(VARIANT_KEY, variant)
     } catch {}
-  }, [theme])
+  }, [theme, variant])
 
   const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === 'dark' }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === 'dark', variant, setVariant }}>
       {children}
     </ThemeContext.Provider>
   )

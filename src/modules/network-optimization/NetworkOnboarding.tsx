@@ -8,7 +8,7 @@ const FONT_B = "'Inter', -apple-system, sans-serif"
 
 const C = {
   bg: '#020408',
-  accent: '#00D4FF',
+  accent: '#FE8E11',
   success: '#00FF88',
   warning: '#FFB800',
   text: '#F0F4FF',
@@ -73,7 +73,7 @@ export default function NetworkOnboarding({ progress, onComplete }: NetworkOnboa
     if (phase !== prevPhaseRef.current) {
       prevPhaseRef.current = phase
       if (phase === 'checking-cache') {
-        setTerminalLines(l => [...l, '> Initializing Network Intelligence Agent...', '> Checking for cached network master...'])
+        setTerminalLines(l => [...l, '> Initializing Optima...', '> Checking for cached network master...'])
       } else if (phase === 'fetching') {
         setTerminalLines(l => [...l, '> No cache found. Starting fresh collection.', `> Fetching closed journeys (page ${currentPage})...`])
       } else if (phase === 'processing') {
@@ -109,9 +109,9 @@ export default function NetworkOnboarding({ progress, onComplete }: NetworkOnboa
   const config = PHASE_CONFIG[phase]
   const quip = phase === 'fetching' ? FETCH_QUIPS[currentQuipIdx] : config.quip
   const pct = phase === 'done' ? 100
-    : phase === 'optimizing' ? 90
-    : phase === 'processing' ? 75
-    : phase === 'fetching' ? Math.min(70, 10 + (progress?.currentPage ?? 1) * 5)
+    : phase === 'optimizing' ? 85
+    : phase === 'processing' ? 70
+    : phase === 'fetching' ? Math.min(65, 10 + (progress?.currentPage ?? 1) * 5)
     : 5
 
   return (
@@ -189,7 +189,7 @@ export default function NetworkOnboarding({ progress, onComplete }: NetworkOnboa
               fontFamily: FONT_D, fontSize: 22, fontWeight: 800, color: C.text,
               letterSpacing: '0.06em', margin: '0 0 8px',
             }}>
-              Building Your Network
+              Optima — Building Your Network
             </h1>
 
             {/* Phase label */}
@@ -312,7 +312,7 @@ export default function NetworkOnboarding({ progress, onComplete }: NetworkOnboa
               fontFamily: FONT_D, fontSize: 24, fontWeight: 800, color: C.text,
               letterSpacing: '0.06em', margin: '0 0 8px',
             }}>
-              Network Mapped
+              Optima Ready
             </h1>
             <p style={{
               fontFamily: FONT_B, fontSize: 14, color: `${C.text}50`, margin: 0,

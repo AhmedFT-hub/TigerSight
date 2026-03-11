@@ -1,11 +1,15 @@
 import type { ExceptionCategory } from './exceptionCommandService'
 
+const VERCEL_API_BASE = window.location.hostname.includes('vercel.app')
+  ? ''
+  : 'https://tiger-sight.vercel.app'
+
 const RING_AI_API_URL = import.meta.env.DEV
   ? '/__ringg_ai/ca/api/v0/calling/outbound/individual'
-  : '/api/ringg-call'
+  : `${VERCEL_API_BASE}/api/ringg-call`
 const RING_AI_API_KEY = 'f387931f-e111-49a9-a870-1d8c8c83d22e'
 
-const WEBHOOK_POLL_URL = '/api/ringg-webhook'
+const WEBHOOK_POLL_URL = `${VERCEL_API_BASE}/api/ringg-webhook`
 
 const AGENT_IDS: Record<ExceptionCategory, string> = {
   long_stoppages: '4040d949-fb87-4905-b7b2-fb02c52d5e04',

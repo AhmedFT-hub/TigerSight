@@ -5,8 +5,11 @@ import AgentCard from './AgentCard'
 import VoiceAgentPage from './VoiceAgentPage'
 import CreateAssistantForm from './CreateAssistantForm'
 import VoiceAgentPlayground from './VoiceAgentPlayground'
+import SentryAgentPage from './SentryAgentPage'
+import { C, FONT_D, FONT_M, FONT_B } from './agentTheme'
 
 const NetworkOptimizer = lazy(() => import('../../../network-optimization/index'))
+const DiversionDetection = lazy(() => import('../../../diversion-detection/index'))
 
 interface AgentsDashboardProps {
   activeTab: TabId
@@ -34,23 +37,69 @@ export default function AgentsDashboard({ activeTab, onTabChange }: AgentsDashbo
             zIndex: 40,
             padding: '6px 14px',
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.12)',
-            background: 'rgba(2,4,8,0.7)',
+            border: `1px solid ${C.border}`,
+            background: `${C.bg}B3`,
             backdropFilter: 'blur(12px)',
             WebkitBackdropFilter: 'blur(12px)',
-            color: 'rgba(255,255,255,0.6)',
+            color: `${C.text}99`,
             fontSize: 11,
             fontWeight: 500,
             cursor: 'pointer',
-            fontFamily: "'JetBrains Mono', 'Inter', sans-serif",
+            fontFamily: FONT_M,
             letterSpacing: '0.04em',
           }}
         >
           ← BACK
         </button>
-        <Suspense fallback={<div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, padding: 24 }}>Loading Network Optimizer...</div>}>
+        <Suspense fallback={<div style={{ color: `${C.text}80`, fontSize: 14, padding: 24 }}>Loading Optima...</div>}>
           <NetworkOptimizer />
         </Suspense>
+      </div>
+    )
+  }
+
+  // ── Sub-view: Diversion Detection ──
+  if (activeTab === 'agents-diversion-detection') {
+    return (
+      <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+        <button
+          type="button"
+          onClick={() => onTabChange('agents' as TabId)}
+          style={{
+            position: 'absolute',
+            top: 12,
+            left: 12,
+            zIndex: 40,
+            padding: '6px 14px',
+            borderRadius: 8,
+            border: `1px solid ${C.border}`,
+            background: `${C.bg}B3`,
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            color: `${C.text}99`,
+            fontSize: 11,
+            fontWeight: 500,
+            cursor: 'pointer',
+            fontFamily: FONT_M,
+            letterSpacing: '0.04em',
+          }}
+        >
+          ← BACK
+        </button>
+        <Suspense fallback={<div style={{ color: `${C.text}80`, fontSize: 14, padding: 24 }}>Loading Diversion Detection...</div>}>
+          <DiversionDetection />
+        </Suspense>
+      </div>
+    )
+  }
+
+  // ── Sub-view: Sentry ──
+  if (activeTab === 'agents-sentry') {
+    return (
+      <div style={{ padding: '24px 24px' }}>
+        <SentryAgentPage
+          onBack={() => onTabChange('agents' as TabId)}
+        />
       </div>
     )
   }
@@ -98,18 +147,18 @@ export default function AgentsDashboard({ activeTab, onTabChange }: AgentsDashbo
         <h2 style={{
           fontSize: 22,
           fontWeight: 600,
-          color: '#FFFFFF',
+          color: C.text,
           margin: '0 0 8px',
           letterSpacing: '-0.01em',
-          fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+          fontFamily: FONT_D,
         }}>
           Agents
         </h2>
         <p style={{
           fontSize: 13,
-          color: 'rgba(255,255,255,0.38)',
+          color: C.muted,
           margin: 0,
-          fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+          fontFamily: FONT_B,
           lineHeight: 1.5,
         }}>
           AI-powered agents that automate control tower operations

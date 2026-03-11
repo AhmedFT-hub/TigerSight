@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { C, FONT_D, FONT_M, FONT_B, tsInputStyle, tsLabelStyle, tsHintStyle, tsSectionStyle } from './agentTheme'
 import {
   createRinggAgent,
   testCall,
@@ -18,34 +19,13 @@ interface VoiceAgentPlaygroundProps {
 type Step = 1 | 2 | 3 | 4
 type CallStatus = 'idle' | 'calling' | 'polling' | 'completed' | 'failed'
 
-const FONT = 'var(--font-family-primary, Inter, sans-serif)'
+const FONT = FONT_B
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  fontSize: 13,
-  background: 'rgba(0,0,0,0.3)',
-  border: '1px solid rgba(255,255,255,0.1)',
-  borderRadius: 8,
-  color: '#FFF',
-  outline: 'none',
-  fontFamily: FONT,
-  boxSizing: 'border-box',
-}
+const inputStyle = tsInputStyle
 
-const labelStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 500,
-  color: 'rgba(255,255,255,0.6)',
-  marginBottom: 6,
-  display: 'block',
-}
+const labelStyle = tsLabelStyle
 
-const hintStyle: React.CSSProperties = {
-  fontSize: 11,
-  color: 'rgba(255,255,255,0.3)',
-  marginTop: 4,
-}
+const hintStyle = tsHintStyle
 
 const EXAMPLE_PROMPTS = [
   'Call the driver about a 4-hour stoppage near Pune and ask for ETA',
@@ -391,20 +371,20 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
         type="button"
         onClick={onBack}
         style={{
-          background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)',
-          cursor: 'pointer', fontSize: 13, padding: 0, fontFamily: FONT,
+          background: 'none', border: 'none', color: C.muted,
+          cursor: 'pointer', fontSize: 13, padding: 0, fontFamily: FONT_M,
           transition: 'color 0.2s',
         }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)' }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.4)' }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = `${C.text}B3` }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = C.muted }}
       >
         ← Back to Voice Agents
       </button>
 
-      <h2 style={{ fontSize: 20, fontWeight: 600, color: '#FFF', margin: '12px 0 4px', letterSpacing: '-0.01em', fontFamily: FONT }}>
+      <h2 style={{ fontSize: 20, fontWeight: 600, color: C.text, margin: '12px 0 4px', letterSpacing: '-0.01em', fontFamily: FONT_D }}>
         Playground
       </h2>
-      <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.38)', margin: '0 0 24px', fontFamily: FONT }}>
+      <p style={{ fontSize: 13, color: C.muted, margin: '0 0 24px', fontFamily: FONT }}>
         Describe a scenario, auto-generate an agent, make a test call — all in one flow.
       </p>
 
@@ -422,16 +402,16 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                   width: 28, height: 28, borderRadius: '50%',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 12, fontWeight: 700, fontFamily: FONT,
-                  background: isCompleted ? 'rgba(34,197,94,0.2)' : isActive ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: `2px solid ${isCompleted ? 'rgba(34,197,94,0.5)' : isActive ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                  color: isCompleted ? '#22C55E' : isActive ? '#FFF' : 'rgba(255,255,255,0.25)',
+                  background: isCompleted ? `${C.success}33` : isActive ? `${C.accent}26` : C.surface,
+                  border: `2px solid ${isCompleted ? `${C.success}80` : isActive ? `${C.accent}66` : C.border}`,
+                  color: isCompleted ? C.success : isActive ? C.accent : `${C.text}40`,
                   transition: 'all 0.3s',
                 }}>
                   {isCompleted ? '✓' : stepNum}
                 </div>
                 <span style={{
                   fontSize: 10, fontWeight: 600, letterSpacing: '0.03em',
-                  color: isActive ? 'rgba(255,255,255,0.7)' : isCompleted ? 'rgba(34,197,94,0.6)' : 'rgba(255,255,255,0.2)',
+                  color: isActive ? `${C.accent}B3` : isCompleted ? `${C.success}99` : `${C.text}33`,
                   fontFamily: FONT, textTransform: 'uppercase',
                 }}>
                   {label}
@@ -440,7 +420,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               {i < 3 && (
                 <div style={{
                   width: 48, height: 2, margin: '0 8px', marginBottom: 20,
-                  background: effectiveStep > stepNum + 1 ? 'rgba(34,197,94,0.3)' : effectiveStep > stepNum ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.06)',
+                  background: effectiveStep > stepNum + 1 ? `${C.success}4D` : effectiveStep > stepNum ? `${C.accent}26` : `${C.border}99`,
                   borderRadius: 1, transition: 'all 0.3s',
                 }} />
               )}
@@ -451,10 +431,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
 
       {/* ── Step 1: Describe ── */}
       {step === 1 && !autoCreating && suggestedMatches.length === 0 && (
-        <div style={{
-          background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: 12, padding: 24,
-        }}>
+        <div style={{ ...tsSectionStyle }}>
           <label style={labelStyle}>Describe your call scenario</label>
           <div style={{ position: 'relative' }}>
             <textarea
@@ -475,8 +452,8 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                   position: 'absolute', right: 8, top: 8,
                   width: 34, height: 34, borderRadius: '50%',
                   border: 'none', cursor: 'pointer',
-                  background: isListening ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.08)',
-                  color: isListening ? '#EF4444' : 'rgba(255,255,255,0.5)',
+                  background: isListening ? `${C.danger}33` : C.border,
+                  color: isListening ? C.danger : `${C.text}80`,
                   fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   animation: isListening ? 'pulse 1.2s infinite' : 'none',
                   transition: 'all 0.2s',
@@ -498,12 +475,12 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                 disabled={generating}
                 style={{
                   padding: '6px 12px', fontSize: 11, borderRadius: 16,
-                  background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)',
-                  color: 'rgba(255,255,255,0.45)', cursor: 'pointer', fontFamily: FONT,
+                  background: C.surface, border: `1px solid ${C.border}`,
+                  color: `${C.text}80`, cursor: 'pointer', fontFamily: FONT,
                   transition: 'all 0.2s', whiteSpace: 'nowrap',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; e.currentTarget.style.color = 'rgba(255,255,255,0.7)' }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = 'rgba(255,255,255,0.45)' }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = `${C.accent}1F`; e.currentTarget.style.color = C.accent; e.currentTarget.style.borderColor = `${C.accent}40` }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = C.surface; e.currentTarget.style.color = `${C.text}80`; e.currentTarget.style.borderColor = C.border }}
               >
                 {prompt}
               </button>
@@ -512,8 +489,8 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
 
           {genError && (
             <div style={{
-              marginTop: 14, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)',
-              borderRadius: 8, padding: 10, fontSize: 12, color: '#EF4444',
+              marginTop: 14, background: `${C.danger}14`, border: `1px solid ${C.danger}26`,
+              borderRadius: 8, padding: 10, fontSize: 12, color: C.danger,
             }}>
               {genError}
             </div>
@@ -525,9 +502,9 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               onClick={handleGenerate}
               disabled={!userPrompt.trim() || generating}
               style={{
-                padding: '10px 28px', fontSize: 13, fontWeight: 600, color: '#FFF',
-                background: userPrompt.trim() && !generating ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${userPrompt.trim() && !generating ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.06)'}`,
+                padding: '10px 28px', fontSize: 13, fontWeight: 600, color: C.text,
+                background: userPrompt.trim() && !generating ? `${C.accent}1F` : C.surface,
+                border: `1px solid ${userPrompt.trim() && !generating ? `${C.accent}40` : `${C.border}99`}`,
                 borderRadius: 8, cursor: userPrompt.trim() && !generating ? 'pointer' : 'not-allowed',
                 fontFamily: FONT, transition: 'all 0.2s', minWidth: 140,
               }}
@@ -540,14 +517,11 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
 
       {/* ── Suggestion panel: existing agents match ── */}
       {suggestedMatches.length > 0 && !autoCreating && (
-        <div style={{
-          background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: 12, padding: 24,
-        }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#FFF', marginBottom: 6, fontFamily: FONT }}>
+        <div style={{ ...tsSectionStyle }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 6, fontFamily: FONT }}>
             Existing agents found
           </div>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginBottom: 20, fontFamily: FONT, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12, color: C.muted, marginBottom: 20, fontFamily: FONT, lineHeight: 1.5 }}>
             We found {suggestedMatches.length} agent{suggestedMatches.length > 1 ? 's' : ''} that already match your scenario.
             Pick one to use it directly, or create a brand-new agent.
           </div>
@@ -561,27 +535,27 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                 style={{
                   display: 'flex', alignItems: 'center', gap: 14,
                   padding: '14px 16px', borderRadius: 10, cursor: 'pointer',
-                  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
+                  background: C.surface, border: `1px solid ${C.border}`,
                   textAlign: 'left', fontFamily: FONT, transition: 'all 0.2s',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(34,197,94,0.08)'; e.currentTarget.style.borderColor = 'rgba(34,197,94,0.3)' }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)' }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = `${C.success}14`; e.currentTarget.style.borderColor = `${C.success}4D` }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = C.surface; e.currentTarget.style.borderColor = C.border }}
               >
                 <div style={{
                   width: 36, height: 36, borderRadius: '50%',
-                  background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.25)',
+                  background: `${C.success}1F`, border: `1px solid ${C.success}40`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 16, flexShrink: 0,
                 }}>
                   📞
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: '#FFF', marginBottom: 2 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 2 }}>
                     {m.agentName}
                   </div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', display: 'flex', gap: 10 }}>
+                  <div style={{ fontSize: 11, color: C.muted, display: 'flex', gap: 10 }}>
                     <span style={{
-                      background: 'rgba(34,197,94,0.1)', color: 'rgba(34,197,94,0.8)',
+                      background: `${C.success}1A`, color: `${C.success}CC`,
                       padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 600,
                     }}>
                       {m.reason}
@@ -589,7 +563,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                     {m.callCount > 0 && <span>{m.callCount} call{m.callCount !== 1 ? 's' : ''} made</span>}
                   </div>
                 </div>
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontWeight: 500 }}>
+                <div style={{ fontSize: 11, color: `${C.text}40`, fontWeight: 500 }}>
                   Use this →
                 </div>
               </button>
@@ -597,7 +571,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
           </div>
 
           <div style={{
-            borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 16,
+            borderTop: `1px solid ${C.border}99`, paddingTop: 16,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
             <button
@@ -605,8 +579,8 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               onClick={() => { setSuggestedMatches([]); setPendingConfig(null) }}
               style={{
                 padding: '9px 20px', fontSize: 13, fontWeight: 500,
-                color: 'rgba(255,255,255,0.5)', background: 'none',
-                border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8,
+                color: `${C.text}B3`, background: C.surface,
+                border: `1px solid ${C.border}`, borderRadius: 8,
                 cursor: 'pointer', fontFamily: FONT,
               }}
             >
@@ -616,12 +590,12 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               type="button"
               onClick={() => createNewAgent()}
               style={{
-                padding: '10px 24px', fontSize: 13, fontWeight: 600, color: '#FFF',
-                background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)',
+                padding: '10px 24px', fontSize: 13, fontWeight: 600, color: C.text,
+                background: `${C.accent}1F`, border: `1px solid ${C.accent}40`,
                 borderRadius: 8, cursor: 'pointer', fontFamily: FONT, transition: 'all 0.2s',
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.16)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = `${C.accent}33` }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = `${C.accent}1F` }}
             >
               + Create New Agent Instead
             </button>
@@ -632,8 +606,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
       {/* ── Loading overlay while auto-creating ── */}
       {autoCreating && (
         <div style={{
-          background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: 12, padding: '60px 24px',
+          ...tsSectionStyle, padding: '60px 24px',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           textAlign: 'center', minHeight: 340,
         }}>
@@ -641,30 +614,30 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
           <div style={{ position: 'relative', width: 64, height: 64, marginBottom: 28 }}>
             <div style={{
               position: 'absolute', inset: 0, borderRadius: '50%',
-              border: '3px solid rgba(255,255,255,0.06)',
-              borderTopColor: 'rgba(255,255,255,0.5)',
+              border: `3px solid ${C.border}99`,
+              borderTopColor: `${C.text}80`,
               animation: 'spin 1s linear infinite',
             }} />
             <div style={{
               position: 'absolute', inset: 8, borderRadius: '50%',
-              border: '2px solid rgba(255,255,255,0.04)',
-              borderTopColor: 'rgba(96,165,250,0.5)',
+              border: `2px solid ${C.surface}`,
+              borderTopColor: `${C.accent}80`,
               animation: 'spin 1.5s linear infinite reverse',
             }} />
             <div style={{
               position: 'absolute', inset: 18, borderRadius: '50%',
-              border: '2px solid rgba(255,255,255,0.03)',
-              borderTopColor: 'rgba(34,197,94,0.5)',
+              border: `2px solid ${C.surface}80`,
+              borderTopColor: `${C.success}80`,
               animation: 'spin 2s linear infinite',
             }} />
           </div>
 
-          <div style={{ fontSize: 16, fontWeight: 600, color: '#FFF', fontFamily: FONT, marginBottom: 8 }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: C.text, fontFamily: FONT, marginBottom: 8 }}>
             {creationPhase === 'creating' && 'Building your AI voice agent...'}
             {creationPhase === 'configuring' && 'Finalizing setup...'}
           </div>
 
-          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', fontFamily: FONT, maxWidth: 400, lineHeight: 1.6 }}>
+          <div style={{ fontSize: 13, color: C.muted, fontFamily: FONT, maxWidth: 400, lineHeight: 1.6 }}>
             {creationPhase === 'creating' && 'Deploying a custom voice agent on the Ringg AI platform with optimized call settings and webhook integrations.'}
             {creationPhase === 'configuring' && 'Setting up call analytics and loading your workspace phone numbers.'}
           </div>
@@ -674,7 +647,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
             {(['creating', 'configuring'] as const).map((phase) => (
               <div key={phase} style={{
                 width: 8, height: 8, borderRadius: '50%',
-                background: creationPhase === phase ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.08)',
+                background: creationPhase === phase ? `${C.text}99` : C.border,
                 transition: 'all 0.3s',
                 animation: creationPhase === phase ? 'pulse 1.2s infinite' : 'none',
               }} />
@@ -685,16 +658,13 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
 
       {/* ── Step 3: Call ── */}
       {step === 3 && (
-        <div style={{
-          background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: 12, padding: 24,
-        }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#FFF', marginBottom: 4, fontFamily: FONT }}>
+        <div style={{ ...tsSectionStyle }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 4, fontFamily: FONT }}>
             Make a Test Call
           </div>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginBottom: 18, fontFamily: FONT }}>
+          <div style={{ fontSize: 12, color: C.muted, marginBottom: 18, fontFamily: FONT }}>
             {matchedAgentName ? (
-              <>Using existing agent <span style={{ color: 'rgba(34,197,94,0.85)', fontWeight: 600 }}>{matchedAgentName}</span>. Now test it with a real call.</>
+              <>Using existing agent <span style={{ color: `${C.success}D9`, fontWeight: 600 }}>{matchedAgentName}</span>. Now test it with a real call.</>
             ) : (
               <>Agent created successfully{createdAgentId ? ` (${createdAgentId})` : ''}. Now test it with a real call.</>
             )}
@@ -708,7 +678,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
             <div>
               <label style={labelStyle}>Phone Number *</label>
               <input type="tel" placeholder="e.g. 9876543210" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} disabled={isBusy} style={inputStyle} />
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginTop: 2 }}>+91 added if no country code</div>
+              <div style={{ fontSize: 10, color: `${C.text}33`, marginTop: 2 }}>+91 added if no country code</div>
             </div>
           </div>
 
@@ -716,8 +686,8 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
             <label style={labelStyle}>From Number *</label>
             {numbersLoading ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0' }}>
-                <div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.08)', borderTopColor: 'rgba(255,255,255,0.35)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)' }}>Loading numbers...</span>
+                <div style={{ width: 14, height: 14, border: `2px solid ${C.border}`, borderTopColor: C.muted, borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                <span style={{ fontSize: 11, color: `${C.text}40` }}>Loading numbers...</span>
               </div>
             ) : workspaceNumbers.length > 0 ? (
               <select value={fromNumber} onChange={(e) => setFromNumber(e.target.value)} disabled={isBusy} style={{ ...inputStyle, maxWidth: 360, appearance: 'auto' }}>
@@ -737,14 +707,14 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
             <div style={{ marginBottom: 14 }}>
               <label style={labelStyle}>Custom Variables</label>
               <textarea value={customArgsText} onChange={(e) => setCustomArgsText(e.target.value)} disabled={isBusy} rows={3} style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5 }} placeholder={'vehicle_number: MH12AB1234'} />
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginTop: 2 }}>One per line: key: value</div>
+              <div style={{ fontSize: 10, color: `${C.text}33`, marginTop: 2 }}>One per line: key: value</div>
             </div>
           )}
 
           {callError && (
             <div style={{
-              background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)',
-              borderRadius: 8, padding: 10, fontSize: 12, color: '#EF4444', marginBottom: 14,
+              background: `${C.danger}14`, border: `1px solid ${C.danger}26`,
+              borderRadius: 8, padding: 10, fontSize: 12, color: C.danger, marginBottom: 14,
             }}>
               {callError}
             </div>
@@ -756,9 +726,9 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               onClick={handleMakeCall}
               disabled={!isStep3Valid || isBusy}
               style={{
-                padding: '10px 28px', fontSize: 13, fontWeight: 600, color: '#FFF',
-                background: isStep3Valid && !isBusy ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${isStep3Valid && !isBusy ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.06)'}`,
+                padding: '10px 28px', fontSize: 13, fontWeight: 600, color: C.text,
+                background: isStep3Valid && !isBusy ? `${C.accent}1F` : C.surface,
+                border: `1px solid ${isStep3Valid && !isBusy ? `${C.accent}40` : `${C.border}99`}`,
                 borderRadius: 8, cursor: isStep3Valid && !isBusy ? 'pointer' : 'not-allowed',
                 fontFamily: FONT, minWidth: 130,
               }}
@@ -771,16 +741,16 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
                 <div style={{
                   width: 7, height: 7, borderRadius: '50%',
-                  background: callStatus === 'completed' ? '#22C55E' : callStatus === 'failed' ? '#EF4444' : 'rgba(255,255,255,0.7)',
+                  background: callStatus === 'completed' ? C.success : callStatus === 'failed' ? C.danger : `${C.text}B3`,
                   animation: isBusy ? 'pulse 1.5s infinite' : 'none',
                 }} />
                 <span style={{
                   fontSize: 11,
-                  color: callStatus === 'completed' ? '#22C55E' : callStatus === 'failed' ? '#EF4444' : 'rgba(255,255,255,0.7)',
+                  color: callStatus === 'completed' ? C.success : callStatus === 'failed' ? C.danger : `${C.text}B3`,
                 }}>
                   {callStatus === 'calling' ? 'Initiating call...' : callStatus === 'polling' ? 'Call in progress...' : callStatus === 'completed' ? 'Completed' : callStatus === 'failed' ? 'Failed' : ''}
                 </span>
-                {callId && <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginLeft: 8 }}>{callId}</span>}
+                {callId && <span style={{ fontSize: 10, color: `${C.text}33`, marginLeft: 8 }}>{callId}</span>}
               </div>
             )}
           </div>
@@ -789,11 +759,8 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
 
       {/* ── Step 4: Result ── */}
       {step === 4 && (
-        <div style={{
-          background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: 12, padding: 24,
-        }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#FFF', marginBottom: 16, fontFamily: FONT }}>
+        <div style={{ ...tsSectionStyle }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 16, fontFamily: FONT }}>
             Call Result
           </div>
 
@@ -811,30 +778,30 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                 {/* Analysis Data */}
                 {analysisData && Object.keys(analysisData).length > 0 ? (
                   <div style={{
-                    background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.15)',
+                    background: `${C.success}0F`, border: `1px solid ${C.success}26`,
                     borderRadius: 10, padding: 14,
                   }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(34,197,94,0.8)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: `${C.success}CC`, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
                       Analysis
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                       {Object.entries(analysisData).map(([key, val]) => (
                         <div key={key}>
-                          <div style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>
+                          <div style={{ fontSize: 10, fontWeight: 600, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>
                             {key.replace(/_/g, ' ')}
                           </div>
-                          <div style={{ fontSize: 13, color: '#FFF', fontWeight: 500 }}>{val || '—'}</div>
+                          <div style={{ fontSize: 13, color: C.text, fontWeight: 500 }}>{val || '—'}</div>
                         </div>
                       ))}
                     </div>
                   </div>
                 ) : !analysisReceived && (
                   <div style={{
-                    background: 'rgba(234,179,8,0.06)', border: '1px solid rgba(234,179,8,0.15)',
+                    background: `${C.warning}0F`, border: `1px solid ${C.warning}26`,
                     borderRadius: 10, padding: 14, display: 'flex', alignItems: 'center', gap: 10,
                   }}>
-                    <div style={{ width: 16, height: 16, border: '2px solid rgba(234,179,8,0.5)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', flexShrink: 0 }} />
-                    <div style={{ fontSize: 12, color: 'rgba(234,179,8,0.8)', fontWeight: 500 }}>
+                    <div style={{ width: 16, height: 16, border: `2px solid ${C.warning}80`, borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', flexShrink: 0 }} />
+                    <div style={{ fontSize: 12, color: `${C.warning}CC`, fontWeight: 500 }}>
                       Waiting for call analysis...
                     </div>
                   </div>
@@ -843,31 +810,31 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                 {/* Call Meta */}
                 <div style={{
                   display: 'flex', gap: 16, padding: '10px 14px',
-                  background: 'rgba(255,255,255,0.03)', borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.05)', flexWrap: 'wrap',
+                  background: `${C.surface}80`, borderRadius: 8,
+                  border: `1px solid ${C.border}80`, flexWrap: 'wrap',
                 }}>
                   {subStatus && (
                     <div>
-                      <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</div>
-                      <div style={{ fontSize: 12, color: subStatus === 'ACCEPTED' ? '#22C55E' : 'rgba(255,255,255,0.7)', fontWeight: 600 }}>{subStatus}</div>
+                      <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</div>
+                      <div style={{ fontSize: 12, color: subStatus === 'ACCEPTED' ? C.success : `${C.text}B3`, fontWeight: 600 }}>{subStatus}</div>
                     </div>
                   )}
                   {duration != null && (
                     <div>
-                      <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Duration</div>
-                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>{Math.round(duration)}s</div>
+                      <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Duration</div>
+                      <div style={{ fontSize: 12, color: `${C.text}B3` }}>{Math.round(duration)}s</div>
                     </div>
                   )}
                   {(agentMsgs != null || userMsgs != null) && (
                     <div>
-                      <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Messages</div>
-                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>Agent: {agentMsgs ?? 0} · User: {userMsgs ?? 0}</div>
+                      <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Messages</div>
+                      <div style={{ fontSize: 12, color: `${C.text}B3` }}>Agent: {agentMsgs ?? 0} · User: {userMsgs ?? 0}</div>
                     </div>
                   )}
                   {callCost != null && (
                     <div>
-                      <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cost</div>
-                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>₹{callCost}</div>
+                      <div style={{ fontSize: 9, fontWeight: 600, color: `${C.text}40`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Cost</div>
+                      <div style={{ fontSize: 12, color: `${C.text}B3` }}>₹{callCost}</div>
                     </div>
                   )}
                 </div>
@@ -875,10 +842,10 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                 {/* Transcript */}
                 {Array.isArray(transcript) && transcript.length > 0 && (
                   <div style={{
-                    background: 'rgba(0,0,0,0.15)', border: '1px solid rgba(255,255,255,0.05)',
+                    background: `${C.bg}26`, border: `1px solid ${C.border}80`,
                     borderRadius: 10, padding: 14, maxHeight: 300, overflow: 'auto',
                   }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
                       Transcript
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -889,7 +856,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                           <div key={msg.message_id || i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                             <div style={{
                               fontSize: 9, fontWeight: 700,
-                              color: isBot ? 'rgba(96,165,250,0.7)' : 'rgba(255,255,255,0.4)',
+                              color: isBot ? `${C.accent}B3` : `${C.text}66`,
                               textTransform: 'uppercase', letterSpacing: '0.04em',
                               minWidth: 36, paddingTop: 2, flexShrink: 0,
                             }}>
@@ -897,7 +864,7 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
                             </div>
                             <div style={{
                               fontSize: 12,
-                              color: isBot ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.85)',
+                              color: isBot ? `${C.text}A6` : `${C.text}D9`,
                               lineHeight: 1.55,
                             }}>
                               {text}
@@ -914,15 +881,15 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
 
           {callResult?._timeout && (
             <div style={{
-              background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.06)',
-              borderRadius: 8, padding: 14, fontSize: 12, color: 'rgba(255,255,255,0.5)',
+              background: `${C.bg}33`, border: `1px solid ${C.border}99`,
+              borderRadius: 8, padding: 14, fontSize: 12, color: `${C.text}80`,
             }}>
               Call completed (poll timeout — check dashboard for details).
             </div>
           )}
 
           {!callResult && (
-            <div style={{ padding: '20px 0', fontSize: 13, color: 'rgba(255,255,255,0.35)', fontFamily: FONT }}>
+            <div style={{ padding: '20px 0', fontSize: 13, color: C.muted, fontFamily: FONT }}>
               No result data available.
             </div>
           )}
@@ -932,8 +899,8 @@ export default function VoiceAgentPlayground({ onBack }: VoiceAgentPlaygroundPro
               type="button"
               onClick={handleStartOver}
               style={{
-                padding: '10px 28px', fontSize: 13, fontWeight: 600, color: '#FFF',
-                background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)',
+                padding: '10px 28px', fontSize: 13, fontWeight: 600, color: C.text,
+                background: `${C.accent}1F`, border: `1px solid ${C.accent}40`,
                 borderRadius: 8, cursor: 'pointer', fontFamily: FONT,
               }}
             >

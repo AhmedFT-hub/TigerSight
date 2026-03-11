@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback } from 'react'
 import type { AssistantDisplayItem } from '../../data/agentsService'
+import { C, FONT_D, FONT_B, GLASS } from './agentTheme'
 
 interface AssistantCardProps {
   item: AssistantDisplayItem
@@ -46,8 +47,8 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
         inset: -1,
         borderRadius: 15,
         background: isHovered
-          ? `conic-gradient(from ${(mousePos.x + mousePos.y) * 0.4}deg at ${mousePos.x}px ${mousePos.y}px, rgba(255,255,255,0.35), transparent 35%, rgba(255,255,255,0.2), transparent 65%, rgba(255,255,255,0.35))`
-          : 'linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03))',
+          ? `conic-gradient(from ${(mousePos.x + mousePos.y) * 0.4}deg at ${mousePos.x}px ${mousePos.y}px, ${C.accent}80, transparent 35%, ${C.accent}40, transparent 65%, ${C.accent}80)`
+          : `linear-gradient(135deg, ${C.border}, ${C.border}4D)`,
         transition: 'opacity 0.35s',
         opacity: isHovered ? 1 : 0.7,
         pointerEvents: 'none',
@@ -57,9 +58,7 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
       <div style={{
         position: 'relative',
         borderRadius: 14,
-        background: 'rgba(12, 12, 14, 0.88)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
+        ...GLASS,
         overflow: 'hidden',
       }}>
         {/* Spotlight */}
@@ -68,7 +67,7 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            background: `radial-gradient(300px circle at ${mousePos.x}px ${mousePos.y}px, rgba(255,255,255,0.03), transparent 60%)`,
+            background: `radial-gradient(300px circle at ${mousePos.x}px ${mousePos.y}px, ${C.border}4D, transparent 60%)`,
             zIndex: 1,
           }} />
         )}
@@ -76,7 +75,7 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
         {/* Top accent */}
         <div style={{
           height: 1.5,
-          background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)',
+          background: `linear-gradient(90deg, transparent, ${C.accent}80, transparent)`,
           opacity: isHovered ? 0.8 : 0.25,
           transition: 'opacity 0.3s',
         }} />
@@ -88,15 +87,15 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
               width: 40,
               height: 40,
               borderRadius: 10,
-              background: 'linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03))',
-              border: '1px solid rgba(255,255,255,0.1)',
+              background: `linear-gradient(135deg, ${C.border}, ${C.border}4D)`,
+              border: `1px solid ${C.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: 19,
               flexShrink: 0,
               transition: 'box-shadow 0.3s',
-              boxShadow: isHovered ? '0 0 14px rgba(255,255,255,0.06)' : 'none',
+              boxShadow: isHovered ? `0 0 14px ${C.border}99` : 'none',
               overflow: 'hidden',
             }}>
               {item.voiceAvatar ? (
@@ -113,7 +112,8 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
               <div style={{
                 fontSize: 14,
                 fontWeight: 600,
-                color: '#FFFFFF',
+                fontFamily: FONT_D,
+                color: C.text,
                 marginBottom: 2,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -121,7 +121,7 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
               }}>
                 {item.name}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'rgba(255,255,255,0.3)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: C.muted }}>
                 <span>{formatDate(item.createdAt)}</span>
                 {item.callCount > 0 && (
                   <>
@@ -141,9 +141,9 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
                 style={{
                   fontSize: 10,
                   fontWeight: 500,
-                  color: 'rgba(255,255,255,0.55)',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  color: C.accent,
+                  background: C.surface,
+                  border: `1px solid ${C.border}`,
                   borderRadius: 20,
                   padding: '3px 9px',
                   textTransform: 'capitalize',
@@ -158,7 +158,7 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
           {item.customVariables.length > 0 && (
             <div style={{
               fontSize: 11,
-              color: 'rgba(255,255,255,0.25)',
+              color: `${C.text}40`,
               marginBottom: 12,
               lineHeight: 1.5,
             }}>
@@ -167,12 +167,12 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
                   key={v}
                   style={{
                     fontSize: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: C.surface,
+                    border: `1px solid ${C.border}99`,
                     borderRadius: 3,
                     padding: '1px 5px',
                     marginLeft: 4,
-                    color: 'rgba(255,255,255,0.5)',
+                    color: `${C.text}80`,
                   }}
                 >
                   {`{${v}}`}
@@ -186,7 +186,7 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
             display: 'flex',
             gap: 8,
             paddingTop: 12,
-            borderTop: '1px solid rgba(255,255,255,0.05)',
+            borderTop: `1px solid ${C.border}80`,
           }}>
             <button
               type="button"
@@ -196,12 +196,12 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
                 padding: '7px 0',
                 fontSize: 12,
                 fontWeight: 600,
-                color: 'rgba(255,255,255,0.7)',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                color: `${C.text}B3`,
+                background: C.surface,
+                border: `1px solid ${C.border}`,
                 borderRadius: 8,
                 cursor: 'pointer',
-                fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                fontFamily: FONT_B,
                 transition: 'all 0.2s',
                 letterSpacing: '0.01em',
               }}
@@ -216,12 +216,12 @@ export default function AssistantCard({ item, onDetails, onTestCall }: Assistant
                 padding: '7px 0',
                 fontSize: 12,
                 fontWeight: 600,
-                color: '#FFF',
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.15)',
+                color: C.text,
+                background: `${C.accent}1F`,
+                border: `1px solid ${C.accent}40`,
                 borderRadius: 8,
                 cursor: 'pointer',
-                fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+                fontFamily: FONT_B,
                 transition: 'all 0.2s',
                 letterSpacing: '0.01em',
               }}

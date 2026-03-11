@@ -6,6 +6,7 @@ import JourneyDetailOverlay from './JourneyDetailOverlay'
 import TigerSightAnalysisOverlay from './TigerSightAnalysisOverlay'
 import TigerSightMapEffect from './TigerSightMapEffect'
 import NetworkGlobeLoader from '../Network/NetworkGlobeLoader'
+import MapillaryStreetView from './MapillaryStreetView'
 import {
   fetchExceptionCountFromApi,
   fetchExceptionDimensionBreakdowns,
@@ -26,6 +27,8 @@ import { analyzeExceptions } from '../../data/tigerSightEngine'
 import { generateFleetInsight } from '../../data/ai/fleetInsightService'
 import { snapPathToRoads, snapPingsToNearestRoad } from '../../data/osrmRoadSnapService'
 import { fetchBranchChildren } from '../../data/branchApiService'
+import { fetchAlertAgentData } from '../../data/alertTransactionService'
+import { apiCache } from '../../data/apiCache'
 
 /** Delay bucket configuration: UI label → hour range string for client-side filtering */
 export interface DelayBucketConfig {
@@ -111,6 +114,19 @@ export default function ExceptionCommandConsole() {
   const [isDelayFiltering, setIsDelayFiltering] = useState(false)
   const [lastMileRadiusKm, setLastMileRadiusKm] = useState(100)
 
+  // Street view
+  const [streetViewMode, setStreetViewMode] = useState(false)
+  const [streetViewCoords, setStreetViewCoords] = useState<{ lat: number; lng: number } | null>(null)
+
+  const handleStreetViewClick = useCallback((lat: number, lng: number) => {
+    setStreetViewCoords({ lat, lng })
+  }, [])
+
+  const handleStreetViewClose = useCallback(() => {
+    setStreetViewCoords(null)
+    setStreetViewMode(false)
+  }, [])
+
   // Customizable delay bucket config (persisted per session)
   const [delayBucketConfig, setDelayBucketConfig] = useState<DelayBucketConfig[]>(loadBucketConfig)
 
@@ -125,7 +141,7 @@ export default function ExceptionCommandConsole() {
   const [delayBuckets, setDelayBuckets] = useState<DelayBuckets | null>(null)
   const [transporterBreakdown, setTransporterBreakdown] = useState<DimensionCount[] | null>(null)
   const [branchBreakdown, setBranchBreakdown] = useState<DimensionCount[] | null>(null)
-  const [_consigneeBreakdown, setConsigneeBreakdown] = useState<DimensionCount[] | null>(null)
+  const [consigneeBreakdown, setConsigneeBreakdown] = useState<DimensionCount[] | null>(null)
   const [routeBreakdown, setRouteBreakdown] = useState<DimensionCount[] | null>(null)
 
   const [viewMode, setViewMode] = useState<LeftPanelView>('vehicles')
@@ -136,11 +152,13 @@ export default function ExceptionCommandConsole() {
   const [isFeedCollapsed, setIsFeedCollapsed] = useState(false)
   const [vehicleTrackingDetails, setVehicleTrackingDetails] = useState<JourneyTrackingDetails | null>(null)
   const [journeyAlerts, setJourneyAlerts] = useState<JourneyAlert[]>([])
+  const [alertAgentDataMap, setAlertAgentDataMap] = useState<Map<string, { status: string; reason: string | null; confidence: number }>>(new Map())
   const [journeyPath, setJourneyPath] = useState<PathPoint[]>([])
   const [rawGpsPings, setRawGpsPings] = useState<PathPoint[]>([])
   const [truePathDistanceKm, setTruePathDistanceKm] = useState<number | null>(null)
   const [hoveredAlertId, setHoveredAlertId] = useState<string | null>(null)
   const [showAIOverlay, setShowAIOverlay] = useState(false)
+  const [refreshTick, setRefreshTick] = useState(0)
   const [vehicleSearchQuery, setVehicleSearchQuery] = useState('')
 
   // When TigerSight analysis activates, hide detail panel so map is fully visible
@@ -265,11 +283,22 @@ export default function ExceptionCommandConsole() {
     if (!journeyId) {
       setVehicleTrackingDetails(null)
       setJourneyAlerts([])
+      setAlertAgentDataMap(new Map())
       setJourneyPath([])
       return
     }
     let cancelled = false
     const load = async () => {
+      // Invalidate cached data for this journey on manual refresh
+      if (refreshTick > 0) {
+        apiCache.invalidateByPrefix(`journey:tracking:${journeyId}`)
+        apiCache.invalidateByPrefix(`journey:alerts:${journeyId}`)
+        apiCache.invalidateByPrefix(`journey:path:${journeyId}`)
+        // Clear current data to show loading state during refresh
+        setVehicleTrackingDetails(null)
+        setJourneyAlerts([])
+        setJourneyPath([])
+      }
       const [details, alerts, pathPoints] = await Promise.all([
         fetchJourneyTrackingDetails(journeyId).catch(() => null),
         fetchJourneyAlerts(journeyId).catch(() => [] as JourneyAlert[]),
@@ -278,6 +307,31 @@ export default function ExceptionCommandConsole() {
       if (!cancelled) {
         setVehicleTrackingDetails(details)
         setJourneyAlerts(alerts)
+        // Fetch agent data for each alert (for map tooltip enrichment)
+        if (alerts.length > 0) {
+          const agentMap = new Map<string, { status: string; reason: string | null; confidence: number }>()
+          Promise.allSettled(
+            alerts.map(a =>
+              fetchAlertAgentData(a.alert_id).then(data => {
+                if (data) {
+                  const reason = data.workflow?.escalations
+                    ?.flatMap(e => e.stages)
+                    ?.find(s => s.analysis?.llm_analysis)
+                    ?.analysis?.llm_analysis ?? null
+                  agentMap.set(a.alert_id, {
+                    status: data.transaction.status,
+                    reason,
+                    confidence: data.transaction.confidence_score,
+                  })
+                }
+              })
+            )
+          ).then(() => {
+            if (!cancelled) setAlertAgentDataMap(new Map(agentMap))
+          })
+        } else {
+          setAlertAgentDataMap(new Map())
+        }
         setJourneyPath(pathPoints)
         setRawGpsPings(pathPoints)
         setTruePathDistanceKm(null)
@@ -301,7 +355,7 @@ export default function ExceptionCommandConsole() {
     }
     load()
     return () => { cancelled = true }
-  }, [selectedVehicleId, selectedExceptionId, exceptions])
+  }, [selectedVehicleId, selectedExceptionId, exceptions, refreshTick])
 
   // Fetch real API data — globe stays visible until this completes
   useEffect(() => {
@@ -865,9 +919,12 @@ export default function ExceptionCommandConsole() {
         onReplaySkip={handleReplaySkip}
         replayDurationMs={REPLAY_DURATION_MS}
         journeyAlerts={journeyAlerts}
+        alertAgentData={alertAgentDataMap}
         hoveredAlertId={hoveredAlertId}
         onAlertHover={setHoveredAlertId}
         tigerSightActive={showAIOverlay}
+        streetViewMode={streetViewMode}
+        onStreetViewClick={handleStreetViewClick}
       />
 
       {/* TigerSight map HUD overlay during AI analysis */}
@@ -879,85 +936,214 @@ export default function ExceptionCommandConsole() {
       </div>
       {/* End map wrapper */}
 
-      {/* TOP CENTER — Vehicle search bar (vehicles view, no selection) */}
-      {introComplete && viewMode === 'vehicles' && !selectedVehicleId && !selectedExceptionId && (
-        <div style={{
-          position: 'absolute',
-          top: 20,
-          left: 520,
-          zIndex: 13,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}>
-          <div style={{
-            position: 'relative',
-            width: '340px',
-          }}>
-            <svg
-              width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted-foreground)"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-              style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-            >
-              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="text"
-              value={vehicleSearchQuery}
-              onChange={(e) => setVehicleSearchQuery(e.target.value)}
-              placeholder="Search vehicle no, FUID, or journey ID..."
-              style={{
-                width: '100%',
-                padding: '10px 12px 10px 36px',
-                borderRadius: '8px',
-                border: '1px solid var(--border)',
-                background: 'var(--background)',
-                color: 'var(--foreground)',
-                fontSize: '14px',
-                outline: 'none',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
-              }}
-            />
-            {vehicleSearchQuery && (
-              <button
-                type="button"
-                onClick={() => setVehicleSearchQuery('')}
-                style={{
-                  position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', color: 'var(--muted-foreground)',
-                  cursor: 'pointer', fontSize: '16px', padding: '4px',
-                }}
-              >
-                ✕
-              </button>
-            )}
-          </div>
-          {vehicleSearchQuery && (
-            <span style={{ fontSize: '13px', color: 'var(--muted-foreground)', whiteSpace: 'nowrap' }}>
-              {statusFilteredVehicles.length} of {liveVehicles.length}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* TOP CENTER — TigerSight AI summary bar (hidden when a vehicle/exception is selected) */}
+      {/* TOP BAR — Segmented tab (All Vehicles | Exceptions) + Status tabs */}
       {introComplete && !selectedVehicleId && !selectedExceptionId && (
         <div style={{
           position: 'absolute',
-          top: viewMode === 'vehicles' ? 68 : 20,
-          left: 520,
-          right: activeCategoryFilter ? 492 : 20,
+          top: 10,
+          left: 20,
+          right: 20,
           zIndex: 12,
-          transition: 'right 0.3s ease, opacity 0.3s ease, top 0.3s ease',
+          display: 'flex',
+          gap: 20,
+          alignItems: 'center',
+          pointerEvents: 'none',
         }}>
-          <TigerSightPanel insight={tigerSightInsight} isLoading={isLoading} />
+          {/* Segmented: All Vehicles | Exceptions */}
+          <div style={{
+            display: 'flex',
+            gap: 4,
+            padding: 8,
+            borderRadius: 8,
+            background: 'rgba(10, 10, 10, 1)',
+            width: 480,
+            flexShrink: 0,
+            pointerEvents: 'auto',
+            height: 48,
+            boxSizing: 'border-box',
+          }}>
+            {(['vehicles', 'exceptions'] as const).map((view) => {
+              const isActive = viewMode === view
+              const label = view === 'vehicles' ? 'All Vehicles' : 'Exceptions'
+              return (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => { setViewMode(view); setVehicleSearchQuery('') }}
+                  style={{
+                    flex: 1,
+                    height: 32,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '8px 12px',
+                    borderRadius: 4,
+                    border: 'none',
+                    background: isActive ? 'rgba(39, 39, 42, 1)' : 'transparent',
+                    color: isActive ? 'var(--foreground)' : 'var(--muted-foreground)',
+                    fontSize: 14,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    boxShadow: isActive ? '0px 4px 4px 0px rgba(0,0,0,0.08)' : 'none',
+                  }}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Status tabs — horizontal scrollable pill bar */}
+          <div style={{
+            display: 'flex',
+            gap: 8,
+            alignItems: 'center',
+            padding: 8,
+            borderRadius: 8,
+            background: 'rgba(10, 10, 10, 1)',
+            overflowX: 'auto',
+            flexShrink: 1,
+            minWidth: 0,
+            pointerEvents: 'auto',
+            height: 48,
+            boxSizing: 'border-box',
+          }}>
+            {(['All', 'En route to loading', 'At Plant', 'In-Transit', 'At Destination', 'Last Mile'] as const).map((tab) => {
+              const isActive = activeStatusTab === tab
+              const isLastMile = tab === 'Last Mile'
+              // Compute count badge (total from count API)
+              let badgeCount: number | null = null
+              if (tab === 'All') {
+                badgeCount = countResult?.total ?? null
+              } else if (tab === 'Last Mile') {
+                badgeCount = lastMileCount
+              } else {
+                const mk = STATUS_TO_MILESTONE[tab]
+                const mb = mk ? countResult?.milestoneBreakdown.find(m => m.milestone === mk) : null
+                badgeCount = mb?.count ?? null
+              }
+              // Trackable count: vehicles with GPS from allVehiclesCache
+              let trackableCount: number | null = null
+              if (tab === 'All') {
+                trackableCount = allVehiclesCache.length > 0 ? allVehiclesCache.length : null
+              } else if (tab === 'Last Mile') {
+                trackableCount = null // lastMileCount is already GPS-based
+              } else {
+                const js = STATUS_TO_JOURNEY_STATUS[tab]
+                if (js && allVehiclesCache.length > 0) {
+                  trackableCount = allVehiclesCache.filter(v => v.journeyStatus === js).length
+                }
+              }
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => handleStatusTabFilter(tab)}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: isActive ? (isLastMile ? 'rgba(245,158,11,0.12)' : 'rgba(39, 39, 42, 1)') : 'transparent',
+                    color: isLastMile && isActive ? '#F59E0B' : 'var(--foreground)',
+                    fontSize: 13,
+                    fontWeight: isActive ? 600 : 400,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    flexShrink: 0,
+                    height: 32,
+                  }}
+                >
+                  {tab}
+                  {badgeCount != null && (
+                    <span style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      padding: '1px 6px',
+                      borderRadius: 10,
+                      background: isActive
+                        ? (isLastMile ? 'rgba(245,158,11,0.25)' : 'var(--muted)')
+                        : 'var(--muted)',
+                      color: isActive
+                        ? (isLastMile ? '#F59E0B' : 'var(--foreground)')
+                        : 'var(--muted-foreground)',
+                      lineHeight: '16px',
+                    }}>
+                      {trackableCount != null && trackableCount !== badgeCount
+                        ? `${trackableCount}/${badgeCount}`
+                        : badgeCount}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Search bar — inline after transit chips (vehicles view only) */}
+          {viewMode === 'vehicles' && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexShrink: 0,
+              pointerEvents: 'auto',
+            }}>
+              <div style={{ position: 'relative', width: 260 }}>
+                <svg
+                  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted-foreground)"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                  style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+                >
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  type="text"
+                  value={vehicleSearchQuery}
+                  onChange={(e) => setVehicleSearchQuery(e.target.value)}
+                  placeholder="Search vehicle, FUID, journey..."
+                  style={{
+                    width: '100%',
+                    height: 48,
+                    padding: '0 30px 0 32px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--background)',
+                    color: 'var(--foreground)',
+                    fontSize: 13,
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                {vehicleSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setVehicleSearchQuery('')}
+                    style={{
+                      position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)',
+                      background: 'none', border: 'none', color: 'var(--muted-foreground)',
+                      cursor: 'pointer', fontSize: '14px', padding: '2px',
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              {vehicleSearchQuery && (
+                <span style={{ fontSize: 12, color: 'var(--muted-foreground)', whiteSpace: 'nowrap' }}>
+                  {statusFilteredVehicles.length}/{liveVehicles.length}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* LEFT — Summary panel; slides in from left when intro complete */}
       <div style={{
         position: 'absolute',
-        top: '20px',
+        top: '68px',
         left: '20px',
         bottom: '20px',
         width: '480px',
@@ -1007,7 +1193,7 @@ export default function ExceptionCommandConsole() {
           allVehicles={activeStatusTab === 'Last Mile' ? lastMileVehicles : allVehiclesCache}
           transporterBreakdown={transporterBreakdown}
           branchBreakdown={branchBreakdown}
-          routeBreakdown={routeBreakdown}
+          consigneeBreakdown={consigneeBreakdown}
           lastMileRadiusKm={lastMileRadiusKm}
           onLastMileRadiusChange={setLastMileRadiusKm}
           lastMileCount={lastMileCount}
@@ -1017,7 +1203,7 @@ export default function ExceptionCommandConsole() {
       {/* RIGHT — Feed / detail panel; only visible when an exception category is filtered */}
       {viewMode === 'exceptions' && activeCategoryFilter && (<div style={{
         position: 'absolute',
-        top: '20px',
+        top: '68px',
         right: '20px',
         bottom: '20px',
         width: isFeedCollapsed ? '48px' : '452px',
@@ -1070,7 +1256,7 @@ export default function ExceptionCommandConsole() {
               delayBuckets={delayBuckets}
               transporterBreakdown={transporterBreakdown}
               branchBreakdown={branchBreakdown}
-              routeBreakdown={routeBreakdown}
+              consigneeBreakdown={consigneeBreakdown}
             />
           </>
         )}
@@ -1099,6 +1285,7 @@ export default function ExceptionCommandConsole() {
         hoveredAlertId={hoveredAlertId}
         onAlertHover={setHoveredAlertId}
         truePathDistanceKm={truePathDistanceKm}
+        onRefresh={() => setRefreshTick((t) => t + 1)}
       />
 
       {/* ── Floating "Analyze with TigerSight" trigger ── */}
@@ -1209,6 +1396,89 @@ export default function ExceptionCommandConsole() {
           </svg>
           {detailException?.vehicle?.vehicleNo || 'Details'}
         </button>
+      )}
+
+      {/* Street View toggle button */}
+      {introComplete && (
+        <button
+          type="button"
+          onClick={() => {
+            if (streetViewMode) {
+              handleStreetViewClose()
+            } else {
+              setStreetViewMode(true)
+            }
+          }}
+          title={streetViewMode ? 'Exit Street View mode' : 'Enter Street View mode'}
+          style={{
+            position: 'absolute',
+            bottom: '20px',
+            right: '20px',
+            zIndex: 15,
+            width: '40px',
+            height: '40px',
+            borderRadius: '10px',
+            border: streetViewMode ? '2px solid #3B82F6' : '1px solid var(--border)',
+            background: streetViewMode ? 'rgba(59,130,246,0.15)' : 'var(--popover)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: streetViewMode ? '#3B82F6' : 'var(--muted-foreground)',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+            transition: 'all 0.15s',
+          }}
+          onMouseEnter={e => {
+            if (!streetViewMode) {
+              e.currentTarget.style.background = 'var(--secondary)'
+              e.currentTarget.style.borderColor = 'var(--input)'
+            }
+          }}
+          onMouseLeave={e => {
+            if (!streetViewMode) {
+              e.currentTarget.style.background = 'var(--popover)'
+              e.currentTarget.style.borderColor = 'var(--border)'
+            }
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M17 21V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v16" />
+            <circle cx="12" cy="9" r="2.5" />
+            <path d="M12 11.5V14" />
+            <line x1="3" y1="21" x2="21" y2="21" />
+          </svg>
+        </button>
+      )}
+
+      {/* Street View mode indicator */}
+      {streetViewMode && !streetViewCoords && introComplete && (
+        <div style={{
+          position: 'absolute',
+          top: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 25,
+          padding: '8px 20px',
+          borderRadius: '10px',
+          background: 'rgba(59,130,246,0.9)',
+          color: '#fff',
+          fontSize: '13px',
+          fontWeight: 600,
+          boxShadow: '0 4px 16px rgba(59,130,246,0.4)',
+          pointerEvents: 'none',
+          animation: 'exc-fade-up 0.3s ease-out',
+        }}>
+          Click anywhere on the map to view street imagery
+        </div>
+      )}
+
+      {/* Mapillary Street View panel */}
+      {streetViewCoords && (
+        <MapillaryStreetView
+          latitude={streetViewCoords.lat}
+          longitude={streetViewCoords.lng}
+          onClose={handleStreetViewClose}
+        />
       )}
     </div>
   )

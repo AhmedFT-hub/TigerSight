@@ -97,6 +97,7 @@ export default function ModuleNavigationTabs() {
     <div style={{ display: 'inline-flex', borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)' }}>
       {allModules.map((module) => {
         const isActive = module.id === activeModule
+        const isAgents = module.id === 'agents'
         return (
           <button
             key={module.id}
@@ -106,16 +107,22 @@ export default function ModuleNavigationTabs() {
               padding: '6px 16px',
               fontSize: '13px',
               fontWeight: isActive ? 600 : 400,
-              color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.5)',
-              backgroundColor: isActive ? 'rgba(255,255,255,0.12)' : 'transparent',
+              color: isAgents
+                ? (isActive ? '#FE8E11' : 'rgba(254,142,17,0.6)')
+                : (isActive ? '#FFFFFF' : 'rgba(255,255,255,0.5)'),
+              backgroundColor: isAgents
+                ? (isActive ? 'rgba(254,142,17,0.12)' : 'transparent')
+                : (isActive ? 'rgba(255,255,255,0.12)' : 'transparent'),
               border: 'none',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
               whiteSpace: 'nowrap',
               letterSpacing: '0.01em',
               fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+              ...(isAgents && isActive ? { boxShadow: '0 0 12px rgba(254,142,17,0.15)' } : {}),
             }}
           >
+            {isAgents && <span style={{ marginRight: 4, fontSize: 11 }}>✦</span>}
             {module.label}
           </button>
         )

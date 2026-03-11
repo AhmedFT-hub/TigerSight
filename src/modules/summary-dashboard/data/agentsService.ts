@@ -1,5 +1,5 @@
 import React from 'react'
-import { Network } from 'lucide-react'
+import { Network, AlertTriangle } from 'lucide-react'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -75,7 +75,7 @@ const AGENTS: Agent[] = [
     name: 'Voice Calling Agent',
     description: 'Automated outbound voice calls to drivers, warehouses and stakeholders for exception resolution.',
     icon: '📞',
-    accentColor: '#FFFFFF',
+    accentColor: '#FE8E11',
     capabilities: ['Outbound Calls', 'Multi-language', 'Auto Triggers', 'Call Transcripts'],
     enabled: true,
     tabId: 'agents-voice',
@@ -85,21 +85,42 @@ const AGENTS: Agent[] = [
     name: 'Trip Intelligence Agent',
     description: 'AI-powered trip analysis, ETA prediction, and proactive risk alerting.',
     icon: '🧠',
-    accentColor: '#6366F1',
+    accentColor: '#FE8E11',
     capabilities: ['ETA Prediction', 'Risk Scoring', 'Route Analysis'],
     enabled: false,
     tabId: 'agents-trip-intel',
   },
   {
     id: 'network-optimizer',
-    name: 'Network Optimizer',
+    name: 'Optima',
     description: 'Analyzes your plant-consignee shipment flows and recommends optimal reallocations to reduce logistics cost and improve OTIF.',
     icon: React.createElement(Network, { size: 22, strokeWidth: 1.5 }),
-    accentColor: '#0EA5E9',
+    accentColor: '#FE8E11',
     capabilities: ['Flow Analysis', 'Cost Optimization', 'OTIF Improvement', 'Reallocation'],
     enabled: true,
     tabId: 'agents-network-optimizer',
     statusBadge: 'Beta',
+  },
+  {
+    id: 'sentry',
+    name: 'Sentry',
+    description: 'AI-powered exception agent that automatically detects, triages, and resolves operational alerts using specialized sub-agents.',
+    icon: '🛡️',
+    accentColor: '#FE8E11',
+    capabilities: ['Alert Detection', 'Auto Triage', 'Driver Calling', 'Escalation'],
+    enabled: true,
+    tabId: 'agents-sentry',
+  },
+  {
+    id: 'diversion-detection',
+    name: 'Diversion Detection',
+    description: 'Monitors active journeys in real-time, detects route deviations, classifies suspicious stops, and identifies probable unauthorized unloading events.',
+    icon: React.createElement(AlertTriangle, { size: 22, strokeWidth: 1.5 }),
+    accentColor: '#FE8E11',
+    capabilities: ['Route Deviation', 'Stop Classification', 'Unloading Detection', 'Bearing Analysis'],
+    enabled: true,
+    tabId: 'agents-diversion-detection',
+    statusBadge: 'Live',
   },
 ]
 

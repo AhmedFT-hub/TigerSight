@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { fetchAgentDetails } from '../../data/agentsService'
 import type { AssistantDisplayItem, AgentDetails } from '../../data/agentsService'
+import { C, FONT_D, FONT_M, FONT_B } from './agentTheme'
 
 interface DetailsOverlayProps {
   item: AssistantDisplayItem
@@ -10,18 +11,20 @@ interface DetailsOverlayProps {
 const detailLabelStyle: React.CSSProperties = {
   fontSize: 10,
   fontWeight: 600,
-  color: 'rgba(255,255,255,0.3)',
+  color: C.muted,
   textTransform: 'uppercase',
   letterSpacing: '0.05em',
   marginBottom: 4,
+  fontFamily: FONT_M,
 }
 
 const detailValueStyle: React.CSSProperties = {
   fontSize: 12,
-  color: 'rgba(255,255,255,0.6)',
+  color: `${C.text}99`,
   lineHeight: 1.5,
   whiteSpace: 'pre-wrap',
   wordBreak: 'break-word',
+  fontFamily: FONT_B,
 }
 
 export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
@@ -51,7 +54,7 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
         style={{
           position: 'fixed',
           inset: 0,
-          background: 'rgba(0,0,0,0.5)',
+          background: `${C.bg}B3`,
           zIndex: 999,
           animation: 'detailsFadeIn 0.2s ease',
         }}
@@ -65,20 +68,20 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
         bottom: 0,
         width: 480,
         maxWidth: '90vw',
-        background: 'rgba(14, 14, 16, 0.98)',
+        background: `${C.surface}FA`,
         backdropFilter: 'blur(24px)',
         WebkitBackdropFilter: 'blur(24px)',
-        borderLeft: '1px solid rgba(255,255,255,0.08)',
+        borderLeft: `1px solid ${C.border}`,
         zIndex: 1000,
         display: 'flex',
         flexDirection: 'column',
         animation: 'detailsSlideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
-        fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+        fontFamily: FONT_B,
       }}>
         {/* Header */}
         <div style={{
           padding: '20px 24px',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
+          borderBottom: `1px solid ${C.border}99`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -89,8 +92,8 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
               width: 36,
               height: 36,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: `${C.border}99`,
+              border: `1px solid ${C.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -102,18 +105,18 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
               ) : item.icon}
             </div>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: '#FFF' }}>{item.name}</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)' }}>Agent Details</div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: C.text, fontFamily: FONT_D }}>{item.name}</div>
+              <div style={{ fontSize: 11, color: C.muted }}>Agent Details</div>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             style={{
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: `${C.border}99`,
+              border: `1px solid ${C.border}`,
               borderRadius: 8,
-              color: 'rgba(255,255,255,0.5)',
+              color: `${C.text}80`,
               cursor: 'pointer',
               fontSize: 14,
               width: 32,
@@ -135,17 +138,17 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
               <div style={{
                 width: 24,
                 height: 24,
-                border: '2px solid rgba(255,255,255,0.08)',
-                borderTopColor: 'rgba(255,255,255,0.4)',
+                border: `2px solid ${C.border}`,
+                borderTopColor: C.accent,
                 borderRadius: '50%',
                 animation: 'spin 0.8s linear infinite',
               }} />
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>Loading details...</span>
+              <span style={{ fontSize: 12, color: `${C.text}40` }}>Loading details...</span>
             </div>
           )}
 
           {!loading && !details && (
-            <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.25)', textAlign: 'center', padding: '40px 0' }}>
+            <div style={{ fontSize: 13, color: `${C.text}40`, textAlign: 'center', padding: '40px 0' }}>
               No details available for this agent.
             </div>
           )}
@@ -161,9 +164,9 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
                     maxHeight: 200,
                     overflow: 'auto',
                     padding: '10px 12px',
-                    background: 'rgba(0,0,0,0.2)',
+                    background: `${C.bg}33`,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.04)',
+                    border: `1px solid ${C.border}`,
                   }}>{prompt}</div>
                 </div>
               )}
@@ -175,9 +178,9 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
                   <div style={{
                     ...detailValueStyle,
                     padding: '10px 12px',
-                    background: 'rgba(0,0,0,0.2)',
+                    background: `${C.bg}33`,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.04)',
+                    border: `1px solid ${C.border}`,
                   }}>{introMsg}</div>
                 </div>
               )}
@@ -214,9 +217,9 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
                     {Object.keys(details.agent_config.custom_variables).map((v) => (
                       <code key={v} style={{
                         fontSize: 11,
-                        color: 'rgba(255,255,255,0.5)',
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        color: C.accent,
+                        background: `${C.border}99`,
+                        border: `1px solid ${C.border}99`,
                         borderRadius: 4,
                         padding: '2px 8px',
                       }}>{`{${v}}`}</code>
@@ -234,9 +237,9 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
                       <span key={tag} style={{
                         fontSize: 11,
                         fontWeight: 500,
-                        color: 'rgba(255,255,255,0.5)',
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        color: C.accent,
+                        background: C.surface,
+                        border: `1px solid ${C.border}`,
                         borderRadius: 20,
                         padding: '3px 10px',
                         textTransform: 'capitalize',
@@ -252,7 +255,7 @@ export default function DetailsOverlay({ item, onClose }: DetailsOverlayProps) {
                 gridTemplateColumns: '1fr 1fr',
                 gap: 14,
                 paddingTop: 14,
-                borderTop: '1px solid rgba(255,255,255,0.05)',
+                borderTop: `1px solid ${C.border}80`,
               }}>
                 <div>
                   <div style={detailLabelStyle}>Created</div>

@@ -260,10 +260,16 @@ export async function fetchLiveVehicleLocations(filters?: LiveLiteFilters): Prom
       .map(transformLiveLiteItem)
       .filter((v): v is LiveVehicleLocation => v !== null)
 
-    // Debug: log distinct journey statuses from API
+    // Debug: log distinct journey statuses from API (raw + normalized)
     const statusCounts = new Map<string, number>()
     items.forEach(i => { const s = i.status || '(empty)'; statusCounts.set(s, (statusCounts.get(s) || 0) + 1) })
-    console.log(`[liveVehicleService] Status distribution:`, Object.fromEntries(statusCounts))
+    console.log(`[liveVehicleService] Raw status distribution:`, Object.fromEntries(statusCounts))
+    const milestoneCounts = new Map<string, number>()
+    items.forEach(i => { const m = (i as any).milestone || '(empty)'; milestoneCounts.set(m, (milestoneCounts.get(m) || 0) + 1) })
+    console.log(`[liveVehicleService] Raw milestone distribution:`, Object.fromEntries(milestoneCounts))
+    const normalizedCounts = new Map<string, number>()
+    vehicles.forEach(v => { const s = v.journeyStatus || '(unknown)'; normalizedCounts.set(s, (normalizedCounts.get(s) || 0) + 1) })
+    console.log(`[liveVehicleService] Normalized journeyStatus distribution:`, Object.fromEntries(normalizedCounts))
     console.log(`[liveVehicleService] ${vehicles.length} vehicles with valid locations`)
     if (vehicles.length === 0 && !hasFilters) {
       console.warn('[liveVehicleService] API returned no vehicles — using mock data')

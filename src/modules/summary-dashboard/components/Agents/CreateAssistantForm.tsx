@@ -1,37 +1,15 @@
 import { useState, useCallback, useMemo } from 'react'
 import { createRinggAgent, RINGG_VOICES, RINGG_LANGUAGES } from '../../data/agentsService'
+import { C, FONT_D, FONT_M, FONT_B, tsInputStyle, tsLabelStyle, tsHintStyle, tsSectionStyle } from './agentTheme'
 
 interface CreateAssistantFormProps {
   onSave: () => void
   onCancel: () => void
 }
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  fontSize: 13,
-  background: 'rgba(0,0,0,0.3)',
-  border: '1px solid rgba(255,255,255,0.1)',
-  borderRadius: 8,
-  color: '#FFF',
-  outline: 'none',
-  fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
-  boxSizing: 'border-box',
-}
-
-const labelStyle: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 500,
-  color: 'rgba(255,255,255,0.6)',
-  marginBottom: 6,
-  display: 'block',
-}
-
-const hintStyle: React.CSSProperties = {
-  fontSize: 11,
-  color: 'rgba(255,255,255,0.3)',
-  marginTop: 4,
-}
+const inputStyle = tsInputStyle
+const labelStyle = tsLabelStyle
+const hintStyle = tsHintStyle
 
 export default function CreateAssistantForm({ onSave, onCancel }: CreateAssistantFormProps) {
   const [agentName, setAgentName] = useState('')
@@ -105,31 +83,28 @@ export default function CreateAssistantForm({ onSave, onCancel }: CreateAssistan
           style={{
             background: 'none',
             border: 'none',
-            color: 'rgba(255,255,255,0.4)',
+            color: C.muted,
             cursor: 'pointer',
             fontSize: 13,
             padding: 0,
-            fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+            fontFamily: FONT_M,
             transition: 'color 0.2s',
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)' }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.4)' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = `${C.text}B3` }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = C.muted }}
         >
           ← Back to Assistants
         </button>
-        <h2 style={{ fontSize: 20, fontWeight: 600, color: '#FFF', margin: '12px 0 4px', letterSpacing: '-0.01em' }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, color: C.text, margin: '12px 0 4px', letterSpacing: '-0.01em', fontFamily: FONT_D }}>
           Create Voice Agent
         </h2>
-        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.38)', margin: 0 }}>
+        <p style={{ fontSize: 13, color: C.muted, margin: 0 }}>
           Configure a new automated voice calling assistant.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} style={{
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        borderRadius: 12,
-        padding: 24,
+        ...tsSectionStyle,
       }}>
         {/* Agent Name */}
         <div style={{ marginBottom: 18 }}>
@@ -297,12 +272,12 @@ export default function CreateAssistantForm({ onSave, onCancel }: CreateAssistan
         {/* Error */}
         {error && (
           <div style={{
-            background: 'rgba(239,68,68,0.1)',
-            border: '1px solid rgba(239,68,68,0.2)',
+            background: `${C.danger}1A`,
+            border: `1px solid ${C.danger}33`,
             borderRadius: 8,
             padding: 10,
             fontSize: 12,
-            color: '#EF4444',
+            color: C.danger,
             marginBottom: 16,
           }}>
             {error}
@@ -318,12 +293,12 @@ export default function CreateAssistantForm({ onSave, onCancel }: CreateAssistan
               padding: '9px 20px',
               fontSize: 13,
               fontWeight: 500,
-              color: 'rgba(255,255,255,0.6)',
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.1)',
+              color: `${C.text}B3`,
+              background: C.surface,
+              border: `1px solid ${C.border}`,
               borderRadius: 8,
               cursor: 'pointer',
-              fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+              fontFamily: FONT_B,
             }}
           >
             Cancel
@@ -335,12 +310,12 @@ export default function CreateAssistantForm({ onSave, onCancel }: CreateAssistan
               padding: '9px 24px',
               fontSize: 13,
               fontWeight: 600,
-              color: '#FFF',
-              background: isValid && !saving ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)',
-              border: `1px solid ${isValid && !saving ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.06)'}`,
+              color: C.text,
+              background: isValid && !saving ? `${C.accent}1F` : `${C.surface}`,
+              border: `1px solid ${isValid && !saving ? `${C.border}` : `${C.border}99`}`,
               borderRadius: 8,
               cursor: isValid && !saving ? 'pointer' : 'not-allowed',
-              fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
+              fontFamily: FONT_B,
               minWidth: 140,
             }}
           >
