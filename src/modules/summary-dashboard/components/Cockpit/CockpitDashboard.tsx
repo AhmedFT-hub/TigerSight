@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer } from '@deck.gl/layers'
+import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -217,7 +218,7 @@ export default function CockpitDashboard() {
 
   // Map layers
   const layers = useMemo(() => {
-    const result: any[] = []
+    const result: any[] = [createIndiaBoundaryLayer()]
 
     // All mission origin markers
     result.push(

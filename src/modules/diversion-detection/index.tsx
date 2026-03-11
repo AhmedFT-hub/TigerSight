@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import DeckGL from '@deck.gl/react'
 import { PathLayer, ScatterplotLayer, PolygonLayer } from '@deck.gl/layers'
+import { createIndiaBoundaryLayer } from '../../map/layers/indiaBoundaryLayer'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -188,9 +189,9 @@ export default function DiversionDetection() {
   // ── Deck.gl layers ────────────────────────────────────────────────
 
   const layers = useMemo(() => {
-    if (trips.length === 0) return []
+    if (trips.length === 0) return [createIndiaBoundaryLayer()]
 
-    const layerList: unknown[] = []
+    const layerList: unknown[] = [createIndiaBoundaryLayer()]
 
     // Layer 6: Corridor polygon for selected trip
     if (selectedTrip?.plannedRoute && showCorridor) {

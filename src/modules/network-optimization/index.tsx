@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import DeckGL from '@deck.gl/react'
 import { WebMercatorViewport } from '@deck.gl/core'
 import { ScatterplotLayer, ArcLayer, PolygonLayer, TextLayer } from '@deck.gl/layers'
+import { createIndiaBoundaryLayer } from '../../map/layers/indiaBoundaryLayer'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { PathLayer } from '@deck.gl/layers'
@@ -465,7 +466,7 @@ export default function NetworkOptimizer() {
   // ── Layers ──
   // Main map layers (current in 'current' mode, optimized in 'split'/'optimized')
   const mainLayers = useMemo(() => {
-    const result: any[] = []
+    const result: any[] = [createIndiaBoundaryLayer()]
     // Plant glow
     result.push(new ScatterplotLayer({ id: 'plant-glow', data: plantData, getPosition: (d: any) => d.position, getRadius: (d: any) => 1400 + (d.monthlyVolume / 3100) * 2000, getFillColor: (d: any) => { const c = PLANT_COLORS[d.id] ?? [0, 212, 255]; return [...c, 15] as any }, radiusMinPixels: 16, radiusMaxPixels: 32, pickable: false }))
 
@@ -577,7 +578,7 @@ export default function NetworkOptimizer() {
   // Split overlay layers (current network — rendered on top, clipped to left of divider)
   const splitOverlayLayers = useMemo(() => {
     if (mode !== 'split') return []
-    const result: any[] = []
+    const result: any[] = [createIndiaBoundaryLayer('india-boundary-split')]
     result.push(new ScatterplotLayer({ id: 'split-plant-glow', data: plantData, getPosition: (d: any) => d.position, getRadius: (d: any) => 1400 + (d.monthlyVolume / 3100) * 2000, getFillColor: (d: any) => { const c = PLANT_COLORS[d.id] ?? [0, 212, 255]; return [...c, 15] as any }, radiusMinPixels: 16, radiusMaxPixels: 32, pickable: false }))
     result.push(new ArcLayer({
       id: 'split-current-arcs', data: filteredCurrentArcs,

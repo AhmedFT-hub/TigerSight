@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react'
 import DeckGL from '@deck.gl/react'
 import { HexagonLayer, ScreenGridLayer } from '@deck.gl/aggregation-layers'
 import { ScatterplotLayer } from '@deck.gl/layers'
+import { createIndiaBoundaryLayer } from '../../../map/layers/indiaBoundaryLayer'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { GlobalFilters } from '../types/metrics'
@@ -619,7 +620,7 @@ export default function JourneyRiskDashboard({ globalFilters }: JourneyRiskDashb
           <DeckGL
             initialViewState={initialViewState}
             controller={true}
-            layers={[heatmapLayer, hexagonLayer, scatterplotLayer]}
+            layers={[createIndiaBoundaryLayer(), heatmapLayer, hexagonLayer, scatterplotLayer]}
             glOptions={{
               preserveDrawingBuffer: true,
               antialias: false,

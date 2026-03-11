@@ -12,6 +12,7 @@ import type { ExceptionItem, Severity, ExceptionCategory } from '../../data/exce
 import type { LiveVehicleLocation, JourneyTrackingDetails, PathPoint, JourneyAlert } from '../../data/liveVehicleService'
 import { HEATMAP_RANGES, ALERT_COLORS, TRUCK_COLORS, STOP_COLORS, ROUTE_COLORS } from '../../../../map/constants/ftDsColors'
 import type { DetentionEvent } from '../../../../map/layers/detentionLayers'
+import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
 import {
   TooltipShell, StemTooltip, Badge, MetricPill, TTitle, TSub, TDim, TRow, TDivider, StatusDot,
   AlertTriangleIcon, StopCircleIcon, ClockIcon, CheckIcon, ArrowInIcon, ArrowOutIcon,
@@ -1123,7 +1124,7 @@ export default function ExceptionNetworkMap({
   const hasSelection = !!(selectedExceptionId || selectedVehicleId)
 
   const layers = useMemo(() => {
-    const result: any[] = []
+    const result: any[] = [createIndiaBoundaryLayer()]
 
     const isVehiclesView = viewMode === 'vehicles'
     const isExceptionsView = viewMode === 'exceptions'

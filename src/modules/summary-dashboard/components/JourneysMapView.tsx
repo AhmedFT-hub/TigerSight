@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer } from '@deck.gl/layers'
+import { createIndiaBoundaryLayer } from '../../../map/layers/indiaBoundaryLayer'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { GlobalFilters } from '../types/metrics'
@@ -271,6 +272,7 @@ export default function JourneysMapView({ globalFilters }: JourneysMapViewProps)
           initialViewState={initialViewState}
           controller={true}
           layers={[
+            createIndiaBoundaryLayer(),
             ...(beaconLayer ? [beaconLayer] : []), // Beacon layer first (behind)
             ...(scatterplotData.length > 0 ? [scatterplotLayer] : []) // Main markers on top
           ]}

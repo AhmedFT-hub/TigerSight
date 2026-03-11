@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import DeckGL from '@deck.gl/react'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
 import type { SlideViewState } from './warRoomSlides'
 
 interface WarRoomNetworkMapProps {
@@ -99,7 +100,7 @@ export default function WarRoomNetworkMap({
       <DeckGL
         initialViewState={viewState}
         controller={false}
-        layers={layers as any}
+        layers={[createIndiaBoundaryLayer(), ...(layers as any[])]}
         style={{ position: 'absolute', top: '0', left: '0', width: '100%', height: '100%' }}
       >
         <MapLibreMap

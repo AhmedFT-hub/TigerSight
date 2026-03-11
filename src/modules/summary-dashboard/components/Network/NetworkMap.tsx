@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer, ArcLayer, TextLayer, PathLayer, PolygonLayer } from '@deck.gl/layers'
+import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { NetworkFacility, NetworkConsignee, NetworkTrip } from '../../data/networkData'
@@ -248,7 +249,7 @@ export default function NetworkMap({
   const showConsigneeLabelsNow = showConsigneeLabels && consigneeScatterData.length > 0
 
   const layers = useMemo(() => {
-    const result: any[] = []
+    const result: any[] = [createIndiaBoundaryLayer()]
     const selectedId = selectedFacilityId
     const showFacilityScatter = tripJourneys.length === 0
 

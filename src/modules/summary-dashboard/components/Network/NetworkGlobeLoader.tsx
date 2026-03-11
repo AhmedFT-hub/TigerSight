@@ -3,6 +3,7 @@ import DeckGL from '@deck.gl/react'
 import { _GlobeView } from '@deck.gl/core'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
 
 const DARK_MAP_STYLE = {
   version: 8 as const,
@@ -154,7 +155,7 @@ export default function NetworkGlobeLoader({ visible, canComplete = true, onComp
           viewState={viewState}
           views={views}
           controller={false}
-          layers={[]}
+          layers={[createIndiaBoundaryLayer()]}
           width="100%"
           height="100%"
           style={{ position: 'absolute', inset: 0 }}
