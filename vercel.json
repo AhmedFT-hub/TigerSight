@@ -12,6 +12,7 @@
     { "source": "/api/ringg-workspace", "destination": "/api/ringg-workspace" },
     { "source": "/api/playground-generate", "destination": "/api/playground-generate" },
     { "source": "/v10/agentic/control-tower/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/v10/agentic/control-tower/india-osm.geojson", "destination": "/india-osm.geojson" },
     { "source": "/v10/agentic/control-tower/:path*", "destination": "/index.html" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
