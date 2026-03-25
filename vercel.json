@@ -1,0 +1,19 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/", "destination": "/v10/agentic/control-tower/login", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/ft-tms/:path*", "destination": "/api/ft-tms" },
+    { "source": "/api/trip-summary", "destination": "/api/trip-summary" },
+    { "source": "/api/ringg-assistants", "destination": "/api/ringg-assistants" },
+    { "source": "/api/ringg-workspace", "destination": "/api/ringg-workspace" },
+    { "source": "/api/playground-generate", "destination": "/api/playground-generate" },
+    { "source": "/v10/agentic/control-tower/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/v10/agentic/control-tower/india-osm.geojson", "destination": "/india-osm.geojson" },
+    { "source": "/v10/agentic/control-tower/:path*", "destination": "/index.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

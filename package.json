@@ -1,0 +1,80 @@
+{
+  "name": "ft-tms-summary-dashboard",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "FreightTiger TMS Summary Dashboard - Real-time visibility into orders, journeys, shipments, and indents",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chetanft/Landing-page.git"
+  },
+  "keywords": [
+    "freighttiger",
+    "tms",
+    "dashboard",
+    "react",
+    "typescript",
+    "logistics",
+    "transportation"
+  ],
+  "author": "",
+  "license": "ISC",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "copy:ft-assets": "node scripts/copy-ft-design-assets.mjs"
+  },
+  "dependencies": {
+    "@deck.gl/aggregation-layers": "^9.2.6",
+    "@deck.gl/core": "^9.2.6",
+    "@deck.gl/extensions": "^9.2.6",
+    "@deck.gl/layers": "^9.2.6",
+    "@deck.gl/mesh-layers": "^9.2.10",
+    "@deck.gl/react": "^9.2.6",
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.5.0",
+    "@tailwindcss/oxide-darwin-arm64": "^4.2.1",
+    "@tailwindcss/vite": "^4.2.1",
+    "@tanstack/react-query": "^5.90.18",
+    "@vercel/blob": "^1.1.1",
+    "chart.js": "^4.5.1",
+    "clsx": "^2.1.1",
+    "crypto-js": "^4.2.0",
+    "framer-motion": "^12.35.0",
+    "ft-design-system": "^5.0.3",
+    "ioredis": "^5.10.0",
+    "lucide-react": "^0.577.0",
+    "mapillary-js": "^4.1.2",
+    "maplibre-gl": "^5.17.0",
+    "react": "^19.2.3",
+    "react-chartjs-2": "^5.3.1",
+    "react-dom": "^19.2.3",
+    "react-map-gl": "^8.1.0",
+    "react-router-dom": "^7.12.0",
+    "recharts": "^3.8.0",
+    "tailwind-merge": "^3.5.0",
+    "tailwindcss": "^4.2.1",
+    "three": "^0.183.2"
+  },
+  "devDependencies": {
+    "@types/crypto-js": "^4.2.2",
+    "@types/node": "^25.3.5",
+    "@types/react": "^19.2.8",
+    "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.183.1",
+    "@vercel/node": "^5.6.7",
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.11"
+  },
+  "overrides": {
+    "lodash": "4.17.23",
+    "undici": ">=6.23.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@tailwindcss/oxide"
+    ]
+  }
+}

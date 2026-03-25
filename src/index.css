@@ -1,0 +1,642 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* ft-ds provides: --color-primary, --color-secondary, --color-bg-primary, --color-bg-secondary,
+     --color-border-primary, --color-border-secondary via its styles.css @layer theme.
+     Only define Tailwind aliases that ft-ds does NOT provide: */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+}
+
+/* ─── Tailwind theme variables (plain values, no circular refs) ─── */
+/* ft-design-system tokens (--bg-primary, --text-primary, etc.) are injected by FTProvider. */
+/* These Tailwind aliases use plain hex so they always resolve correctly. */
+
+:root {
+  --radius: 0.625rem;
+  --spacing: 0.25rem;
+  --tracking-normal: 0em;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+
+  /* App-only tokens not in ft-design-system */
+  --bg-hover: rgba(0, 0, 0, 0.04);
+
+  /* Tailwind aliases (--primary, --secondary, --tertiary, --bg-*, --border-* come from ft-ds) */
+  --background: #ffffff;
+  --foreground: var(--primary);
+  --card: #ffffff;
+  --card-foreground: var(--primary);
+  --popover: #ffffff;
+  --popover-foreground: var(--primary);
+  --primary-foreground: #fafafa;
+  --secondary-foreground: var(--primary);
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #ef4444;
+  --destructive-foreground: #ef4444;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #d4d4d8;
+  --chart-1: #ea580c;
+  --chart-2: #0d9488;
+  --chart-3: #164e63;
+  --chart-4: #fbbf24;
+  --chart-5: #f59e0b;
+  --sidebar: #fafafa;
+  --sidebar-ring: #d4d4d8;
+  --sidebar-accent: #f4f4f5;
+  --sidebar-border: #e4e4e7;
+  --sidebar-primary: #18181b;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-primary-foreground: #fafafa;
+  --shadow-2xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-xs: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+/* ─── Dark theme ─── */
+html.dark {
+  /* App-only tokens not in ft-design-system */
+  --bg-hover: rgba(255, 255, 255, 0.06);
+
+  /* Tailwind aliases (--primary, --secondary, --tertiary, --bg-*, --border-* come from ft-ds) */
+  --background: #000000;
+  --foreground: var(--primary);
+  --card: #000000;
+  --card-foreground: #fafafa;
+  --popover: #000000;
+  --popover-foreground: #fafafa;
+  --primary-foreground: #18181b;
+  --secondary-foreground: #fafafa;
+  --muted: #0a0a0a;
+  --muted-foreground: #a1a1aa;
+  --accent: #141414;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1a1a1a;
+  --input: #1a1a1a;
+  --ring: #3b82f6;
+  --chart-1: #265dd9;
+  --chart-2: #2eaf80;
+  --chart-3: #f28526;
+  --chart-4: #b052e0;
+  --chart-5: #e82669;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #f4f4f5;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #141414;
+  --sidebar-accent-foreground: #f4f4f5;
+  --sidebar-border: #1a1a1a;
+  --sidebar-ring: #3b82f6;
+  --shadow-2xs: 0 1px 2px 0 rgb(255 255 255 / 0.05);
+  --shadow-xs: 0 1px 3px 0 rgb(0 0 0 / 0.5), 0 1px 2px -1px rgb(0 0 0 / 0.5);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.5), 0 1px 2px -1px rgb(0 0 0 / 0.5);
+  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.75);
+}
+
+/* ─── Night theme (deeper dark with blue tint) ─── */
+html.night {
+  /* App-only tokens not in ft-design-system */
+  --bg-hover: rgba(255, 255, 255, 0.06);
+
+  /* Tailwind aliases (--primary, --secondary, --tertiary, --bg-*, --border-* come from ft-ds) */
+  --background: #050510;
+  --foreground: var(--primary);
+  --card: #050510;
+  --card-foreground: var(--primary);
+  --popover: #050510;
+  --popover-foreground: var(--primary);
+  --primary-foreground: #0f172a;
+  --secondary-foreground: var(--primary);
+  --muted: #0f0f23;
+  --muted-foreground: #94a3b8;
+  --accent: #0f0f23;
+  --accent-foreground: #e2e8f0;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1e1e3a;
+  --input: #1e1e3a;
+  --ring: #6366f1;
+  --chart-1: #6366f1;
+  --chart-2: #22d3ee;
+  --chart-3: #a78bfa;
+  --chart-4: #f472b6;
+  --chart-5: #34d399;
+  --sidebar: #0a0a1a;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #6366f1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #0c0c1d;
+  --sidebar-accent-foreground: #e2e8f0;
+  --sidebar-border: #1e1e3a;
+  --sidebar-ring: #6366f1;
+  --shadow-2xs: 0 1px 2px 0 rgb(0 0 20 / 0.1);
+  --shadow-xs: 0 1px 3px 0 rgb(0 0 20 / 0.5), 0 1px 2px -1px rgb(0 0 20 / 0.5);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 20 / 0.5), 0 1px 2px -1px rgb(0 0 20 / 0.5);
+  --shadow: 0 4px 6px -1px rgb(0 0 20 / 0.5), 0 2px 4px -2px rgb(0 0 20 / 0.5);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 20 / 0.5), 0 2px 4px -2px rgb(0 0 20 / 0.5);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 20 / 0.5), 0 4px 6px -4px rgb(0 0 20 / 0.5);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 20 / 0.5), 0 8px 10px -6px rgb(0 0 20 / 0.4);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 20 / 0.75);
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family-primary, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--primary);
+  background-color: var(--bg-primary);
+}
+
+/* ft-ds handles dark/night bg-*, border-* token values via its .dark/.night selectors */
+
+/* Component-specific overrides for FT Design System integration */
+.search-input-wrapper {
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+}
+
+.date-picker-wrapper {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+}
+
+/* DatePicker internals - apply requested changes */
+.date-picker-wrapper div.relative {
+  width: 100% !important;
+}
+
+/* Ensure DatePicker interactive elements are clickable */
+.date-picker-wrapper input,
+.date-picker-wrapper button,
+.date-picker-wrapper [role="combobox"],
+.date-picker-wrapper [role="button"],
+.date-picker-wrapper .cursor-pointer {
+  cursor: pointer !important;
+  pointer-events: auto !important;
+}
+
+.date-picker-wrapper input.bg-transparent {
+  width: 100% !important;
+  color: var(--color-primary) !important;
+}
+
+.date-picker-wrapper div.flex {
+  width: 100% !important;
+}
+
+/* Date picker value visibility */
+.date-picker-wrapper input {
+  color: var(--text-primary) !important;
+  font-weight: 400 !important;
+}
+
+.date-picker-wrapper input::placeholder {
+  color: var(--tertiary) !important;
+}
+
+.search-input-wrapper > * {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+}
+
+.search-input-wrapper > div {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+}
+
+/* Search input field styling - apply requested changes */
+.search-input-wrapper input[type="search"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+  padding-right: 12px !important;
+  padding-left: 40px !important;
+  gap: 0px !important;
+}
+
+/* InputField relative container styling */
+/* Targets the div.relative container inside InputField */
+.search-input-wrapper div.relative {
+  gap: 12px !important;
+}
+
+/* InputField leading icon container alignment override */
+/* Targets the absolute positioned div containing the leading icon */
+/* Change 3: width fit-content */
+.search-input-wrapper div.absolute.left-4 {
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  width: fit-content !important;
+}
+
+/* Search icon path color override */
+/* Targets the path element inside Search icon component */
+/* Change 4: color var(--primary) */
+.search-input-wrapper svg path {
+  color: var(--primary) !important;
+  fill: var(--primary) !important;
+}
+
+/* Select component styling */
+button[role="combobox"] {
+  width: 100% !important;
+  border-radius: var(--radius-md) !important;
+}
+
+/* DropdownProvider span.text-md-rem color override */
+/* Targets spans with text-md-rem class inside dropdown/select components */
+button[role="combobox"] span.text-md-rem,
+span.text-md-rem {
+  color: var(--primary) !important;
+}
+
+/* SelectValue span.text-md-rem font-size override */
+/* Targets spans with text-md-rem class inside SelectValue component */
+/* Changes font-size from 16.002px to 14px */
+button[role="combobox"] span.text-md-rem {
+  font-size: 14px !important;
+}
+
+/* Override for critical text color */
+.text-critical {
+  color: var(--badge-danger-text) !important;
+}
+
+/* Typography title-primary variant overrides */
+h1.font-sans.font-normal {
+  font-family: var(--font-family-primary, "Inter", sans-serif) !important;
+  font-size: 24px !important;
+  font-weight: 600 !important;
+}
+
+/* Typography display-primary variant color override */
+/* Targets Typography components with display-primary variant and color="primary" */
+/* Changes color from rgb(67, 79, 100) to var(--primary) */
+/* Changes font-size from 20.006px to 16px */
+div.font-sans.text-lg-rem.font-semibold {
+  color: var(--primary) !important;
+  font-size: 16px !important;
+}
+
+/* Typography body-primary-regular date/time color override */
+/* Targets Typography components with body-primary-regular variant displaying dates/times */
+/* Changes color from var(--text-primary) to var(--text-secondary) */
+/* This rule targets elements with fontSize in style attribute, including those with both fontSize and color */
+/* Has equal specificity to FilterOption rule and comes last, so it takes precedence for date/time Typography */
+p.font-sans.font-normal[style*="fontSize"][style*="color"],
+p.font-sans.font-normal[style*="fontSize"] {
+  color: var(--text-secondary) !important;
+}
+
+/* Typography body-primary-semibold color="secondary" override */
+/* Targets Typography components with body-primary-semibold variant and color="secondary" prop */
+/* Changes color from rgb(0, 0, 0) to var(--text-secondary) */
+/* This rule targets p elements with font-sans, text-md-rem, and font-semibold classes */
+/* Specifically targets elements with fontSize in style but no explicit color (color="secondary" prop) */
+p.font-sans.text-md-rem.font-semibold[style*="fontSize"]:not([style*="color"]) {
+  color: var(--text-secondary) !important;
+}
+
+/* Typography body-primary-semibold color="primary" override */
+/* Targets Typography components with body-primary-semibold variant and color="primary" prop */
+/* Changes color from rgb(0, 0, 0) to var(--color-primary) */
+/* This rule targets p elements with font-sans, text-md-rem, and font-semibold classes */
+/* Specifically targets elements with fontSize: var(--font-size-md) in style but no explicit color (color="primary" prop) */
+/* This rule comes after the secondary rule and has higher specificity for fontSize-md, so it takes precedence */
+p.font-sans.text-md-rem.font-semibold[style*="font-size"][style*="var(--font-size-md)"]:not([style*="color"]) {
+  color: var(--color-primary) !important;
+}
+
+/* Typography body-secondary-medium color="secondary" override */
+/* Targets Typography components with body-secondary-medium variant and color="secondary" prop */
+/* Changes color from rgb(0, 0, 0) to var(--color-secondary) */
+/* This rule targets p elements with font-sans, text-sm-rem, and font-medium classes */
+/* Specifically targets elements with fontSize: var(--font-size-sm) in style (color="secondary" prop) */
+/* Note: This targets secondary instances which use fontSize-sm, while tertiary uses fontSize-xs */
+p.font-sans.text-sm-rem.font-medium[style*="fontSize"][style*="var(--font-size-sm)"]:not([style*="color"]),
+p.font-sans.text-sm-rem.font-medium[style*="font-size"][style*="var(--font-size-sm)"]:not([style*="color"]) {
+  color: var(--color-secondary) !important;
+}
+
+/* Typography body-secondary-medium color="tertiary" override */
+/* Targets Typography components with body-secondary-medium variant and color="tertiary" prop */
+/* Changes color from rgb(0, 0, 0) to var(--color-tertiary) */
+/* This rule targets p elements with font-sans, text-sm-rem, and font-medium classes */
+/* Specifically targets elements with fontSize: var(--font-size-xs) in style (color="tertiary" prop) */
+/* Note: This targets tertiary instances which use fontSize-xs, while secondary uses fontSize-sm */
+p.font-sans.text-sm-rem.font-medium[style*="var(--font-size-xs)"]:not([style*="color"]) {
+  color: var(--color-tertiary) !important;
+}
+
+/* Typography body-secondary-regular color="secondary" override */
+/* Targets Typography components with body-secondary-regular variant and color="secondary" prop */
+/* Changes color from rgb(131, 140, 157) to var(--color-secondary) */
+/* This rule targets p elements with font-sans, text-sm-rem, and font-normal classes */
+/* Specifically targets elements with fontSize: var(--font-size-sm) in style (color="secondary" prop) */
+/* Excludes elements with fontStyle: italic to avoid conflict with tertiary rule */
+p.font-sans.text-sm-rem.font-normal[style*="fontSize"][style*="var(--font-size-sm)"]:not([style*="color"]):not([style*="italic"]),
+p.font-sans.text-sm-rem.font-normal[style*="font-size"][style*="var(--font-size-sm)"]:not([style*="color"]):not([style*="italic"]) {
+  color: var(--color-secondary) !important;
+}
+
+/* Typography body-secondary-regular color="tertiary" override */
+/* Targets Typography components with body-secondary-regular variant and color="tertiary" prop */
+/* Changes color from rgb(0, 0, 0) to var(--color-tertiary) */
+/* This rule targets p elements with font-sans, text-sm-rem, and font-normal classes */
+/* Specifically targets elements with fontSize: var(--font-size-sm) in style (color="tertiary" prop) */
+/* Tertiary instances typically have fontStyle: italic, so this rule targets those */
+p.font-sans.text-sm-rem.font-normal[style*="fontSize"][style*="var(--font-size-sm)"][style*="italic"]:not([style*="color"]),
+p.font-sans.text-sm-rem.font-normal[style*="font-size"][style*="var(--font-size-sm)"][style*="italic"]:not([style*="color"]) {
+  color: var(--color-tertiary) !important;
+}
+
+/* FilterOption Typography color override - targets Typography with body-primary-regular variant */
+/* Overrides inline style color from var(--text-primary) to var(--primary-500) for FTL label */
+/* This specifically targets the Typography element rendered by FilterOption component */
+/* Note: This rule is commented out as date/time rule takes precedence */
+/* If FilterOption components need var(--primary-500), this rule can be uncommented and made more specific */
+/* p.font-sans.font-normal[style*="fontSize"][style*="color"] {
+  color: var(--primary-500) !important;
+} */
+
+/* ErrorBanner Col component styling */
+/* Targets the div.relative container inside Col component in ErrorBanner */
+/* Changes 1-4, 14: display flex, flex-direction column, justify-content flex-start, align-items center, gap 4px */
+.error-banner-wrapper div.relative {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+/* ErrorBanner Icon component styling */
+/* Targets the span.icon element inside Icon component in ErrorBanner */
+/* Changes 5-13: display flex, flex-direction column, width/height fit-content, justify-content flex-start, padding 12px */
+.error-banner-wrapper span.icon {
+  display: flex !important;
+  flex-direction: column !important;
+  width: fit-content !important;
+  height: fit-content !important;
+  justify-content: flex-start !important;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+
+/* Pulse animation for skeleton loaders */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* FT Loader layout for post-login auth loading screen */
+.ft-loader-container {
+  width: 100% !important;
+}
+
+.ft-auth-loader {
+  width: 240px;
+  max-width: 90vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.ft-auth-loader__icon {
+  width: 240px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Ensure loader logo is centered within the wider container */
+.ft-auth-loader__graphic {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hide the Loader's built-in progress bar to avoid double bars */
+.ft-auth-loader__graphic > div:last-child {
+  display: none;
+}
+
+/* Loader absolute positioned div styling */
+/* Targets the div.absolute with positioning classes inside Loader component */
+/* Changes: display flex, justify-content center, align-items center */
+.ft-auth-loader__graphic div.absolute[class*="bottom-"] {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+}
+
+/* Keep the FT Loader icon size steady */
+.ft-auth-loader__icon svg {
+  width: 90px !important;
+  height: 90px !important;
+}
+
+/* Progress bar that fills to 100% in 3 seconds */
+.ft-auth-progress {
+  width: 100%;
+  height: 6px;
+  background: var(--border-muted);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ft-auth-progress__bar {
+  width: 0%;
+  height: 100%;
+  background: var(--primary);
+  animation: ft-auth-progress-fill 3s linear forwards;
+}
+
+/* Freeze mode: Stop progress bar animation and keep it at 50% */
+.ft-loader-container.freeze-mode .ft-auth-progress__bar {
+  width: 50% !important;
+  animation: none !important;
+}
+
+@keyframes ft-auth-progress-fill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+/* Calendar component styling - Change 1: gap 16px */
+/* Targets the div.flex container inside Calendar component (main flex container) */
+/* Adds gap: 16px to the flex container */
+/* Based on element path: div#datepicker-portal-container > div.fixed z-[9999] > div.bg-[var(--bg-primary)]... > div.flex */
+#datepicker-portal-container div.fixed > div,
+#datepicker-portal-container div.bg-\[var\(--bg-primary\)\] {
+  background-color: var(--bg-secondary) !important;
+}
+#datepicker-portal-container div.fixed > div > div.flex:not(.flex-col) {
+  gap: 16px !important;
+}
+
+/* Calendar component styling - Change 2: width 240px */
+/* Targets the div.flex element with Created Date label inside Calendar component */
+/* Changes width from 145.555px to 240px */
+/* This targets the date input field container that has items-center, justify-between, cursor-pointer, and border classes */
+#datepicker-portal-container div.flex.items-center.justify-between.cursor-pointer.border {
+  width: 240px !important;
+}
+
+/* Ensure custom date option buttons are clickable */
+#datepicker-portal-container button[data-custom-date-option] {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  z-index: 1 !important;
+  position: relative !important;
+  transition: background-color 0.15s ease !important;
+  font-size: 16px !important;
+}
+
+#datepicker-portal-container button[data-custom-date-option]:hover {
+  background-color: var(--border-secondary) !important;
+  pointer-events: auto !important;
+}
+
+#datepicker-portal-container button[data-custom-date-option]:active {
+  background-color: var(--bg-secondary) !important;
+}
+
+/* Prevent flickering by ensuring stable positioning */
+#datepicker-portal-container button[data-custom-date-option] {
+  will-change: auto !important;
+  transform: translateZ(0) !important;
+}
+
+/* Road icon SVG color override */
+/* Targets the SVG element inside Icon component when name="road" */
+/* Changes color from rgb(0, 0, 0) to var(--color-secondary) */
+/* Specifically targets SVG elements with width="14" and height="14" (matching size={14} prop) */
+/* This targets the road icon used in HeaderRow component */
+svg[width="14"][height="14"] {
+  color: var(--color-secondary) !important;
+}
+
+/* SegmentedTabItem span width override */
+/* Targets the span element inside SegmentedTabItem component */
+/* Changes width from 89.4688px to fit-content */
+/* This ensures the tab label text doesn't have a fixed width constraint */
+/* Prevents text wrapping so labels stay on one line */
+/* Targets buttons with specific SegmentedTabItem classes: flex, items-center, justify-center, h-[32px], rounded */
+div[class*="bg-[var(--bg-secondary)]"][class*="rounded"] button[class*="flex"][class*="items-center"][class*="justify-center"][class*="h-[32px]"] > span {
+  width: fit-content !important;
+  white-space: nowrap !important;
+}
+
+/* DeckGL view-default-view positioning */
+/* Targets the div#view-default-view element created by DeckGL */
+/* Ensure map fills its container properly */
+div#deckgl-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+div#deckgl-wrapper > div#view-default-view,
+div#view-default-view[style*="position: absolute"],
+div#view-default-view {
+  left: 0px !important;
+  top: 0px !important;
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute !important;
+}
+
+/* Beacon animation for red markers on map */
+/* Creates a pulsing ripple effect around red vehicle markers */
+@keyframes beacon-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(2);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+/* Target red markers in DeckGL scatterplot layer */
+/* Note: DeckGL renders markers as canvas elements, so we use a custom approach */
+/* We'll add beacon effect via DeckGL's custom layer or overlay divs */
+
+/* Orbital graph animations */
+@keyframes orbital-pulse { 0%,100% { opacity:1 } 50% { opacity:0.5 } }
+@keyframes orbital-ping { 75%,100% { transform:scale(2); opacity:0 } }
+@keyframes orbital-spin { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }

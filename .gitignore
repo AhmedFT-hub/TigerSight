@@ -1,0 +1,38 @@
+.env
+.env.local
+
+# Allow .env.example to be tracked
+!.env.example
+
+# Dependencies
+node_modules/
+package-lock.json
+
+# Build outputs
+dist/
+build/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+.cache/
+.vercel
+
+# Claude Code
+.claude/
+.env*.local
+
+# Local IDE / automation artifacts
+.cursor/
+.playwright-mcp/
