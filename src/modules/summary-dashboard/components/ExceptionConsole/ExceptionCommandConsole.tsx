@@ -31,6 +31,8 @@ import { fetchBranchChildren } from '../../data/branchApiService'
 import { fetchAlertAgentData } from '../../data/alertTransactionService'
 import { apiCache } from '../../data/apiCache'
 import { useAuth } from '../../auth/AuthContext'
+import RightPanelShell from './shared/RightPanelShell'
+import JourneyListItem from './shared/JourneyListItem'
 
 /* ── View Switcher Dropdown (Live view / Exceptions / Network / Summary Dashboard) ── */
 const VIEW_OPTIONS = [
@@ -1224,105 +1226,47 @@ export default function ExceptionCommandConsole() {
 
       {/* RIGHT — Vehicle status journey list (live view) */}
       {viewMode === 'vehicles' && selectedVehicleStatus && !(isDetailOpen && selectedVehicleId) && (
-      <div style={{
-        gridRow: '2 / -1',
-        gridColumn: 3,
-        borderLeft: '1px solid var(--border-primary)',
-        background: 'var(--bg-primary)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--spacing-x4) var(--spacing-x5)', flexShrink: 0 }}>
-          <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: 'var(--primary)' }}>
-            {STATUS_TABS_LABEL[selectedVehicleStatus] || selectedVehicleStatus} Journeys
-          </span>
-          <button type="button" onClick={() => setSelectedVehicleStatus(null)} style={{
-            background: 'none', border: 'none', cursor: 'pointer', color: 'var(--secondary)', padding: 'var(--spacing-x1)', display: 'flex',
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        </div>
-        <div className="exc-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '0 var(--spacing-x4) var(--spacing-x4)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
+        <RightPanelShell
+          title={`${STATUS_TABS_LABEL[selectedVehicleStatus] || selectedVehicleStatus} Journeys`}
+          onClose={() => setSelectedVehicleStatus(null)}
+        >
           {allVehiclesCache
             .filter(v => v.journeyStatus === selectedVehicleStatus)
             .map(v => (
-            <div
-              key={v.journeyId}
-              onClick={() => handleVehicleClick(v)}
-              style={{
-                padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-primary)',
-                background: selectedVehicleId === v.journeyId ? 'var(--bg-secondary)' : 'transparent',
-                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-x2)',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
-                <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: 'var(--primary)' }}>{v.vehicleNo}</span>
-                <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.transporterName || v.origin || '—'}</span>
-              </div>
-              {v.delayMinutes != null && v.delayMinutes > 0 && (
-                <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'var(--critical)', whiteSpace: 'nowrap' }}>
-                  Delayed by {v.delayMinutes >= 60 ? `${Math.floor(v.delayMinutes / 60)} hr` : `${v.delayMinutes}m`}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>)}
+              <JourneyListItem
+                key={v.journeyId}
+                vehicleNo={v.vehicleNo}
+                subtitle={v.transporterName || v.origin || undefined}
+                delayMinutes={v.delayMinutes}
+                isSelected={selectedVehicleId === v.journeyId}
+                onClick={() => handleVehicleClick(v)}
+              />
+            ))}
+        </RightPanelShell>
+      )}
 
-      {/* RIGHT — Exception journey list OR detail panel as structural column */}
+      {/* RIGHT — Exception journey list */}
       {viewMode === 'exceptions' && activeCategoryFilter && !(isDetailOpen && selectedVehicleId) && (
-      <div style={{
-        gridRow: '2 / -1',
-        gridColumn: 3,
-        borderLeft: '1px solid var(--color-border-primary)',
-        background: 'var(--color-bg-primary)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-      }}>
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--spacing-x4) var(--spacing-x5)', flexShrink: 0 }}>
-          <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: 'var(--primary)' }}>Journeys</span>
-          <button type="button" onClick={() => handleCategoryFilter(null)} style={{
-            background: 'none', border: 'none', cursor: 'pointer', color: 'var(--secondary)', padding: 'var(--spacing-x1)', display: 'flex',
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        </div>
-        {/* Journey cards */}
-        <div className="exc-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '0 var(--spacing-x4) var(--spacing-x4)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
+        <RightPanelShell
+          title="Journeys"
+          onClose={() => handleCategoryFilter(null)}
+        >
           {allVehiclesCache
             .filter(v => v.slaStatus === 'DELAYED' || (v.delayMinutes && v.delayMinutes > 0))
             .sort((a, b) => (b.delayMinutes ?? 0) - (a.delayMinutes ?? 0))
             .map(v => (
-            <div
-              key={v.journeyId}
-              onClick={() => handleVehicleClick(v)}
-              style={{
-                padding: 'var(--spacing-x3) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
-                border: `1px solid var(--color-border-primary)`,
-                background: selectedVehicleId === v.journeyId ? 'var(--bg-secondary)' : 'transparent',
-                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-x2)',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
-                <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: 'var(--primary)' }}>{v.vehicleNo}</span>
-                <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.transporterName || v.origin || '—'}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', flexShrink: 0 }}>
-                {v.delayMinutes != null && v.delayMinutes > 0 && (
-                  <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: '#EF4444', whiteSpace: 'nowrap' }}>
-                    Delayed by {v.delayMinutes >= 60 ? `${Math.floor(v.delayMinutes / 60)} hr` : `${v.delayMinutes}m`}
-                  </span>
-                )}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" strokeWidth="2" strokeLinecap="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="7,7 17,7 17,17" /></svg>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>)}
+              <JourneyListItem
+                key={v.journeyId}
+                vehicleNo={v.vehicleNo}
+                subtitle={v.transporterName || v.origin || undefined}
+                delayMinutes={v.delayMinutes}
+                isSelected={selectedVehicleId === v.journeyId}
+                onClick={() => handleVehicleClick(v)}
+                showArrow
+              />
+            ))}
+        </RightPanelShell>
+      )}
 
       {/* Journey Detail — structural panel (col 3), opens from journey list or map click */}
       {isDetailOpen && selectedVehicleId && (

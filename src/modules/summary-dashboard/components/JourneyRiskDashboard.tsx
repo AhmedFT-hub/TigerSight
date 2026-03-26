@@ -8,7 +8,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { GlobalFilters } from '../types/metrics'
 import { fetchJourneyRisks, type JourneyRisk } from '../data/journeyRisksApiService'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Icon, Logo, Button, useFTTheme } from 'ft-design-system'
-import { getCartoTileUrls } from '../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../utils/mapTheme'
+import MapBasemapVeil from './ExceptionConsole/shared/MapBasemapVeil'
 
 interface JourneyRiskDashboardProps {
   globalFilters: GlobalFilters
@@ -60,6 +61,30 @@ const getRiskCounts = (journeys: JourneyRisk[]) => {
 
 export default function JourneyRiskDashboard({ globalFilters }: JourneyRiskDashboardProps) {
   const { isDark, isNight } = useFTTheme()
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
+  const riskBaseMapStyle = useMemo(
+    () => ({
+      version: 8 as const,
+      sources: {
+        'raster-tiles': {
+          type: 'raster' as const,
+          tiles: getCartoTileUrlsForTheme(mapTheme),
+          tileSize: 256,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+        },
+      },
+      layers: [
+        {
+          id: 'simple-tiles',
+          type: 'raster' as const,
+          source: 'raster-tiles',
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      ],
+    }),
+    [mapTheme]
+  )
 
   console.log('[JourneyRiskDashboard] Component mounting with filters:', globalFilters)
 
@@ -620,76 +645,60 @@ export default function JourneyRiskDashboard({ globalFilters }: JourneyRiskDashb
             <div style={{ marginBottom: '8px' }}>Initializing map...</div>
           </div>
         ) : hexagonData.length > 0 && webglReady ? (
-          <DeckGL
-            initialViewState={initialViewState}
-            controller={true}
-            layers={[createIndiaBoundaryLayer(), heatmapLayer, hexagonLayer, scatterplotLayer]}
-            glOptions={{
-              preserveDrawingBuffer: true,
-              antialias: false,
-              stencil: false,
-              depth: false,
-              failIfMajorPerformanceCaveat: false,
-              powerPreference: 'high-performance'
-            }}
-            onLoad={() => {
-              console.log('[JourneyRiskDashboard] DeckGL loaded successfully')
-            }}
-            onError={(error) => {
-              console.error('[JourneyRiskDashboard] DeckGL error:', error)
-              // Don't set error for WebGL texture dimension errors - they're often recoverable
-              const errorMsg = error.message || String(error || 'DeckGL rendering error')
-              if (!errorMsg.includes('maxTextureDimension2D') && 
-                  !errorMsg.includes('texture') &&
-                  !errorMsg.includes('WebGL') &&
-                  !errorMsg.includes('getParameter')) {
-                setMapError(errorMsg)
-              } else {
-                console.warn('[JourneyRiskDashboard] Suppressed WebGL error:', errorMsg)
-              }
-            }}
-          >
-            <MapLibreMap
-              mapStyle={{
-                version: 8,
-                sources: {
-                  'raster-tiles': {
-                    type: 'raster',
-                    tiles: getCartoTileUrls(isDark, isNight),
-                    tileSize: 256,
-                    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>'
-                  }
-                },
-                layers: [
-                  {
-                    id: 'simple-tiles',
-                    type: 'raster',
-                    source: 'raster-tiles',
-                    minzoom: 0,
-                    maxzoom: 22
-                  }
-                ]
+          <>
+            <DeckGL
+              initialViewState={initialViewState}
+              controller={true}
+              layers={[createIndiaBoundaryLayer(), heatmapLayer, hexagonLayer, scatterplotLayer]}
+              glOptions={{
+                preserveDrawingBuffer: true,
+                antialias: false,
+                stencil: false,
+                depth: false,
+                failIfMajorPerformanceCaveat: false,
+                powerPreference: 'high-performance'
               }}
-              preventStyleDiffing={true}
-              reuseMaps={false}
               onLoad={() => {
-                console.log('[JourneyRiskDashboard] MapLibre loaded successfully')
+                console.log('[JourneyRiskDashboard] DeckGL loaded successfully')
               }}
               onError={(error) => {
-                console.error('[JourneyRiskDashboard] MapLibre error:', error)
-                const errorMsg = error.error?.message || error.message || String(error || 'MapLibre error')
-                // Don't set error for WebGL texture dimension errors
+                console.error('[JourneyRiskDashboard] DeckGL error:', error)
+                // Don't set error for WebGL texture dimension errors - they're often recoverable
+                const errorMsg = error.message || String(error || 'DeckGL rendering error')
                 if (!errorMsg.includes('maxTextureDimension2D') && 
                     !errorMsg.includes('texture') &&
                     !errorMsg.includes('WebGL') &&
                     !errorMsg.includes('getParameter')) {
                   setMapError(errorMsg)
                 } else {
-                  console.warn('[JourneyRiskDashboard] Suppressed MapLibre WebGL error:', errorMsg)
+                  console.warn('[JourneyRiskDashboard] Suppressed WebGL error:', errorMsg)
                 }
               }}
-            />
-          </DeckGL>
+            >
+              <MapLibreMap
+                mapStyle={riskBaseMapStyle as any}
+                preventStyleDiffing={true}
+                reuseMaps={false}
+                onLoad={() => {
+                  console.log('[JourneyRiskDashboard] MapLibre loaded successfully')
+                }}
+                onError={(error) => {
+                  console.error('[JourneyRiskDashboard] MapLibre error:', error)
+                  const errorMsg = error.error?.message || error.message || String(error || 'MapLibre error')
+                  // Don't set error for WebGL texture dimension errors
+                  if (!errorMsg.includes('maxTextureDimension2D') && 
+                      !errorMsg.includes('texture') &&
+                      !errorMsg.includes('WebGL') &&
+                      !errorMsg.includes('getParameter')) {
+                    setMapError(errorMsg)
+                  } else {
+                    console.warn('[JourneyRiskDashboard] Suppressed MapLibre WebGL error:', errorMsg)
+                  }
+                }}
+              />
+            </DeckGL>
+            <MapBasemapVeil theme={mapTheme} />
+          </>
         ) : (
           <div style={{
             display: 'flex',

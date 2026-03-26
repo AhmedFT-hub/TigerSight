@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrls } from '../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../utils/mapTheme'
+import MapBasemapVeil from './ExceptionConsole/shared/MapBasemapVeil'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer } from '@deck.gl/layers'
 import { createIndiaBoundaryLayer } from '../../../map/layers/indiaBoundaryLayer'
@@ -151,6 +152,31 @@ export default function JourneysMapView({ globalFilters }: JourneysMapViewProps)
     }
   }, [journeys])
 
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
+  const baseMapStyle = useMemo(
+    () => ({
+      version: 8 as const,
+      sources: {
+        'raster-tiles': {
+          type: 'raster' as const,
+          tiles: getCartoTileUrlsForTheme(mapTheme),
+          tileSize: 256,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+        },
+      },
+      layers: [
+        {
+          id: 'simple-tiles',
+          type: 'raster' as const,
+          source: 'raster-tiles',
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      ],
+    }),
+    [mapTheme]
+  )
+
   // Filter red and green markers
   const redMarkers = useMemo(() => {
     return scatterplotData.filter(d => d.color === 'red')
@@ -272,48 +298,32 @@ export default function JourneysMapView({ globalFilters }: JourneysMapViewProps)
       overflow: 'hidden'
     }}>
       {webglReady ? (
-        <DeckGL
-          initialViewState={initialViewState}
-          controller={true}
-          layers={[
-            createIndiaBoundaryLayer(),
-            ...(beaconLayer ? [beaconLayer] : []), // Beacon layer first (behind)
-            ...(scatterplotData.length > 0 ? [scatterplotLayer] : []) // Main markers on top
-          ]}
-          glOptions={{
-            preserveDrawingBuffer: true,
-            antialias: false,
-            stencil: false,
-            depth: false,
-            failIfMajorPerformanceCaveat: false,
-            powerPreference: 'high-performance'
-          }}
-        >
-          <MapLibreMap
-            mapStyle={{
-              version: 8,
-              sources: {
-                'raster-tiles': {
-                  type: 'raster',
-                  tiles: getCartoTileUrls(isDark, isNight),
-                  tileSize: 256,
-                  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>'
-                }
-              },
-              layers: [
-                {
-                  id: 'simple-tiles',
-                  type: 'raster',
-                  source: 'raster-tiles',
-                  minzoom: 0,
-                  maxzoom: 22
-                }
-              ]
+        <>
+          <DeckGL
+            initialViewState={initialViewState}
+            controller={true}
+            layers={[
+              createIndiaBoundaryLayer(),
+              ...(beaconLayer ? [beaconLayer] : []), // Beacon layer first (behind)
+              ...(scatterplotData.length > 0 ? [scatterplotLayer] : []) // Main markers on top
+            ]}
+            glOptions={{
+              preserveDrawingBuffer: true,
+              antialias: false,
+              stencil: false,
+              depth: false,
+              failIfMajorPerformanceCaveat: false,
+              powerPreference: 'high-performance'
             }}
-            preventStyleDiffing={true}
-            reuseMaps={false}
-          />
-        </DeckGL>
+          >
+            <MapLibreMap
+              mapStyle={baseMapStyle as any}
+              preventStyleDiffing={true}
+              reuseMaps={false}
+            />
+          </DeckGL>
+          <MapBasemapVeil theme={mapTheme} />
+        </>
       ) : (
         <div style={{
           display: 'flex',

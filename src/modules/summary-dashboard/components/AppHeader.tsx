@@ -9,10 +9,25 @@ import { useNavigate } from 'react-router-dom'
 import { getCompanyInfo } from '../data/companyApiService'
 import { useCompanyHierarchy } from '../hooks/useRealApiData'
 
+/** Resolve company name to a known ft-ds LogoName (matching Landing Page logic) */
+function resolveCompanyLogo(companyName: string): LogoName | null {
+  const n = companyName.trim().toLowerCase()
+  if (n.includes('tata motors') || n.includes('tatamotors')) return 'tata-motors'
+  if (n.includes('shadow')) return 'shadowfax'
+  if (n.includes('jsw')) return 'jsw-one'
+  if (n.includes('mdc')) return 'mdc-labs'
+  if (n.includes('shakthi')) return 'shakthi-logistics'
+  if (n.includes('gati')) return 'gati'
+  if (n.includes('birla')) return 'birla-pivot'
+  if (n.includes('diageo')) return 'diageo'
+  return null
+}
+
 export default function AppHeader() {
   const { user, logout, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const [companyDisplayName, setCompanyDisplayName] = useState('')
+  const [companyLogoName, setCompanyLogoName] = useState<LogoName | null>(null)
   const { data: hierarchyData, error: hierarchyError } = useCompanyHierarchy()
 
   // Theme from FTProvider
@@ -72,11 +87,14 @@ export default function AppHeader() {
       try {
         const companyInfo = await getCompanyInfo()
         if (isMounted) {
-          setCompanyDisplayName(companyInfo?.name || '')
+          const name = companyInfo?.name || ''
+          setCompanyDisplayName(name)
+          setCompanyLogoName(resolveCompanyLogo(name))
         }
       } catch {
         if (isMounted) {
           setCompanyDisplayName('')
+          setCompanyLogoName(null)
         }
       }
     }
@@ -98,15 +116,16 @@ export default function AppHeader() {
   const headerCompany = useMemo(() => {
     if (!companyDisplayName) return undefined
     return {
-      name: 'ft-white' as LogoName,
+      name: (companyLogoName || 'ft-white') as LogoName,
       displayName: companyDisplayName,
     }
-  }, [companyDisplayName])
+  }, [companyDisplayName, companyLogoName])
 
   return (
     <FTAppHeader
       size="xl"
       device="Desktop"
+      glass={false}
       className="w-full max-w-none"
       user={headerUser}
       userCompany={headerCompany}

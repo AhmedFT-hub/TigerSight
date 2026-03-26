@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrls } from '../../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
+import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
 import DeckGL from '@deck.gl/react'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -40,7 +41,8 @@ export default function WarRoomNetworkMap({
   isLoading,
 }: WarRoomNetworkMapProps) {
   const { isDark, isNight } = useFTTheme()
-  const mapStyle = useMemo(() => buildMapStyle(getCartoTileUrls(isDark, isNight)), [isDark, isNight])
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
+  const mapStyle = useMemo(() => buildMapStyle(getCartoTileUrlsForTheme(mapTheme)), [mapTheme])
 
   const [webglReady, setWebglReady] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -110,6 +112,8 @@ export default function WarRoomNetworkMap({
           attributionControl={false}
         />
       </DeckGL>
+
+      <MapBasemapVeil theme={mapTheme} />
 
       {/* Subtle edge vignette */}
       <div style={{

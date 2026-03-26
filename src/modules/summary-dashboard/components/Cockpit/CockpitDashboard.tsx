@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrls } from '../../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
+import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer } from '@deck.gl/layers'
 import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
@@ -185,7 +186,8 @@ const QUICK_ACTIONS = [
 
 export default function CockpitDashboard() {
   const { isDark, isNight } = useFTTheme()
-  const mapStyle = useMemo(() => buildMapStyle(getCartoTileUrls(isDark, isNight)), [isDark, isNight])
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
+  const mapStyle = useMemo(() => buildMapStyle(getCartoTileUrlsForTheme(mapTheme)), [mapTheme])
 
   const [selectedMission, setSelectedMission] = useState<Mission>(MOCK_MISSIONS[0])
   const [sidebarTab, setSidebarTab] = useState<'summary' | 'list'>('list')
@@ -552,6 +554,7 @@ export default function CockpitDashboard() {
           >
             <MapLibreMap mapStyle={mapStyle as any} attributionControl={false} />
           </DeckGL>
+          <MapBasemapVeil theme={mapTheme} />
 
           {/* Map overlay labels */}
           <div style={{

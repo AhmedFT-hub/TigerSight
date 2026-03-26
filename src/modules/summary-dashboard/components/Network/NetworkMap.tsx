@@ -1,6 +1,10 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrls } from '../../utils/mapTheme'
+import type { FtMapTheme } from '../../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
+import { FIGMA_DARK_MAP } from '../ExceptionConsole/figmaDarkMapTokens'
+import { FT_NIGHT_MAP } from '../ExceptionConsole/ftNightMapTokens'
+import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer, ArcLayer, TextLayer, PathLayer, PolygonLayer } from '@deck.gl/layers'
 import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
@@ -10,38 +14,48 @@ import type { NetworkFacility, NetworkConsignee, NetworkTrip } from '../../data/
 import type { BranchForNetwork } from '../../data/branchApiService'
 import { getFacilityColor, type FacilityType } from '../../data/networkData'
 
-const buildDarkMapStyle = (tiles: string[]) => ({
-  version: 8 as const,
-  sources: {
-    'raster-tiles': {
-      type: 'raster' as const,
-      tiles,
-      tileSize: 256,
-      attribution: '',
-    },
-    'openfreemap': {
-      type: 'vector' as const,
-      url: 'https://tiles.openfreemap.org/planet',
-    },
-  },
-  layers: [
-    { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
-    {
-      id: '3d-buildings',
-      source: 'openfreemap',
-      'source-layer': 'building',
-      type: 'fill-extrusion' as const,
-      minzoom: 15,
-      filter: ['!=', ['get', 'hide_3d'], true],
-      paint: {
-        'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'render_height'], 0, '#1a1a2e', 200, '#2d2b55', 400, '#3a3578'],
-        'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, ['*', ['get', 'render_height'], 3]],
-        'fill-extrusion-base': ['case', ['>=', ['get', 'zoom'], 16], ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.7,
+const buildDarkMapStyle = (theme: FtMapTheme) => {
+  const tiles = getCartoTileUrlsForTheme(theme)
+  const fillExtrusionColor =
+    theme === 'light'
+      ? (['interpolate', ['linear'], ['get', 'render_height'], 0, 'lightgray', 200, 'royalblue', 400, 'lightblue'] as const)
+      : theme === 'night'
+        ? (['interpolate', ['linear'], ['get', 'render_height'], 0, FT_NIGHT_MAP.bgPrimary, 200, FT_NIGHT_MAP.bgSecondary, 400, FT_NIGHT_MAP.borderPrimary] as const)
+        : (['interpolate', ['linear'], ['get', 'render_height'], 0, FIGMA_DARK_MAP.bgPrimary, 200, FIGMA_DARK_MAP.bgSecondary, 400, FIGMA_DARK_MAP.borderPrimary] as const)
+
+  return {
+    version: 8 as const,
+    sources: {
+      'raster-tiles': {
+        type: 'raster' as const,
+        tiles,
+        tileSize: 256,
+        attribution: '',
+      },
+      'openfreemap': {
+        type: 'vector' as const,
+        url: 'https://tiles.openfreemap.org/planet',
       },
     },
-  ],
-})
+    layers: [
+      { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
+      {
+        id: '3d-buildings',
+        source: 'openfreemap',
+        'source-layer': 'building',
+        type: 'fill-extrusion' as const,
+        minzoom: 15,
+        filter: ['!=', ['get', 'hide_3d'], true],
+        paint: {
+          'fill-extrusion-color': fillExtrusionColor,
+          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, ['*', ['get', 'render_height'], 3]],
+          'fill-extrusion-base': ['case', ['>=', ['get', 'zoom'], 16], ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': theme === 'light' ? 0.5 : 0.7,
+        },
+      },
+    ],
+  }
+}
 
 export interface ArcData {
   sourcePosition: [number, number]
@@ -170,7 +184,8 @@ export default function NetworkMap({
   tripJourneys = [],
 }: NetworkMapProps) {
   const { isDark, isNight } = useFTTheme()
-  const darkMapStyle = useMemo(() => buildDarkMapStyle(getCartoTileUrls(isDark, isNight)), [isDark, isNight])
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
+  const darkMapStyle = useMemo(() => buildDarkMapStyle(mapTheme), [mapTheme])
 
   const [consigneeTooltip, setConsigneeTooltip] = useState<{ x: number; y: number; c: NetworkConsignee } | null>(null)
   const [facilityTooltip, setFacilityTooltip] = useState<{
@@ -763,6 +778,8 @@ export default function NetworkMap({
       >
         <MapLibreMap mapStyle={darkMapStyle as any} attributionControl={false} />
       </DeckGL>
+
+      <MapBasemapVeil theme={mapTheme} />
 
       {/* Map controls — same glassmorphism bar as Exceptions */}
       <div

@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrls } from '../../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
+import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
 import DeckGL from '@deck.gl/react'
 import { _GlobeView } from '@deck.gl/core'
 import MapLibreMap from 'react-map-gl/maplibre'
@@ -46,7 +47,8 @@ interface NetworkGlobeLoaderProps {
 
 export default function NetworkGlobeLoader({ visible, canComplete = true, onComplete }: NetworkGlobeLoaderProps) {
   const { isDark, isNight } = useFTTheme()
-  const darkMapStyle = useMemo(() => buildDarkMapStyle(getCartoTileUrls(isDark, isNight)), [isDark, isNight])
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
+  const darkMapStyle = useMemo(() => buildDarkMapStyle(getCartoTileUrlsForTheme(mapTheme)), [mapTheme])
 
   const [longitude, setLongitude] = useState(0)
   const [latitude, setLatitude] = useState(SPIN_LAT)
@@ -172,6 +174,7 @@ export default function NetworkGlobeLoader({ visible, canComplete = true, onComp
             projection="globe"
           />
         </DeckGL>
+        <MapBasemapVeil theme={mapTheme} />
       </div>
     </div>
   )

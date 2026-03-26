@@ -7,6 +7,7 @@ import PageHeader from '../components/TitleBar'
 import type { ViewMode, PriorityFilter, PrioritySelection } from '../components/TabControls'
 import NewLifecycleBoard from '../components/NewLifecycleBoard'
 import OrdersTableView from '../components/OrdersTableView'
+import OrdersContainer, { OrdersQuickFilters, useOrdersQuickFilters } from '../containers/OrdersContainer'
 import FilterPane from '../components/FilterPane'
 import OrderDetailsDrawer from '../components/OrderDetailsDrawer'
 import JourneyRiskDashboard from '../components/JourneyRiskDashboard'
@@ -126,8 +127,6 @@ export default function SummaryDashboardPage() {
     return 'grid'
   })
   const [priorityFilter, setPriorityFilter] = useState<PrioritySelection>([])
-  const [selectedFilters, setSelectedFilters] = useState<Set<'inbound' | 'outbound' | 'ftl' | 'ptl' | 'delivery-delayed'>>(new Set())
-  const [selectedOutboundOption, setSelectedOutboundOption] = useState<string | null>(null)
   const [isFilterPaneOpen, setIsFilterPaneOpen] = useState(false)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
@@ -142,6 +141,11 @@ export default function SummaryDashboardPage() {
     dateRange: getDefaultDateRange(),
     priority: defaultTab === 'shipments' ? priorityFilter : undefined
   })
+
+  // Orders quick filters — must be after globalFilters declaration
+  const ordersQF = useOrdersQuickFilters(globalFilters)
+  const selectedFilters = ordersQF.selectedFilters
+  const selectedOutboundOption = ordersQF.selectedOutboundOption
 
   const { tabData, isLoading, error, refetch } = useMetricsData(activeTab, globalFilters)
 
@@ -241,55 +245,7 @@ export default function SummaryDashboardPage() {
     setIsFilterPaneOpen(true)
   }, [])
 
-  const handleQuickFilterClick = useCallback((filterId: string, optionId?: string) => {
-    if (filterId === 'outbound' && optionId) {
-      // Handle outbound sub-options (FTL/PTL)
-      const newOption = selectedOutboundOption === optionId ? null : optionId
-      setSelectedOutboundOption(newOption)
-      
-      // Update parent outbound filter state
-      setSelectedFilters(prev => {
-        const newSet = new Set(prev)
-        if (newOption) {
-          // Selecting an option - ensure outbound is selected and inbound is deselected
-          newSet.delete('inbound')
-          newSet.add('outbound')
-        } else {
-          // Deselecting option - deselect outbound parent too
-          newSet.delete('outbound')
-        }
-        return newSet
-      })
-    } else {
-      // Handle main filters
-      const typedFilterId = filterId as 'inbound' | 'outbound' | 'ftl' | 'ptl' | 'delivery-delayed'
-      setSelectedFilters(prev => {
-        const newSet = new Set(prev)
-        const isCurrentlySelected = newSet.has(typedFilterId)
-        
-        if (isCurrentlySelected) {
-          // Deselecting
-          newSet.delete(typedFilterId)
-          // If deselecting outbound, also clear the selected option
-          if (typedFilterId === 'outbound') {
-            setSelectedOutboundOption(null)
-          }
-        } else {
-          // Selecting
-          if (typedFilterId === 'inbound') {
-            // Deselect outbound when selecting inbound (mutually exclusive)
-            newSet.delete('outbound')
-            setSelectedOutboundOption(null)
-          } else if (typedFilterId === 'outbound') {
-            // Deselect inbound when selecting outbound (mutually exclusive)
-            newSet.delete('inbound')
-          }
-          newSet.add(typedFilterId)
-        }
-        return newSet
-      })
-    }
-  }, [selectedOutboundOption])
+  const handleQuickFilterClick = ordersQF.handleQuickFilterClick
 
   // Calculate filtered counts for QuickFilters from API summary
   const quickFilterCounts = useMemo(() => {
@@ -392,12 +348,19 @@ export default function SummaryDashboardPage() {
           <AgentsDashboard activeTab={activeTab} onTabChange={handleTabChange} />
         ) : activeTab === 'journeys-at-risk' ? (
           <JourneyRiskDashboard globalFilters={globalFilters} />
-        ) : activeTab === 'orders' && viewMode === 'table' ? (
-          <OrdersTableView
+        ) : activeTab === 'orders' ? (
+          <OrdersContainer
+            tabData={tabData}
+            globalFilters={globalFilters}
+            isLoading={isLoading}
+            error={error}
+            onRetry={handleRefresh}
+            viewMode={viewMode}
             selectedFilters={selectedFilters}
             selectedOutboundOption={selectedOutboundOption}
-            globalFilters={globalFilters}
-            onOpenDetails={handleOpenOrderDetails}
+            quickFilterCounts={ordersQF.quickFilterCounts}
+            onQuickFilterClick={ordersQF.handleQuickFilterClick}
+            onViewModeChange={setViewMode}
           />
         ) : activeTab === 'journeys' ? (
           <JourneysMapView globalFilters={globalFilters} />

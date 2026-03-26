@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import { Chart as ChartJS, ArcElement, CategoryScale, LinearScale, BarElement, Tooltip as ChartTooltip } from 'chart.js'
-import { Doughnut, Bar } from 'react-chartjs-2'
+import { Bar } from 'react-chartjs-2'
 import type {
   Severity,
   ExceptionCategory,
@@ -15,6 +15,9 @@ import type { DelayBucketConfig } from './ExceptionCommandConsole'
 import type { LiveVehicleLocation } from '../../data/liveVehicleService'
 import { fetchBranchChildren } from '../../data/branchApiService'
 import { transitStatusChartRgb } from './transitStatusColors'
+import MetricCard from './shared/MetricCard'
+import DoughnutLegendChart from './shared/DoughnutLegendChart'
+import SliceDimensionTabs from './shared/SliceDimensionTabs'
 ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, ChartTooltip)
 
 export type LeftPanelView = 'exceptions' | 'vehicles'
@@ -157,70 +160,12 @@ function VehicleStatusChart({ allVehicles, activeStatusTab, selectedStatus, onSt
     }))
   }, [allVehicles])
 
-  const total = allVehicles.length
-
-  const doughnutData = useMemo(() => ({
-    labels: chartData.map(c => c.label),
-    datasets: [{
-      data: chartData.map(c => c.count),
-      backgroundColor: chartData.map(c => c.color),
-      borderWidth: 0,
-      hoverOffset: 4,
-    }],
-  }), [chartData])
-
-  const doughnutOpts = useMemo(() => ({
-    cutout: '65%',
-    plugins: { tooltip: { enabled: true }, legend: { display: false } },
-    responsive: true,
-    maintainAspectRatio: false,
-  }), [])
-
   return (
-    <div style={{
-      border: `1px solid ${FIGMA.borderPrimary}`,
-      borderRadius: 'var(--radius-md)',
-      padding: 'var(--spacing-x3)',
-      display: 'flex',
-      gap: 'var(--spacing-x4)',
-      alignItems: 'center',
-      flexShrink: 0,
-    }}>
-      {/* Doughnut */}
-      <div style={{ width: 180, height: 180, flexShrink: 0 }}>
-        <Doughnut data={doughnutData} options={doughnutOpts} />
-      </div>
-      {/* Vertical legend cards */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
-        {chartData.map(c => {
-          const isActive = selectedStatus === c.status
-          return (
-          <button
-            key={c.status}
-            type="button"
-            onClick={() => onStatusClick?.(isActive ? null : c.status)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--spacing-x2)',
-              padding: 'var(--spacing-x2) var(--spacing-x3)',
-              borderRadius: 'var(--radius-sm)',
-              border: `1px solid ${isActive ? c.color : FIGMA.borderSecondary}`,
-              background: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: c.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: FIGMA.secondary, fontVariantNumeric: 'tabular-nums' }}>
-              {String(c.count).padStart(2, '0')}
-            </span>
-            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{c.label}</span>
-          </button>
-          )
-        })}
-      </div>
-    </div>
+    <DoughnutLegendChart
+      items={chartData.map(c => ({ key: c.status, label: c.label, count: c.count, color: c.color }))}
+      selectedKey={selectedStatus}
+      onItemClick={onStatusClick}
+    />
   )
 }
 
@@ -938,37 +883,6 @@ export default function ExceptionSummaryPanel({
     return counts
   }, [allVehicles, bucketThresholds, realDelayBuckets, delayBucketConfig])
 
-  const doughnutChartData = useMemo(() => ({
-    labels: categorySummary.map((c) => CATEGORY_DISPLAY_LABEL[c.category]),
-    datasets: [
-      {
-        data: categorySummary.map((c) => c.count),
-        backgroundColor: categorySummary.map((c) =>
-          categoryAccentColor(c.category),
-        ),
-        borderColor: FIGMA.bgSecondary,
-        borderWidth: 2,
-        hoverOffset: 4,
-      },
-    ],
-  }), [categorySummary])
-
-  const doughnutOptions = useMemo(() => ({
-    responsive: true,
-    maintainAspectRatio: true,
-    cutout: '65%',
-    plugins: {
-      legend: { display: false },
-      tooltip: { enabled: true },
-    },
-    onClick: (_event: unknown, elements: { index: number }[]) => {
-      if (elements.length > 0 && categorySummary[elements[0].index]) {
-        const cat = categorySummary[elements[0].index].category
-        onCategoryFilter(activeCategoryFilter === cat ? null : cat)
-      }
-    },
-  }), [categorySummary, activeCategoryFilter, onCategoryFilter])
-
 
 
   if (isLoading) {
@@ -1127,95 +1041,18 @@ export default function ExceptionSummaryPanel({
             </div>
           </div>
 
-          {/* Exception types: doughnut + list (Figma KPI 3B) */}
-          <div
-            style={{
-              border: `1px solid ${FIGMA.borderPrimary}`,
-              borderRadius: 'var(--radius-md)',
-              padding: 'var(--spacing-x3)',
-              boxShadow: 'none',
-              display: 'flex',
-              gap: 'var(--spacing-x4)',
-              alignItems: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <div style={{ width: '180px', height: '180px', flexShrink: 0 }}>
-              <Doughnut
-                data={doughnutChartData}
-                options={doughnutOptions}
-              />
-            </div>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
-              {categorySummary.map((cat) => {
-                const isActive = activeCategoryFilter === cat.category
-                const color = categoryAccentColor(cat.category)
-                return (
-                  <button
-                    key={cat.category}
-                    type="button"
-                    onClick={() => onCategoryFilter(isActive ? null : cat.category)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 'var(--spacing-x2)',
-                      padding: 'var(--spacing-x2) var(--spacing-x3)',
-                      borderRadius: 'var(--radius-sm)',
-                      border: `1px solid ${FIGMA.borderSecondary}`,
-                      background: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: FIGMA.secondary, fontVariantNumeric: 'tabular-nums' }}>
-                      {String(cat.count).padStart(2, '0')}
-                    </span>
-                    <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{CATEGORY_DISPLAY_LABEL[cat.category]}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <DoughnutLegendChart
+            items={categorySummary.map(cat => ({
+              key: cat.category,
+              label: CATEGORY_DISPLAY_LABEL[cat.category],
+              count: cat.count,
+              color: categoryAccentColor(cat.category),
+            }))}
+            selectedKey={activeCategoryFilter}
+            onItemClick={(key) => onCategoryFilter(key as ExceptionCategory | null)}
+          />
 
-          {/* Slice dimension tabs — single row, horizontal scroll when narrow */}
-          <div
-            style={{
-              flexShrink: 0,
-              minWidth: 0,
-              overflowX: 'auto',
-              overflowY: 'hidden',
-              WebkitOverflowScrolling: 'touch',
-              scrollbarWidth: 'thin',
-            }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 'var(--spacing-x1)' }}>
-              {sliceTabs.map((tab) => {
-                const isActive = sliceTab === tab
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setSliceTab(tab)}
-                    style={{
-                      flexShrink: 0,
-                      whiteSpace: 'nowrap',
-                      padding: 'var(--spacing-x1) var(--spacing-x3)',
-                      borderRadius: 'var(--radius-md)',
-                      border: `1px solid ${FIGMA.tertiary}`,
-                      background: isActive ? FIGMA.borderSecondary : 'transparent',
-                      color: FIGMA.primary,
-                      fontSize: 'var(--font-size-sm-rem)',
-                      fontWeight: isActive ? 600 : 400,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {tab}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <SliceDimensionTabs tabs={sliceTabs} activeTab={sliceTab} onTabChange={(t) => setSliceTab(t as SliceTab)} />
 
           {/* Stacked alert-category bars */}
           <ExceptionSliceBars exceptions={exceptions} sliceTab={sliceTab} />
@@ -1225,55 +1062,12 @@ export default function ExceptionSummaryPanel({
       {/* All Vehicles view: pie chart + slice tabs + bar charts */}
       {leftPanelView === 'vehicles' && (
         <>
-          {/* Active journeys count */}
-          <div style={{ background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-sm)', flexShrink: 0 }}>
-            <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
-              {allVehicles.length}
-            </div>
-            <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Active journeys</div>
-          </div>
+          <MetricCard count={allVehicles.length} label="Active journeys" />
 
           {/* Status distribution doughnut */}
           <VehicleStatusChart allVehicles={allVehicles} activeStatusTab={statusTab} selectedStatus={selectedVehicleStatus} onStatusClick={onVehicleStatusClick} />
 
-          {/* Slice dimension tabs — single row, horizontal scroll when narrow */}
-          <div
-            style={{
-              flexShrink: 0,
-              minWidth: 0,
-              overflowX: 'auto',
-              overflowY: 'hidden',
-              WebkitOverflowScrolling: 'touch',
-              scrollbarWidth: 'thin',
-            }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 'var(--spacing-x1)' }}>
-              {sliceTabs.map((tab) => {
-                const isActive = sliceTab === tab
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setSliceTab(tab)}
-                    style={{
-                      flexShrink: 0,
-                      whiteSpace: 'nowrap',
-                      padding: 'var(--spacing-x1) var(--spacing-x3)',
-                      borderRadius: 'var(--radius-md)',
-                      border: `1px solid ${FIGMA.tertiary}`,
-                      background: isActive ? FIGMA.borderSecondary : 'transparent',
-                      color: FIGMA.primary,
-                      fontSize: 'var(--font-size-sm-rem)',
-                      fontWeight: isActive ? 600 : 400,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {tab}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <SliceDimensionTabs tabs={sliceTabs} activeTab={sliceTab} onTabChange={(t) => setSliceTab(t as SliceTab)} />
 
           {/* Slice stacked-bar list */}
           <VehicleSliceBars allVehicles={allVehicles} sliceTab={sliceTab} />

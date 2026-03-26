@@ -23,7 +23,7 @@ interface SectionState {
   exceptions: boolean
 }
 
-const thinBorder = 'calc(var(--spacing-x1) / 4) solid #1a1a1a'
+const thinBorder = 'calc(var(--spacing-x1) / 4) solid var(--border-primary)'
 
 // Group metrics by groupKey for universal sub-section support
 interface MetricGroup {
@@ -154,7 +154,7 @@ function SectionToggle({
       display: 'flex',
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: '#000000',
+      backgroundColor: 'var(--bg-primary)',
       borderBottom: thinBorder
     }}>
       <Button
@@ -165,16 +165,16 @@ function SectionToggle({
           display: 'flex',
           alignItems: 'center',
           gap: 'var(--spacing-x1)',
-          color: 'var(--text-secondary)'
+          color: 'var(--secondary)'
         }}
       >
         <Icon
           name={isExpanded ? 'chevron-up' : 'chevron-down'}
           size={12}
-          style={{ color: 'var(--color-primary)' }}
+          style={{ color: 'var(--primary)' }}
         />
         <Typography variant="body-primary-regular" style={{
-          color: 'var(--color-primary)',
+          color: 'var(--primary)',
           fontSize: 'var(--font-size-xs)',
           textTransform: 'uppercase',
           letterSpacing: 'calc(var(--spacing-x1) / 8)'
@@ -196,7 +196,7 @@ function HeaderRow({
     <div style={{
       display: 'flex',
       borderBottom: thinBorder,
-      backgroundColor: '#000000'
+      backgroundColor: 'var(--bg-primary)'
     }}>
       {stages.map((stage, index) => {
         const iconName = getStageIcon(stage.title)
@@ -228,11 +228,11 @@ function HeaderRow({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x2)' }}>
-              {iconName && <Icon name={iconName} size={14} style={{ color: 'var(--text-tertiary)', marginTop: 'calc(var(--spacing-x1) / 2)' }} />}
+              {iconName && <Icon name={iconName} size={14} style={{ color: 'var(--tertiary)', marginTop: 'calc(var(--spacing-x1) / 2)' }} />}
               <Typography variant="body-primary-semibold" color="primary" style={{
                 fontSize: 'var(--font-size-sm)',
                 flex: 1,
-                color: 'var(--color-secondary)'
+                color: 'var(--secondary)'
               }}>
                 {stage.title}
               </Typography>
@@ -250,7 +250,7 @@ function HeaderRow({
                   }}
                   aria-label={`Information about ${stage.title}`}
                 >
-                  <Icon name="info" size={12} style={{ color: 'var(--text-tertiary)' }} />
+                  <Icon name="info" size={12} style={{ color: 'var(--tertiary)' }} />
                 </button>
               </Tooltip>
             </div>
@@ -314,7 +314,7 @@ function MilestonesRow({
                 padding: 'var(--spacing-x3)',
                 borderRadius: 'var(--radius-md)',
                 border: thinBorder,
-                backgroundColor: '#0a0a0a',
+                backgroundColor: 'var(--bg-secondary)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 'var(--spacing-x2)'
@@ -334,7 +334,7 @@ function MilestonesRow({
                     {isGrouped && groupIdx > 0 && (
                       <div style={{
                         height: '1px',
-                        backgroundColor: '#1a1a1a',
+                        backgroundColor: 'var(--bg-secondary)',
                         marginTop: 'var(--spacing-x4)',
                         marginBottom: 'var(--spacing-x4)'
                       }} />

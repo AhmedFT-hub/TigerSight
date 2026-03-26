@@ -19,6 +19,11 @@ import {
   formatAlertLabel, TOOLTIP_COLORS,
 } from './MapTooltips'
 import { useZoomLayerSwitch } from '../../../../map/hooks/useZoomLayerSwitch'
+import type { FtMapTheme } from '../../utils/mapTheme'
+import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
+import { FIGMA_DARK_MAP, figmaHexToRgba } from './figmaDarkMapTokens'
+import { FT_NIGHT_MAP } from './ftNightMapTokens'
+import MapBasemapVeil from './shared/MapBasemapVeil'
 import { TRANSIT_STATUS_COLORS, TRANSIT_STATUS_DEFAULT } from './transitStatusColors'
 
 interface ExceptionNetworkMapProps {
@@ -66,17 +71,12 @@ const INITIAL_VIEW = {
   maxZoom: 18,
 }
 
-function buildMapStyle(isDark: boolean, show3dBuildings: boolean, isNight?: boolean) {
-  // dark = bluish dark theme, night = near-black theme
-  const variant = (isDark || isNight) ? 'dark_all' : 'light_all'
+function buildMapStyle(theme: FtMapTheme, show3dBuildings: boolean) {
+  const tiles = getCartoTileUrlsForTheme(theme)
   const sources: Record<string, any> = {
     'raster-tiles': {
       type: 'raster',
-      tiles: [
-        `https://a.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
-        `https://b.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
-        `https://c.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}{r}.png`,
-      ],
+      tiles,
       tileSize: 256,
       attribution: '',
     },
@@ -84,6 +84,13 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean, isNight?: bool
   const layers: any[] = [
     { id: 'base-tiles', type: 'raster', source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
   ]
+
+  const fillExtrusionColor =
+    theme === 'light'
+      ? (['interpolate', ['linear'], ['get', 'render_height'], 0, 'lightgray', 200, 'royalblue', 400, 'lightblue'] as const)
+      : theme === 'night'
+        ? (['interpolate', ['linear'], ['get', 'render_height'], 0, FT_NIGHT_MAP.bgPrimary, 200, FT_NIGHT_MAP.bgSecondary, 400, FT_NIGHT_MAP.borderPrimary] as const)
+        : (['interpolate', ['linear'], ['get', 'render_height'], 0, FIGMA_DARK_MAP.bgPrimary, 200, FIGMA_DARK_MAP.bgSecondary, 400, FIGMA_DARK_MAP.borderPrimary] as const)
 
   if (show3dBuildings) {
     sources['openfreemap'] = {
@@ -98,9 +105,7 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean, isNight?: bool
       minzoom: 15,
       filter: ['!=', ['get', 'hide_3d'], true],
       paint: {
-        'fill-extrusion-color': isDark
-          ? ['interpolate', ['linear'], ['get', 'render_height'], 0, '#1a1a2e', 200, '#2d2b55', 400, '#3a3578']
-          : ['interpolate', ['linear'], ['get', 'render_height'], 0, 'lightgray', 200, 'royalblue', 400, 'lightblue'],
+        'fill-extrusion-color': fillExtrusionColor,
         'fill-extrusion-height': [
           'interpolate', ['linear'], ['zoom'],
           15, 0,
@@ -110,7 +115,7 @@ function buildMapStyle(isDark: boolean, show3dBuildings: boolean, isNight?: bool
           ['>=', ['get', 'zoom'], 16],
           ['get', 'render_min_height'], 0,
         ],
-        'fill-extrusion-opacity': isDark ? 0.7 : 0.5,
+        'fill-extrusion-opacity': theme === 'light' ? 0.5 : 0.7,
       },
     })
   }
@@ -135,7 +140,7 @@ const SEVERITY_GLOW: Record<Severity, [number, number, number]> = {
 
 // FT DS vehicle colors (kept for exception alert layers)
 
-const TRANSIT_DELAY_COLOR: [number, number, number, number] = [220, 38, 38, 230] // red — transit delay alert
+const TRANSIT_DELAY_COLOR: [number, number, number, number] = figmaHexToRgba(FIGMA_DARK_MAP.criticalLight, 230)
 
 function getVehicleColorByStatus(vehicle: LiveVehicleLocation): [number, number, number, number] {
   if (vehicle.alerts?.some(a => a.alert_name === 'transit_delay')) return TRANSIT_DELAY_COLOR
@@ -398,6 +403,7 @@ export default function ExceptionNetworkMap({
   onStreetViewClick,
 }: ExceptionNetworkMapProps) {
   const { isDark, isNight } = useFTTheme()
+  const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
   const [webglReady, setWebglReady] = useState(false)
   const showHeatmap = true
   const showVehicles = true
@@ -410,7 +416,7 @@ export default function ExceptionNetworkMap({
   const [show3dBuildings, setShow3dBuildings] = useState(true)
   const [showPings, setShowPings] = useState(false)
   const [showMapControls, setShowMapControls] = useState(false)
-  const MAP_STYLE = useMemo(() => buildMapStyle(isDark, show3dBuildings, isNight), [isDark, isNight, show3dBuildings])
+  const MAP_STYLE = useMemo(() => buildMapStyle(mapTheme, show3dBuildings), [mapTheme, show3dBuildings])
   const mapControlsRef = useRef<HTMLDivElement>(null)
   const pulseRef = useRef(0)
   const rafIdRef = useRef(0)
@@ -2225,16 +2231,6 @@ export default function ExceptionNetworkMap({
         .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo,
         .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { display: none !important; }
         .enm-bottom-bar::-webkit-scrollbar { display: none; }
-        /* Tint gray Carto dark tiles to match bluish dark theme panels.
-           Uses color overlay on the map container background. */
-        html.dark .enm-map-tint {
-          position: absolute;
-          inset: 0;
-          background: rgba(20, 30, 50, 0.35);
-          pointer-events: none;
-          z-index: 1;
-          mix-blend-mode: multiply;
-        }
       `}</style>
 
       <DeckGL
@@ -2253,8 +2249,7 @@ export default function ExceptionNetworkMap({
         <MapLibreMap mapStyle={MAP_STYLE as any} attributionControl={false} />
       </DeckGL>
 
-      {/* Blue tint overlay for dark theme — makes gray Carto tiles match bluish panels */}
-      {isDark && !isNight && <div className="enm-map-tint" />}
+      <MapBasemapVeil theme={mapTheme} />
 
       {/* Map controls — bottom-center: replay player when journey selected, else default bar */}
       <div className="enm-bottom-bar" style={{

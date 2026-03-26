@@ -13,6 +13,11 @@ interface TabControlsProps {
   onViewModeChange?: (mode: ViewMode) => void
   onPriorityFilterChange?: (priority: PrioritySelection) => void
   onFilterClick?: () => void
+  // Orders quick filter props
+  ordersQuickFilterCounts?: { inbound: number; outbound: number; ftl: number; ptl: number; deliveryDelayed: number }
+  ordersSelectedFilters?: Set<string>
+  ordersSelectedOutboundOption?: string | null
+  onOrdersQuickFilterClick?: (filterId: string, optionId?: string) => void
 }
 
 export default function TabControls({
@@ -23,6 +28,10 @@ export default function TabControls({
   onViewModeChange,
   onPriorityFilterChange,
   onFilterClick,
+  ordersQuickFilterCounts,
+  ordersSelectedFilters,
+  ordersSelectedOutboundOption,
+  onOrdersQuickFilterClick,
 }: TabControlsProps) {
   const handleFilterClick = () => {
     if (onFilterClick) {
@@ -57,10 +66,37 @@ export default function TabControls({
     }
   }
 
-  // Orders tab: Filter button + Grid/Table view toggle
+  // Orders tab: Quick filters + Filter button + Grid/Table view toggle
   if (activeTab === 'orders') {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
+        {ordersQuickFilterCounts && onOrdersQuickFilterClick && (
+          <QuickFilters onFilterClick={onOrdersQuickFilterClick}>
+            <QuickFilter
+              id="inbound"
+              label="Inbound"
+              count={ordersQuickFilterCounts.inbound}
+              selected={ordersSelectedFilters?.has('inbound')}
+            />
+            <QuickFilter
+              id="outbound"
+              label="Outbound"
+              count={ordersQuickFilterCounts.outbound}
+              selected={ordersSelectedFilters?.has('outbound')}
+              selectedOption={ordersSelectedOutboundOption || undefined}
+            >
+              <FilterOption id="ftl" label="FTL" count={ordersQuickFilterCounts.ftl} />
+              <FilterOption id="ptl" label="PTL" count={ordersQuickFilterCounts.ptl} />
+            </QuickFilter>
+            <QuickFilter
+              id="delivery-delayed"
+              label="Delivery delayed"
+              count={ordersQuickFilterCounts.deliveryDelayed}
+              type="warning"
+              selected={ordersSelectedFilters?.has('delivery-delayed')}
+            />
+          </QuickFilters>
+        )}
         <Button
           variant="text"
           icon="filter"
