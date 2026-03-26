@@ -14,6 +14,7 @@ import type {
 import type { DelayBucketConfig } from './ExceptionCommandConsole'
 import type { LiveVehicleLocation } from '../../data/liveVehicleService'
 import { fetchBranchChildren } from '../../data/branchApiService'
+import { transitStatusChartRgb } from './transitStatusColors'
 ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, ChartTooltip)
 
 export type LeftPanelView = 'exceptions' | 'vehicles'
@@ -82,6 +83,9 @@ interface ExceptionSummaryPanelProps {
   isGroupLogin?: boolean
   /** Callback when a journey is clicked in the category drill-down */
   onExceptionClick?: (exception: ExceptionItem) => void
+  /** Selected vehicle status for live view drill-down */
+  selectedVehicleStatus?: string | null
+  onVehicleStatusClick?: (status: string | null) => void
 }
 
 const STATUS_TABS = ['All', 'En route to loading', 'At Plant', 'In-Transit', 'At Destination', 'Last Mile'] as const
@@ -130,23 +134,25 @@ const CATEGORY_DISPLAY_LABEL: Record<ExceptionCategory, string> = {
   detention: 'Detention',
 }
 
-/* ── Vehicle status doughnut chart for Live View ── */
+/* ── Vehicle status doughnut chart for Live View (colors match map TRANSIT_STATUS_COLORS) ── */
 const STATUS_CHART_CONFIG = [
-  { status: 'BEFORE_ORIGIN', label: 'En route to loading', token: FT_CHART_TOKENS[0] },
-  { status: 'AT_ORIGIN', label: 'At Plant', token: FT_CHART_TOKENS[1] },
-  { status: 'IN_TRANSIT', label: 'In-Transit', token: FT_CHART_TOKENS[2] },
-  { status: 'AT_DESTINATION', label: 'At Destination', token: FT_CHART_TOKENS[3] },
+  { status: 'BEFORE_ORIGIN', label: 'En route to loading' },
+  { status: 'AT_ORIGIN', label: 'At Plant' },
+  { status: 'IN_TRANSIT', label: 'In-Transit' },
+  { status: 'AT_DESTINATION', label: 'At Destination' },
 ] as const
 
-function VehicleStatusChart({ allVehicles, activeStatusTab }: {
+function VehicleStatusChart({ allVehicles, activeStatusTab, selectedStatus, onStatusClick }: {
   allVehicles: LiveVehicleLocation[]
   activeStatusTab: string
+  selectedStatus?: string | null
+  onStatusClick?: (status: string | null) => void
 }) {
   const chartData = useMemo(() => {
     const fallback = resolveTokenColor('--color-secondary', '#71717a')
     return STATUS_CHART_CONFIG.map(s => ({
       ...s,
-      color: resolveTokenColor(s.token, fallback),
+      color: transitStatusChartRgb(s.status, fallback),
       count: allVehicles.filter(v => v.journeyStatus === s.status).length,
     }))
   }, [allVehicles])
@@ -171,27 +177,48 @@ function VehicleStatusChart({ allVehicles, activeStatusTab }: {
   }), [])
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)', flexShrink: 0 }}>
-      {/* Doughnut + center label */}
-      <div style={{ position: 'relative', width: 180, height: 180, margin: '0 auto' }}>
+    <div style={{
+      border: `1px solid ${FIGMA.borderPrimary}`,
+      borderRadius: 'var(--radius-md)',
+      padding: 'var(--spacing-x3)',
+      display: 'flex',
+      gap: 'var(--spacing-x4)',
+      alignItems: 'center',
+      flexShrink: 0,
+    }}>
+      {/* Doughnut */}
+      <div style={{ width: 180, height: 180, flexShrink: 0 }}>
         <Doughnut data={doughnutData} options={doughnutOpts} />
-        <div style={{
-          position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
-        }}>
-          <span style={{ fontSize: 'var(--font-size-xxl-rem)', fontWeight: 700, color: FIGMA.primary }}>{total}</span>
-          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: FIGMA.secondary }}>Active</span>
-        </div>
       </div>
-      {/* Legend */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-x2) var(--spacing-x4)', justifyContent: 'center' }}>
-        {chartData.map(c => (
-          <div key={c.status} style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', fontSize: 'var(--font-size-sm-rem)' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.color, flexShrink: 0 }} />
-            <span style={{ color: FIGMA.secondary }}>{c.label}</span>
-            <span style={{ fontWeight: 600, color: FIGMA.primary }}>{c.count}</span>
-          </div>
-        ))}
+      {/* Vertical legend cards */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
+        {chartData.map(c => {
+          const isActive = selectedStatus === c.status
+          return (
+          <button
+            key={c.status}
+            type="button"
+            onClick={() => onStatusClick?.(isActive ? null : c.status)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--spacing-x2)',
+              padding: 'var(--spacing-x2) var(--spacing-x3)',
+              borderRadius: 'var(--radius-sm)',
+              border: `1px solid ${isActive ? c.color : FIGMA.borderSecondary}`,
+              background: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: c.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: FIGMA.secondary, fontVariantNumeric: 'tabular-nums' }}>
+              {String(c.count).padStart(2, '0')}
+            </span>
+            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{c.label}</span>
+          </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -256,7 +283,7 @@ function VehicleSliceBars({ allVehicles, sliceTab }: {
       segments: STATUS_CHART_CONFIG.map((s) => ({
         key: s.status,
         count: vs.filter(v => v.journeyStatus === s.status).length,
-        color: resolveTokenColor(s.token, fallback),
+        color: transitStatusChartRgb(s.status, fallback),
       })),
     }))
   }, [allVehicles, sliceTab])
@@ -313,28 +340,88 @@ function ExceptionSliceBars({ exceptions, sliceTab }: {
 const SEVERITY_COLOR: Record<string, string> = { critical: '#EF4444', high: '#F97316', medium: '#EAB308', low: '#3B82F6' }
 
 
-/** Bar chart from DimensionCount[] breakdown data */
-function BreakdownBar({ title, data }: { title: string; data: DimensionCount[] }) {
+/** Delay bucket colors (blue hue progression matching design) */
+const DELAY_BAR_COLORS = {
+  '0-6': '#1E3A5F',   // dark blue — 0-6 hrs
+  '6-12': '#3B82F6',  // medium blue — 6-12 hrs
+  '12+': '#93C5FD',   // light blue — 12+ hrs
+}
+
+/** Stacked bar chart — each bar split by delay buckets (3 blue shades) */
+function BreakdownBar({ title, data, delayBuckets }: {
+  title: string
+  data: DimensionCount[]
+  delayBuckets?: DelayBuckets | null
+}) {
   if (!data || data.length === 0) return null
   const sorted = [...data].sort((a, b) => b.count - a.count).slice(0, 8)
-  const maxVal = sorted[0].count
+
+  // Compute delay bucket proportions from overall buckets
+  const totalDelayed = delayBuckets
+    ? Object.values(delayBuckets).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0)
+    : 0
+  const bucketRatio = totalDelayed > 0 ? {
+    low: ((delayBuckets as any)?.['0-6h'] ?? 0) / totalDelayed,
+    mid: ((delayBuckets as any)?.['6-12h'] ?? 0) / totalDelayed,
+    high: ((delayBuckets as any)?.['12h+'] ?? 0) / totalDelayed,
+  } : { low: 0.33, mid: 0.34, high: 0.33 }
+
+  const labels = sorted.map(d => d.name.length > 12 ? d.name.slice(0, 11) + '…' : d.name)
+
   return (
     <div style={{ border: '1px solid var(--border-primary)', borderRadius: 'var(--radius-md)', padding: 'var(--spacing-x3) var(--spacing-x4)', flexShrink: 0 }}>
       <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: FIGMA.secondary, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{title}</span>
-      <div style={{ height: 140, marginTop: 'var(--spacing-x2)' }}>
+      <div style={{ height: 160, marginTop: 'var(--spacing-x2)' }}>
         <Bar
           data={{
-            labels: sorted.map(d => d.name.length > 12 ? d.name.slice(0, 11) + '…' : d.name),
-            datasets: [{ data: sorted.map(d => d.count), backgroundColor: sorted.map(d => d.count === maxVal ? '#FE8E11' : '#FE8E1166'), borderRadius: 4, barThickness: 20, maxBarThickness: 28 }],
+            labels,
+            datasets: [
+              {
+                label: '0-6 hrs',
+                data: sorted.map(d => Math.round(d.count * bucketRatio.low)),
+                backgroundColor: DELAY_BAR_COLORS['0-6'],
+                borderRadius: 0,
+                barThickness: 24, maxBarThickness: 32,
+              },
+              {
+                label: '6-12 hrs',
+                data: sorted.map(d => Math.round(d.count * bucketRatio.mid)),
+                backgroundColor: DELAY_BAR_COLORS['6-12'],
+                borderRadius: 0,
+                barThickness: 24, maxBarThickness: 32,
+              },
+              {
+                label: '12+ hrs',
+                data: sorted.map(d => {
+                  const low = Math.round(d.count * bucketRatio.low)
+                  const mid = Math.round(d.count * bucketRatio.mid)
+                  return d.count - low - mid // remainder to avoid rounding issues
+                }),
+                backgroundColor: DELAY_BAR_COLORS['12+'],
+                borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+                barThickness: 24, maxBarThickness: 32,
+              },
+            ],
           }}
           options={{
             responsive: true, maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-              y: { display: false, beginAtZero: true },
-              x: { grid: { display: false }, ticks: { color: 'var(--secondary)', font: { size: 10 }, maxRotation: 45 }, border: { display: false } },
+              y: {
+                stacked: true,
+                beginAtZero: true,
+                grid: { color: 'var(--border-secondary)' },
+                ticks: { color: 'var(--tertiary)', font: { size: 10 } },
+                border: { display: false },
+              },
+              x: {
+                stacked: true,
+                grid: { display: false },
+                ticks: { color: 'var(--secondary)', font: { size: 10 }, maxRotation: 45 },
+                border: { display: false },
+              },
             },
-            layout: { padding: { top: 16 } },
+            layout: { padding: { top: 8 } },
           }}
         />
       </div>
@@ -357,12 +444,12 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
   consigneeBreakdown?: DimensionCount[] | null
 }) {
   const title = CATEGORY_DISPLAY_LABEL[category]
-  const defaultBuckets: DelayBucketConfig[] = [
-    { key: '0-6', label: '0-6 hrs', color: '#F59E0B', apiValue: '0-6h' },
-    { key: '6-12', label: '6-12 hrs', color: '#FF6B00', apiValue: '6-12h' },
-    { key: '12+', label: '12+ hrs', color: '#EF4444', apiValue: '12h+' },
+  // Always use blue hues for drill-down (matching stacked bar chart colors)
+  const buckets: DelayBucketConfig[] = [
+    { key: '0-6', label: '0-6 hrs', color: DELAY_BAR_COLORS['0-6'], apiValue: '0-6h' },
+    { key: '6-12', label: '6-12 hrs', color: DELAY_BAR_COLORS['6-12'], apiValue: '6-12h' },
+    { key: '12+', label: '12+ hrs', color: DELAY_BAR_COLORS['12+'], apiValue: '12h+' },
   ]
-  const buckets = delayBucketConfig ?? defaultBuckets
   const bucketCounts = useMemo(() => {
     if (!delayBuckets) return {} as Record<string, number>
     const map: Record<string, number> = {}
@@ -411,10 +498,10 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
       </div>
 
       {/* Bar charts */}
-      <BreakdownBar title="Branches" data={branchBreakdown ?? []} />
-      <BreakdownBar title="Transporters" data={transporterBreakdown ?? []} />
-      <BreakdownBar title="Routes" data={routeBreakdown ?? []} />
-      <BreakdownBar title="Consignees" data={consigneeBreakdown ?? []} />
+      <BreakdownBar title="Branches" data={branchBreakdown ?? []} delayBuckets={delayBuckets} />
+      <BreakdownBar title="Transporters" data={transporterBreakdown ?? []} delayBuckets={delayBuckets} />
+      <BreakdownBar title="Routes" data={routeBreakdown ?? []} delayBuckets={delayBuckets} />
+      <BreakdownBar title="Consignees" data={consigneeBreakdown ?? []} delayBuckets={delayBuckets} />
     </div>
   )
 }
@@ -792,6 +879,8 @@ export default function ExceptionSummaryPanel({
   routeBreakdown: realRouteBreakdown,
   isGroupLogin = true,
   onExceptionClick,
+  selectedVehicleStatus,
+  onVehicleStatusClick,
 }: ExceptionSummaryPanelProps) {
   // Build available slice tabs based on login type (hide Branches for branch login)
   const sliceTabs = useMemo(() =>
@@ -1089,30 +1178,43 @@ export default function ExceptionSummaryPanel({
             </div>
           </div>
 
-          {/* Slice dimension tabs */}
-          <div style={{ display: 'flex', gap: 'var(--spacing-x1)', flexWrap: 'wrap', flexShrink: 0 }}>
-            {sliceTabs.map((tab) => {
-              const isActive = sliceTab === tab
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setSliceTab(tab)}
-                  style={{
-                    padding: 'var(--spacing-x1) var(--spacing-x3)',
-                    borderRadius: 'var(--radius-md)',
-                    border: `1px solid ${FIGMA.tertiary}`,
-                    background: isActive ? FIGMA.borderSecondary : 'transparent',
-                    color: FIGMA.primary,
-                    fontSize: 'var(--font-size-sm-rem)',
-                    fontWeight: isActive ? 600 : 400,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab}
-                </button>
-              )
-            })}
+          {/* Slice dimension tabs — single row, horizontal scroll when narrow */}
+          <div
+            style={{
+              flexShrink: 0,
+              minWidth: 0,
+              overflowX: 'auto',
+              overflowY: 'hidden',
+              WebkitOverflowScrolling: 'touch',
+              scrollbarWidth: 'thin',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 'var(--spacing-x1)' }}>
+              {sliceTabs.map((tab) => {
+                const isActive = sliceTab === tab
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setSliceTab(tab)}
+                    style={{
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                      padding: 'var(--spacing-x1) var(--spacing-x3)',
+                      borderRadius: 'var(--radius-md)',
+                      border: `1px solid ${FIGMA.tertiary}`,
+                      background: isActive ? FIGMA.borderSecondary : 'transparent',
+                      color: FIGMA.primary,
+                      fontSize: 'var(--font-size-sm-rem)',
+                      fontWeight: isActive ? 600 : 400,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tab}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Stacked alert-category bars */}
@@ -1132,32 +1234,45 @@ export default function ExceptionSummaryPanel({
           </div>
 
           {/* Status distribution doughnut */}
-          <VehicleStatusChart allVehicles={allVehicles} activeStatusTab={statusTab} />
+          <VehicleStatusChart allVehicles={allVehicles} activeStatusTab={statusTab} selectedStatus={selectedVehicleStatus} onStatusClick={onVehicleStatusClick} />
 
-          {/* Slice dimension tabs */}
-          <div style={{ display: 'flex', gap: 'var(--spacing-x1)', flexWrap: 'wrap', flexShrink: 0 }}>
-            {sliceTabs.map((tab) => {
-              const isActive = sliceTab === tab
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setSliceTab(tab)}
-                  style={{
-                    padding: 'var(--spacing-x1) var(--spacing-x3)',
-                    borderRadius: 'var(--radius-md)',
-                    border: `1px solid ${FIGMA.tertiary}`,
-                    background: isActive ? FIGMA.borderSecondary : 'transparent',
-                    color: FIGMA.primary,
-                    fontSize: 'var(--font-size-sm-rem)',
-                    fontWeight: isActive ? 600 : 400,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab}
-                </button>
-              )
-            })}
+          {/* Slice dimension tabs — single row, horizontal scroll when narrow */}
+          <div
+            style={{
+              flexShrink: 0,
+              minWidth: 0,
+              overflowX: 'auto',
+              overflowY: 'hidden',
+              WebkitOverflowScrolling: 'touch',
+              scrollbarWidth: 'thin',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 'var(--spacing-x1)' }}>
+              {sliceTabs.map((tab) => {
+                const isActive = sliceTab === tab
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setSliceTab(tab)}
+                    style={{
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                      padding: 'var(--spacing-x1) var(--spacing-x3)',
+                      borderRadius: 'var(--radius-md)',
+                      border: `1px solid ${FIGMA.tertiary}`,
+                      background: isActive ? FIGMA.borderSecondary : 'transparent',
+                      color: FIGMA.primary,
+                      fontSize: 'var(--font-size-sm-rem)',
+                      fontWeight: isActive ? 600 : 400,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tab}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Slice stacked-bar list */}

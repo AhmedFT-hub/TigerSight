@@ -19,6 +19,7 @@ import {
   formatAlertLabel, TOOLTIP_COLORS,
 } from './MapTooltips'
 import { useZoomLayerSwitch } from '../../../../map/hooks/useZoomLayerSwitch'
+import { TRANSIT_STATUS_COLORS, TRANSIT_STATUS_DEFAULT } from './transitStatusColors'
 
 interface ExceptionNetworkMapProps {
   exceptions: ExceptionItem[]
@@ -134,19 +135,6 @@ const SEVERITY_GLOW: Record<Severity, [number, number, number]> = {
 
 // FT DS vehicle colors (kept for exception alert layers)
 
-
-// Transit status colors
-const TRANSIT_STATUS_COLORS: Record<string, [number, number, number, number]> = {
-  IN_TRANSIT:        [0, 109, 211, 220],    // blue — actively moving
-  AT_ORIGIN:         [139, 90, 43, 220],    // brown — at plant/loading
-  BEFORE_ORIGIN:     [245, 124, 0, 220],    // orange — before origin
-  AT_DESTINATION:    [0, 153, 77, 220],     // green — at destination
-  IN_RETURN:         [128, 0, 128, 220],    // purple — return leg
-  AFTER_DESTINATION: [73, 85, 106, 220],    // grey — after destination
-  PLANNED:           [179, 217, 255, 220],  // light blue — planned
-  CLOSED:            [197, 202, 211, 180],  // muted grey — closed
-}
-const TRANSIT_STATUS_DEFAULT: [number, number, number, number] = [179, 217, 255, 200]
 const TRANSIT_DELAY_COLOR: [number, number, number, number] = [220, 38, 38, 230] // red — transit delay alert
 
 function getVehicleColorByStatus(vehicle: LiveVehicleLocation): [number, number, number, number] {

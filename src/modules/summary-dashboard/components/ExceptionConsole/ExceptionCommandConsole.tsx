@@ -188,6 +188,13 @@ const STATUS_TO_MILESTONE: Record<string, string> = {
   'Last Mile': 'IN_TRANSIT',
 }
 
+const STATUS_TABS_LABEL: Record<string, string> = {
+  BEFORE_ORIGIN: 'En route to loading',
+  AT_ORIGIN: 'At Plant',
+  IN_TRANSIT: 'In-Transit',
+  AT_DESTINATION: 'At Destination',
+}
+
 const CATEGORY_LABELS: Record<ExceptionCategory, string> = {
   long_stoppages: 'Long Stoppages',
   reporting_delays: 'Reporting Delay',
@@ -263,6 +270,7 @@ export default function ExceptionCommandConsole() {
   const [viewMode, setViewMode] = useState<LeftPanelView>('vehicles')
   const [selectedExceptionId, setSelectedExceptionId] = useState<string | null>(null)
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
+  const [selectedVehicleStatus, setSelectedVehicleStatus] = useState<string | null>(null)
   const [detailException, setDetailException] = useState<ExceptionItem | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [isFeedCollapsed, setIsFeedCollapsed] = useState(false)
@@ -984,6 +992,10 @@ export default function ExceptionCommandConsole() {
 
   const tigerSightInsight = llmInsight ?? ruleBasedInsight
 
+  /** Left 25% | map 50% | right 25% (percent of grid container). Two-column: left 25% | map remaining (~75%). */
+  const GRID_THREE_COL = 'minmax(0, 25%) minmax(0, 50%) minmax(0, 25%)'
+  const GRID_TWO_COL = 'minmax(0, 25%) minmax(0, 1fr)'
+
   return (
     <div style={{
       height: '100%',
@@ -992,10 +1004,9 @@ export default function ExceptionCommandConsole() {
       gridTemplateColumns: (() => {
         const hasRightPanel = viewMode === 'exceptions' && activeCategoryFilter
         const hasDetail = isDetailOpen && selectedVehicleId
-        if (hasRightPanel && hasDetail) return '452px 1fr 420px' // detail replaces journey list
-        if (hasRightPanel) return '452px 1fr 380px'
-        if (hasDetail) return '452px 1fr 420px'
-        return '452px 1fr'
+        const hasStatusList = viewMode === 'vehicles' && selectedVehicleStatus
+        if (hasRightPanel || hasDetail || hasStatusList) return GRID_THREE_COL
+        return GRID_TWO_COL
       })(),
       gridTemplateRows: 'auto 1fr',
       overflow: 'hidden',
@@ -1031,7 +1042,7 @@ export default function ExceptionCommandConsole() {
       {/* TOP BAR — Status filter bar (grid column 2+, row 1) */}
       {introComplete && !selectedVehicleId && !selectedExceptionId && (
         <div style={{
-          gridColumn: (viewMode === 'exceptions' && activeCategoryFilter) ? '2 / -1' : '2',
+          gridColumn: ((viewMode === 'exceptions' && activeCategoryFilter) || (viewMode === 'vehicles' && selectedVehicleStatus) || (isDetailOpen && selectedVehicleId)) ? '2 / -1' : '2',
           gridRow: '1',
           display: 'flex',
           alignItems: 'center',
@@ -1206,10 +1217,61 @@ export default function ExceptionCommandConsole() {
           onLastMileRadiusChange={setLastMileRadiusKm}
           lastMileCount={lastMileCount}
           onExceptionClick={handleExceptionClick}
+          selectedVehicleStatus={selectedVehicleStatus}
+          onVehicleStatusClick={setSelectedVehicleStatus}
         />
       </div>
 
-      {/* RIGHT — Journey list OR detail panel as structural column */}
+      {/* RIGHT — Vehicle status journey list (live view) */}
+      {viewMode === 'vehicles' && selectedVehicleStatus && !(isDetailOpen && selectedVehicleId) && (
+      <div style={{
+        gridRow: '2 / -1',
+        gridColumn: 3,
+        borderLeft: '1px solid var(--border-primary)',
+        background: 'var(--bg-primary)',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--spacing-x4) var(--spacing-x5)', flexShrink: 0 }}>
+          <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: 'var(--primary)' }}>
+            {STATUS_TABS_LABEL[selectedVehicleStatus] || selectedVehicleStatus} Journeys
+          </span>
+          <button type="button" onClick={() => setSelectedVehicleStatus(null)} style={{
+            background: 'none', border: 'none', cursor: 'pointer', color: 'var(--secondary)', padding: 'var(--spacing-x1)', display: 'flex',
+          }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+          </button>
+        </div>
+        <div className="exc-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '0 var(--spacing-x4) var(--spacing-x4)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
+          {allVehiclesCache
+            .filter(v => v.journeyStatus === selectedVehicleStatus)
+            .map(v => (
+            <div
+              key={v.journeyId}
+              onClick={() => handleVehicleClick(v)}
+              style={{
+                padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-primary)',
+                background: selectedVehicleId === v.journeyId ? 'var(--bg-secondary)' : 'transparent',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-x2)',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
+                <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: 'var(--primary)' }}>{v.vehicleNo}</span>
+                <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.transporterName || v.origin || '—'}</span>
+              </div>
+              {v.delayMinutes != null && v.delayMinutes > 0 && (
+                <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'var(--critical)', whiteSpace: 'nowrap' }}>
+                  Delayed by {v.delayMinutes >= 60 ? `${Math.floor(v.delayMinutes / 60)} hr` : `${v.delayMinutes}m`}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>)}
+
+      {/* RIGHT — Exception journey list OR detail panel as structural column */}
       {viewMode === 'exceptions' && activeCategoryFilter && !(isDetailOpen && selectedVehicleId) && (
       <div style={{
         gridRow: '2 / -1',
