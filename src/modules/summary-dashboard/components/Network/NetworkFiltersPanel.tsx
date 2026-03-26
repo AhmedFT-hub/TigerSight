@@ -26,21 +26,20 @@ export default function NetworkFiltersPanel({
   onDelayedOnlyChange,
 }: NetworkFiltersPanelProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
       {/* Show label */}
       <div style={{
-        fontSize: '10px',
+        fontSize: 'var(--font-size-xs-rem)',
         fontWeight: 600,
-        color: '#71717a',
+        color: 'var(--tertiary)',
         textTransform: 'uppercase',
         letterSpacing: '0.1em',
-        paddingLeft: '2px',
       }}>
         Show
       </div>
 
-      {/* Location filter buttons — black theme */}
-      <div style={{ display: 'flex', gap: '6px' }}>
+      {/* Location filter buttons */}
+      <div style={{ display: 'flex', gap: 'var(--spacing-x1)' }}>
         {FILTER_OPTIONS.map(({ value, label, icon }) => {
           const isActive = locationFilter === value
           return (
@@ -53,33 +52,26 @@ export default function NetworkFiltersPanel({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '12px 8px',
-                borderRadius: '10px',
-                border: `1px solid ${isActive ? '#404040' : '#1a1a1a'}`,
-                background: isActive ? '#141414' : '#0a0a0a',
+                gap: 'var(--spacing-x1)',
+                padding: 'var(--spacing-x3) var(--spacing-x2)',
+                borderRadius: 'var(--radius-md)',
+                border: `1px solid ${isActive ? 'var(--border-primary)' : 'var(--border-secondary)'}`,
+                background: isActive ? 'var(--bg-secondary)' : 'transparent',
                 cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
             >
               <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={isActive ? '#f4f4f5' : '#71717a'}
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ transition: 'stroke 0.2s' }}
+                width="18" height="18" viewBox="0 0 24 24" fill="none"
+                stroke={isActive ? 'var(--primary)' : 'var(--tertiary)'}
+                strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
               >
                 <path d={icon} />
               </svg>
               <span style={{
-                fontSize: '10px',
+                fontSize: 'var(--font-size-xs-rem)',
                 fontWeight: isActive ? 600 : 500,
-                color: isActive ? '#f4f4f5' : '#a1a1aa',
-                transition: 'color 0.2s',
+                color: isActive ? 'var(--primary)' : 'var(--secondary)',
               }}>
                 {label}
               </span>
@@ -92,17 +84,16 @@ export default function NetworkFiltersPanel({
       {(onAtRiskOnlyChange != null || onDelayedOnlyChange != null) && (
         <>
           <div style={{
-            fontSize: '10px',
+            fontSize: 'var(--font-size-xs-rem)',
             fontWeight: 600,
-            color: '#71717a',
+            color: 'var(--tertiary)',
             textTransform: 'uppercase',
             letterSpacing: '0.1em',
-            paddingLeft: '2px',
-            marginTop: '4px',
+            marginTop: 'var(--spacing-x1)',
           }}>
             Filter
           </div>
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-x1)' }}>
             {onAtRiskOnlyChange != null && (
               <button
                 type="button"
@@ -112,28 +103,24 @@ export default function NetworkFiltersPanel({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  border: `1px solid ${showAtRiskOnly ? 'rgba(239,68,68,0.35)' : '#1a1a1a'}`,
-                  background: showAtRiskOnly ? 'rgba(239,68,68,0.08)' : '#0a0a0a',
+                  gap: 'var(--spacing-x1)',
+                  padding: 'var(--spacing-x2) var(--spacing-x3)',
+                  borderRadius: 'var(--radius-md)',
+                  border: `1px solid ${showAtRiskOnly ? 'var(--critical)' : 'var(--border-secondary)'}`,
+                  background: showAtRiskOnly ? 'var(--critical-light)' : 'transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}
               >
                 <span style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '3px',
-                  border: `1.5px solid ${showAtRiskOnly ? '#EF4444' : '#404040'}`,
-                  background: showAtRiskOnly ? '#EF4444' : 'transparent',
-                  transition: 'all 0.15s',
-                  flexShrink: 0,
+                  width: 10, height: 10, borderRadius: 3, flexShrink: 0,
+                  border: `1.5px solid ${showAtRiskOnly ? 'var(--critical)' : 'var(--border-primary)'}`,
+                  background: showAtRiskOnly ? 'var(--critical)' : 'transparent',
                 }} />
                 <span style={{
-                  fontSize: '11px',
+                  fontSize: 'var(--font-size-xs-rem)',
                   fontWeight: showAtRiskOnly ? 600 : 400,
-                  color: showAtRiskOnly ? '#FCA5A5' : '#a1a1aa',
+                  color: showAtRiskOnly ? 'var(--critical)' : 'var(--secondary)',
                 }}>
                   At Risk
                 </span>
@@ -148,28 +135,24 @@ export default function NetworkFiltersPanel({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  border: `1px solid ${showDelayedOnly ? 'rgba(239,68,68,0.35)' : '#1a1a1a'}`,
-                  background: showDelayedOnly ? 'rgba(239,68,68,0.08)' : '#0a0a0a',
+                  gap: 'var(--spacing-x1)',
+                  padding: 'var(--spacing-x2) var(--spacing-x3)',
+                  borderRadius: 'var(--radius-md)',
+                  border: `1px solid ${showDelayedOnly ? 'var(--critical)' : 'var(--border-secondary)'}`,
+                  background: showDelayedOnly ? 'var(--critical-light)' : 'transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}
               >
                 <span style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '3px',
-                  border: `1.5px solid ${showDelayedOnly ? '#EF4444' : '#404040'}`,
-                  background: showDelayedOnly ? '#EF4444' : 'transparent',
-                  transition: 'all 0.15s',
-                  flexShrink: 0,
+                  width: 10, height: 10, borderRadius: 3, flexShrink: 0,
+                  border: `1.5px solid ${showDelayedOnly ? 'var(--critical)' : 'var(--border-primary)'}`,
+                  background: showDelayedOnly ? 'var(--critical)' : 'transparent',
                 }} />
                 <span style={{
-                  fontSize: '11px',
+                  fontSize: 'var(--font-size-xs-rem)',
                   fontWeight: showDelayedOnly ? 600 : 400,
-                  color: showDelayedOnly ? '#FCA5A5' : '#a1a1aa',
+                  color: showDelayedOnly ? 'var(--critical)' : 'var(--secondary)',
                 }}>
                   Delayed
                 </span>

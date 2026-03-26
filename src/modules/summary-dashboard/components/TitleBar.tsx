@@ -5,9 +5,11 @@ import ModuleNavigationTabs from './ModuleNavigationTabs'
 interface PageHeaderProps {
   /** Whether to use sticky positioning */
   sticky?: boolean
+  /** Sticky top offset in pixels to sit below the app header */
+  topOffset?: number
 }
 
-export default function PageHeader({ sticky = true }: PageHeaderProps) {
+export default function PageHeader({ sticky = true, topOffset = 0 }: PageHeaderProps) {
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement)
 
   const toggleFullscreen = useCallback(() => {
@@ -36,7 +38,7 @@ export default function PageHeader({ sticky = true }: PageHeaderProps) {
         borderBottom: '1px solid var(--border-primary)',
         ...(sticky ? {
           position: 'sticky' as const,
-          top: 0,
+          top: topOffset,
           zIndex: 100,
         } : {}),
       }}

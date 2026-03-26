@@ -157,7 +157,7 @@ export default function ConstraintsModal({ isOpen, plants, consignees, lanes, in
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 1000,
-      background: 'rgba(2,4,8,0.95)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+      background: 'color-mix(in srgb, var(--bg-primary) 92%, transparent)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
       display: 'flex', flexDirection: 'column', animation: 'constraints-fade-in 0.3s ease-out',
       overflow: 'hidden',
     }}>

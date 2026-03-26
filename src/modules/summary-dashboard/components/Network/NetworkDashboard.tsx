@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { fetchBranchesForNetworkStreaming, type BranchForNetwork } from '../../data/branchApiService'
 import { fetchBranchJourneysOutboundAndInbound, fetchPlaceJourneysOutboundAndInbound, fetchConsigneeJourneysOutboundAndInbound, fetchJourneyCountForBranch, fetchJourneyCountForPlace, fetchJourneyCountForConsignee, getTotalCountFromJourneyCountResponse, fetchActiveTripJourneysForFacility, type JourneyCountResponse, type TripForMap } from '../../data/journeyRisksApiService'
 import type { BranchJourneyDirection, ActiveJourneyForBranch } from '../../data/journeyRisksApiService'
@@ -25,7 +26,15 @@ import LaneDetailSheet from './LaneDetailSheet'
 import BranchSearchDropdown from './BranchSearchDropdown'
 import NetworkGlobeLoader from './NetworkGlobeLoader'
 import TigerSightPanel from '../TigerSightPanel'
+import MapShell from '../MapShell'
 import { analyzeNetwork } from '../../data/tigerSightEngine'
+import {
+  MAP_FLOATER_BAR_STYLE,
+  MAP_FLOATER_DIVIDER_STYLE,
+  MAP_FLOATER_GROUP_STYLE,
+  mapFloaterCheckboxStyle,
+  mapFloaterPillStyle,
+} from '../shared/mapFloaterStyles'
 
 const DEFAULT_VIEW = {
   longitude: 77.5946,
@@ -39,6 +48,74 @@ const ZOOM_DURATION_MS = 500
 const MAX_ZOOM = 15
 const DETAILS_PANEL_SLIDE_MS = 350
 const INTRO_OVERLAY_SLIDE_MS = 500
+
+const VIEW_OPTIONS = [
+  { id: 'vehicles', label: 'Live view' },
+  { id: 'exceptions', label: 'Exceptions' },
+  { id: 'network', label: 'Network' },
+  { id: 'summary', label: 'Summary Dashboard' },
+] as const
+
+function NetworkViewSwitcher() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const nav = useNavigate()
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [open])
+
+  return (
+    <div ref={ref} style={{ position: 'relative', padding: 'var(--spacing-x4) var(--spacing-x5) 0' }}>
+      <button type="button" onClick={() => setOpen(!open)} style={{
+        display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)',
+        background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+        color: 'var(--primary)', fontSize: 'var(--font-size-lg-rem)', fontWeight: 600,
+      }}>
+        Network
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+          style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}>
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {open && (
+        <div style={{
+          position: 'absolute', top: '100%', left: 'var(--spacing-x5)', marginTop: 'var(--spacing-x1)',
+          minWidth: 200, background: 'var(--bg-primary)', border: '1px solid var(--border-primary)',
+          borderRadius: 'var(--radius-md)', boxShadow: '0 8px 24px rgba(0,0,0,0.15)', zIndex: 100, overflow: 'hidden',
+        }}>
+          {VIEW_OPTIONS.map(opt => (
+            <button key={opt.id} type="button" onClick={() => {
+              if (opt.id === 'vehicles') nav('/summarydashboard?tab=exceptions')
+              else if (opt.id === 'exceptions') nav('/summarydashboard?tab=exceptions')
+              else if (opt.id === 'summary') nav('/summarydashboard?tab=war-room')
+              else setOpen(false) // already on network
+              setOpen(false)
+            }} style={{
+              width: '100%', padding: 'var(--spacing-x2) var(--spacing-x4)', border: 'none',
+              background: opt.id === 'network' ? 'var(--bg-secondary)' : 'transparent',
+              color: 'var(--primary)', fontSize: 'var(--font-size-sm-rem)',
+              fontWeight: opt.id === 'network' ? 600 : 400, cursor: 'pointer', textAlign: 'left',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            }}>
+              {opt.label}
+              {opt.id === 'network' && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function NetworkDashboard() {
   const [introComplete, setIntroComplete] = useState(false)
@@ -694,11 +771,6 @@ export default function NetworkDashboard() {
     return filteredFacilities.map((f) => ({ id: f.id, name: f.name, longitude: f.longitude, latitude: f.latitude, fteid: f.id }))
   }, [locationFilter, branches, places, filteredFacilities, allConsignees, consigneeCounts])
 
-  const networkLoading =
-    (locationFilter === 'branches' && loadingBranches) ||
-    (locationFilter === 'places' && loadingPlaces) ||
-    (locationFilter === 'consignees' && loadingConsignees)
-
   const showGlobe = !introComplete
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -707,25 +779,54 @@ export default function NetworkDashboard() {
     if (selectedFacilityId) setIsLeftPanelCollapsed(true)
     else setIsLeftPanelCollapsed(false)
   }, [selectedFacilityId])
-  const [isFullscreen, setIsFullscreen] = useState(false)
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    const onChange = () => setIsFullscreen(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [])
-  const toggleFullscreen = useCallback(() => {
-    if (!containerRef.current) return
-    if (document.fullscreenElement) {
-      document.exitFullscreen()
-    } else {
-      containerRef.current.requestFullscreen()
-    }
-  }, [])
+
+  const leftPanelContent = isLeftPanelCollapsed ? (
+    <button type="button" onClick={() => setIsLeftPanelCollapsed(false)} aria-label="Expand panel"
+      style={{ width: '100%', height: '100%', border: 'none', backgroundColor: 'transparent', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 'var(--spacing-x2)',
+        color: 'var(--tertiary)', transition: 'color 0.15s' }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <polyline points="9,6 15,12 9,18" />
+      </svg>
+      <span style={{ writingMode: 'vertical-rl', fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, letterSpacing: '0.1em' }}>NETWORK</span>
+    </button>
+  ) : (
+    <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+      <NetworkViewSwitcher />
+      <div style={{ padding: 'var(--spacing-x4) var(--spacing-x5)', flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-x2)' }}>
+          <div style={{ flex: 1, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)', border: '1px solid var(--border-secondary)' }}>
+            <div style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: 'var(--tertiary)', marginBottom: 'var(--spacing-x1)' }}>Facilities</div>
+            <div style={{ fontSize: 'var(--font-size-xl-rem)', fontWeight: 700, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
+              {locationFilter === 'consignees' && loadingConsignees ? '—' : locationFilter === 'places' && loadingPlaces ? '—' : filteredFacilities.length}
+            </div>
+          </div>
+          <div style={{ flex: 1, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)',
+            background: facilitiesAtRisk > 0 ? 'var(--critical-light)' : 'var(--bg-secondary)',
+            border: `1px solid ${facilitiesAtRisk > 0 ? 'var(--critical)' : 'var(--border-secondary)'}` }}>
+            <div style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: 'var(--tertiary)', marginBottom: 'var(--spacing-x1)' }}>At Risk</div>
+            <div style={{ fontSize: 'var(--font-size-xl-rem)', fontWeight: 700,
+              color: facilitiesAtRisk > 0 ? 'var(--critical)' : 'var(--primary)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
+              {facilitiesAtRisk}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style={{ flexShrink: 0, padding: 'var(--spacing-x4) var(--spacing-x5) var(--spacing-x5)' }}>
+        <NetworkFiltersPanel
+          locationFilter={locationFilter} onLocationFilterChange={setLocationFilter}
+          showAtRiskOnly={showAtRiskOnly} onAtRiskOnlyChange={setShowAtRiskOnly}
+          showDelayedOnly={showDelayedOnly} onDelayedOnlyChange={setShowDelayedOnly}
+        />
+        <div style={{ marginTop: 'var(--spacing-x3)' }}>
+          <BranchSearchDropdown branches={branchOptions} selectedId={selectedFacilityId} onSelect={setSelectedFacilityId} placeholder="Search facility…" />
+        </div>
+      </div>
+    </div>
+  )
 
   return (
-    <div style={{ height: '100%', minHeight: '500px', position: 'relative', overflow: 'hidden', backgroundColor: '#000000' }}>
+    <div style={{ height: '100%', minHeight: '500px' }}>
       <style>{`
         @keyframes exc-fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes exc-slide-left { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
@@ -735,416 +836,60 @@ export default function NetworkDashboard() {
         .exc-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
       `}</style>
 
-      {/* Fullscreen wrapper: only map + top bar + bottom bar; left/right panels stay outside */}
-      <div ref={containerRef} style={{ position: 'absolute', inset: 0 }}>
-      {networkViewMode === 'nodeGraph' && selectedFacility && (nodeGraphConsignees.length > 0 || inboundNodesForGraph.length > 0 || outboundNodesForGraph.length > 0) ? (
-        <NetworkNodeGraph
-          facilityName={selectedFacility.name}
-          facilityId={selectedFacility.id}
-          inboundNodes={inboundNodesForGraph}
-          outboundNodes={outboundNodesForGraph}
-          consignees={nodeGraphConsignees}
-          direction={journeyDirection}
-          onNodeClick={setSelectedConsigneeKey}
-          selectedConsigneeId={selectedConsigneeKey}
-        />
-      ) : (
-      <NetworkMap
-        facilities={
-          showServedConsignees && selectedFacilityId && selectedFacility
-            ? [selectedFacility]
-            : filteredFacilities
-        }
-        consignees={consigneesToShow}
-        arcs={arcsToShow}
-        showConsigneeLabels={showConsigneeLabels}
-        showLanePerformance={showLanePerformance}
-        showLiveTrips={showLiveTrips}
-        liveTrips={liveTripsToShow}
-        geofencePolygon={geofencePolygon}
-        viewState={viewState}
-        onViewStateChange={handleViewStateChange}
-        selectedFacilityId={selectedFacilityId}
-        selectedLaneId={selectedLaneId}
-        onFacilityClick={handleFacilityClick}
-        onLaneClick={handleLaneClick}
-        onArcClick={showServedConsignees && journeyArcs.length > 0 ? handleArcClick : undefined}
-        onResetView={handleResetView}
-        onClearSelection={handleClearSelection}
-        arcDirection={showServedConsignees && selectedFacilityId ? journeyDirection : null}
-        selectedConsigneeKey={selectedConsigneeKey}
-        tripJourneys={showViewTrips ? tripJourneys : []}
-      />
-      )}
-
-      {/* Globe intro: 5s spin → India → zoom → fade to map; then overlays slide in */}
-      <NetworkGlobeLoader visible={showGlobe} onComplete={() => { setViewState(DEFAULT_VIEW); setIntroComplete(true) }} />
-
-      {/* TOP CENTER — TigerSight AI summary bar */}
-      {introComplete && (
-        <div style={{
-          position: 'absolute',
-          top: 20,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: selectedFacility ? 'min(50%, 700px)' : 'min(80%, 1100px)',
-          zIndex: 12,
-          transition: 'width 0.35s ease',
-        }}>
-          <TigerSightPanel insight={tigerSightInsight} isLoading={loadingJourneyCount} />
-        </div>
-      )}
-
-      {/* Left panel — collapses to strip when a facility is selected; strip click expands again */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '20px',
-          left: '20px',
-          bottom: '20px',
-          width: isLeftPanelCollapsed ? '48px' : '380px',
-          zIndex: 10,
-          borderRadius: '14px',
-          background: 'rgba(8,8,12,0.75)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          border: '1px solid rgba(255,255,255,0.06)',
-          boxShadow: '0 12px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.02) inset',
-          overflow: 'hidden',
-          transform: introComplete ? 'translateX(0)' : 'translateX(-420px)',
-          opacity: introComplete ? 1 : 0,
-          transition: `transform ${INTRO_OVERLAY_SLIDE_MS}ms ease-out, opacity ${INTRO_OVERLAY_SLIDE_MS}ms ease-out, width 0.3s cubic-bezier(0.4, 0, 0.2, 1)`,
-          display: 'flex',
-          flexDirection: 'column',
+      <MapShell
+        leftPanelWidth="25%"
+        rightPanelWidth={420}
+        leftPanel={{
+          content: leftPanelContent,
+          collapsible: true,
+          collapsed: isLeftPanelCollapsed,
+          onCollapse: setIsLeftPanelCollapsed,
         }}
-      >
-        {isLeftPanelCollapsed ? (
-          <button
-            type="button"
-            onClick={() => setIsLeftPanelCollapsed(false)}
-            aria-label="Expand panel"
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              backgroundColor: 'transparent',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexDirection: 'column',
-              gap: '8px',
-              color: 'rgba(255,255,255,0.4)',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)' }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.4)' }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <polyline points="9,6 15,12 9,18" />
-            </svg>
-            <span style={{ writingMode: 'vertical-rl', fontSize: '10px', fontWeight: 600, letterSpacing: '0.1em' }}>
-              NETWORK
-            </span>
-          </button>
-        ) : (
-        <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
-          {/* Panel header */}
-          <div style={{
-            flexShrink: 0,
-            padding: '18px 20px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div>
-              <div style={{ fontSize: '10px', fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>
-                Network
-              </div>
-              <div style={{ fontSize: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.9)', letterSpacing: '-0.01em' }}>
-                Overview
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsLeftPanelCollapsed(true)}
-              aria-label="Collapse panel"
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '50%',
-                border: 'none',
-                background: 'rgba(255,255,255,0.04)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'rgba(255,255,255,0.4)',
-                transition: 'background 0.15s',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)' }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <polyline points="15,18 9,12 15,6" />
-              </svg>
-            </button>
-          </div>
-
-          <div style={{ height: '1px', background: 'rgba(255,255,255,0.05)', margin: '0 20px', flexShrink: 0 }} />
-
-          {/* Overview — compact metrics */}
-          <div style={{ padding: '16px 20px', flexShrink: 0 }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <div style={{
-                flex: 1,
-                padding: '14px',
-                borderRadius: '10px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.05)',
-              }}>
-                <div style={{ fontSize: '10px', fontWeight: 500, color: 'rgba(255,255,255,0.3)', marginBottom: '6px' }}>
-                  Facilities
-                </div>
-                <div style={{ fontSize: '24px', fontWeight: 700, color: 'rgba(255,255,255,0.9)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
-                  {locationFilter === 'consignees' && loadingConsignees ? '—' : locationFilter === 'places' && loadingPlaces ? '—' : filteredFacilities.length}
-                </div>
-                {locationFilter === 'branches' && loadingBranches && (
-                  <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.25)', marginTop: '4px' }}>Loading…</div>
-                )}
-                {locationFilter === 'places' && loadingPlaces && (
-                  <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.25)', marginTop: '4px' }}>Loading…</div>
-                )}
-                {locationFilter === 'consignees' && loadingConsignees && (
-                  <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.25)', marginTop: '4px' }}>Loading…</div>
-                )}
-              </div>
-              <div style={{
-                flex: 1,
-                padding: '14px',
-                borderRadius: '10px',
-                background: facilitiesAtRisk > 0 ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${facilitiesAtRisk > 0 ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.05)'}`,
-              }}>
-                <div style={{ fontSize: '10px', fontWeight: 500, color: 'rgba(255,255,255,0.3)', marginBottom: '6px' }}>
-                  At Risk
-                </div>
-                <div style={{
-                  fontSize: '24px',
-                  fontWeight: 700,
-                  color: facilitiesAtRisk > 0 ? '#EF4444' : 'rgba(255,255,255,0.9)',
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.1,
-                }}>
-                  {facilitiesAtRisk}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ height: '1px', background: 'rgba(255,255,255,0.05)', margin: '0 20px', flexShrink: 0 }} />
-
-          {/* Filters section */}
-          <div style={{ flexShrink: 0, padding: '16px 20px 20px' }}>
-            <NetworkFiltersPanel
-              locationFilter={locationFilter}
-              onLocationFilterChange={setLocationFilter}
-              showAtRiskOnly={showAtRiskOnly}
-              onAtRiskOnlyChange={setShowAtRiskOnly}
-              showDelayedOnly={showDelayedOnly}
-              onDelayedOnlyChange={setShowDelayedOnly}
-            />
-            <div style={{ marginTop: '12px' }}>
-              <BranchSearchDropdown branches={branchOptions} selectedId={selectedFacilityId} onSelect={setSelectedFacilityId} placeholder="Search facility…" />
-            </div>
-          </div>
-        </div>
-        )}
-      </div>
-
-      {/* BOTTOM — Actions panel (Direction + Served Consignees); visible when a facility is selected */}
-      {selectedFacilityId && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '56px',
-            left: '50%',
-            transform: introComplete ? 'translateX(-50%) translateY(0)' : 'translateX(-50%) translateY(60px)',
-            opacity: introComplete ? 1 : 0,
-            transition: `transform ${INTRO_OVERLAY_SLIDE_MS}ms ease-out, opacity ${INTRO_OVERLAY_SLIDE_MS}ms ease-out`,
-            zIndex: 11,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '8px 14px',
-            borderRadius: '14px',
-            background: 'rgba(8,8,12,0.75)',
-            backdropFilter: 'blur(24px)',
-            WebkitBackdropFilter: 'blur(24px)',
-            border: '1px solid rgba(255,255,255,0.06)',
-            boxShadow: '0 12px 48px rgba(0,0,0,0.5)',
-          }}
-        >
-          {/* View toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', padding: '2px', borderRadius: '10px', background: 'rgba(255,255,255,0.04)' }}>
-            {(['map', 'nodeGraph'] as const).map((mode) => {
-              const active = networkViewMode === mode
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setNetworkViewMode(mode)}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: active ? 'rgba(129,140,248,0.15)' : 'transparent',
-                    color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
-                    fontSize: '11px',
-                    fontWeight: active ? 600 : 400,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  {mode === 'nodeGraph' ? 'Orbital' : 'Map'}
-                </button>
-              )
-            })}
-          </div>
-
-          <div style={{ width: '1px', height: '18px', background: 'rgba(255,255,255,0.06)', margin: '0 4px' }} />
-
-          {/* Direction toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', padding: '2px', borderRadius: '10px', background: 'rgba(255,255,255,0.04)' }}>
-            {(['outbound', 'inbound'] as const).map((dir) => {
-              const active = journeyDirection === dir
-              return (
-                <button
-                  key={dir}
-                  type="button"
-                  onClick={() => setJourneyDirection(dir)}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: active ? 'rgba(129,140,248,0.15)' : 'transparent',
-                    color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
-                    fontSize: '11px',
-                    fontWeight: active ? 600 : 400,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {dir}
-                </button>
-              )
-            })}
-          </div>
-
-          <div style={{ width: '1px', height: '18px', background: 'rgba(255,255,255,0.06)', margin: '0 4px' }} />
-
-          {/* Served Consignees toggle */}
-          <button
-            type="button"
-            onClick={() => setShowServedConsignees((v) => !v)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 12px',
-              borderRadius: '8px',
-              border: 'none',
-              background: showServedConsignees ? 'rgba(129,140,248,0.15)' : 'transparent',
-              color: showServedConsignees ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
-              fontSize: '11px',
-              fontWeight: showServedConsignees ? 600 : 400,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-            }}
-          >
-            <span style={{
-              width: '12px',
-              height: '12px',
-              borderRadius: '3px',
-              border: `1.5px solid ${showServedConsignees ? '#818CF8' : 'rgba(255,255,255,0.15)'}`,
-              background: showServedConsignees ? '#6366F1' : 'transparent',
-              transition: 'all 0.15s',
-              flexShrink: 0,
-            }} />
-            Consignees
-          </button>
-
-          <div style={{ width: '1px', height: '18px', background: 'rgba(255,255,255,0.06)', margin: '0 4px' }} />
-
-          {/* View trips toggle */}
-          <button
-            type="button"
-            onClick={() => setShowViewTrips((v) => !v)}
-            disabled={loadingTripJourneys}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 12px',
-              borderRadius: '8px',
-              border: 'none',
-              background: showViewTrips ? 'rgba(129,140,248,0.15)' : 'transparent',
-              color: showViewTrips ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
-              fontSize: '11px',
-              fontWeight: showViewTrips ? 600 : 400,
-              cursor: loadingTripJourneys ? 'wait' : 'pointer',
-              transition: 'all 0.15s',
-              opacity: loadingTripJourneys ? 0.6 : 1,
-            }}
-          >
-            <span style={{
-              width: '12px',
-              height: '12px',
-              borderRadius: '3px',
-              border: `1.5px solid ${showViewTrips ? '#818CF8' : 'rgba(255,255,255,0.15)'}`,
-              background: showViewTrips ? '#6366F1' : 'transparent',
-              transition: 'all 0.15s',
-              flexShrink: 0,
-            }} />
-            {loadingTripJourneys ? 'Loading…' : 'Trips'}
-            {showViewTrips && tripJourneys.length > 0 && (
-              <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)' }}>({tripJourneys.length})</span>
+        mapContent={(
+          <div ref={containerRef} style={{ position: 'relative', overflow: 'hidden', width: '100%', height: '100%' }}>
+            {networkViewMode === 'nodeGraph' && selectedFacility && (nodeGraphConsignees.length > 0 || inboundNodesForGraph.length > 0 || outboundNodesForGraph.length > 0) ? (
+              <NetworkNodeGraph
+                facilityName={selectedFacility.name}
+                facilityId={selectedFacility.id}
+                inboundNodes={inboundNodesForGraph}
+                outboundNodes={outboundNodesForGraph}
+                consignees={nodeGraphConsignees}
+                direction={journeyDirection}
+                onNodeClick={setSelectedConsigneeKey}
+                selectedConsigneeId={selectedConsigneeKey}
+              />
+            ) : (
+              <NetworkMap
+                facilities={
+                  showServedConsignees && selectedFacilityId && selectedFacility
+                    ? [selectedFacility]
+                    : filteredFacilities
+                }
+                consignees={consigneesToShow}
+                arcs={arcsToShow}
+                showConsigneeLabels={showConsigneeLabels}
+                showLanePerformance={showLanePerformance}
+                showLiveTrips={showLiveTrips}
+                liveTrips={liveTripsToShow}
+                geofencePolygon={geofencePolygon}
+                viewState={viewState}
+                onViewStateChange={handleViewStateChange}
+                selectedFacilityId={selectedFacilityId}
+                selectedLaneId={selectedLaneId}
+                onFacilityClick={handleFacilityClick}
+                onLaneClick={handleLaneClick}
+                onArcClick={showServedConsignees && journeyArcs.length > 0 ? handleArcClick : undefined}
+                onResetView={handleResetView}
+                onClearSelection={handleClearSelection}
+                arcDirection={showServedConsignees && selectedFacilityId ? journeyDirection : null}
+                selectedConsigneeKey={selectedConsigneeKey}
+                tripJourneys={showViewTrips ? tripJourneys : []}
+              />
             )}
-          </button>
-        </div>
-      )}
-
-      {/* RIGHT — Insight panel (facility overlay; inside fullscreen so it stays visible) */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '20px',
-          right: '20px',
-          bottom: '20px',
-          width: '420px',
-          zIndex: 10,
-          borderRadius: '14px',
-          background: 'rgba(8,8,12,0.75)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          border: '1px solid rgba(255,255,255,0.06)',
-          boxShadow: '0 12px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.02) inset',
-          overflow: 'hidden',
-          opacity: selectedFacility ? 1 : 0,
-          pointerEvents: selectedFacility && !isDetailsPanelClosing ? 'auto' : 'none',
-          transform: !introComplete
-            ? 'translateX(calc(100% + 24px))'
-            : isDetailsPanelClosing
-              ? 'translateX(calc(100% + 24px))'
-              : 'translateX(0)',
-          transition: introComplete
-            ? 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease'
-            : `transform ${INTRO_OVERLAY_SLIDE_MS}ms ease-out`,
-          animation: selectedFacility && !isDetailsPanelClosing && introComplete ? 'exc-slide-right 0.4s ease-out' : 'none',
-        }}
-      >
-        {selectedFacility ? (
+            <NetworkGlobeLoader visible={showGlobe} onComplete={() => { setViewState(DEFAULT_VIEW); setIntroComplete(true) }} />
+          </div>
+        )}
+        rightPanel={selectedFacility ? (
           <NetworkInsightPanel
             selectedFacility={selectedFacility}
             consignees={consigneesToShow.length > 0 ? consigneesToShow : facilityConsignees}
@@ -1165,10 +910,99 @@ export default function NetworkDashboard() {
             onClose={handleCloseDetailsPanel}
           />
         ) : null}
-      </div>
-
-      </div>
-      {/* End fullscreen wrapper — map + top bar + bottom bar + right panel */}
+        floatingOverlays={(
+          <>
+            {introComplete && (
+              <div style={{
+                position: 'absolute',
+                top: 20,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                width: selectedFacility ? 'min(50%, 700px)' : 'min(80%, 1100px)',
+                zIndex: 12,
+                transition: 'width 0.35s ease',
+              }}>
+                <TigerSightPanel insight={tigerSightInsight} isLoading={loadingJourneyCount} />
+              </div>
+            )}
+            {selectedFacilityId && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: '56px',
+                  left: '50%',
+                  transform: introComplete ? 'translateX(-50%) translateY(0)' : 'translateX(-50%) translateY(60px)',
+                  opacity: introComplete ? 1 : 0,
+                  transition: `transform ${INTRO_OVERLAY_SLIDE_MS}ms ease-out, opacity ${INTRO_OVERLAY_SLIDE_MS}ms ease-out`,
+                  zIndex: 11,
+                  ...MAP_FLOATER_BAR_STYLE,
+                }}
+              >
+                <div style={MAP_FLOATER_GROUP_STYLE}>
+                  {(['map', 'nodeGraph'] as const).map((mode) => {
+                    const active = networkViewMode === mode
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setNetworkViewMode(mode)}
+                        style={mapFloaterPillStyle(active)}
+                      >
+                        {mode === 'nodeGraph' ? 'Orbital' : 'Map'}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div style={MAP_FLOATER_DIVIDER_STYLE} />
+                <div style={MAP_FLOATER_GROUP_STYLE}>
+                  {(['outbound', 'inbound'] as const).map((dir) => {
+                    const active = journeyDirection === dir
+                    return (
+                      <button
+                        key={dir}
+                        type="button"
+                        onClick={() => setJourneyDirection(dir)}
+                        style={{ ...mapFloaterPillStyle(active), textTransform: 'capitalize' }}
+                      >
+                        {dir}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div style={MAP_FLOATER_DIVIDER_STYLE} />
+                <button
+                  type="button"
+                  onClick={() => setShowServedConsignees((v) => !v)}
+                  style={{ ...mapFloaterPillStyle(showServedConsignees), display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <span style={mapFloaterCheckboxStyle(showServedConsignees)} />
+                  Consignees
+                </button>
+                <div style={MAP_FLOATER_DIVIDER_STYLE} />
+                <button
+                  type="button"
+                  onClick={() => setShowViewTrips((v) => !v)}
+                  disabled={loadingTripJourneys}
+                  style={{
+                    ...mapFloaterPillStyle(showViewTrips),
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    cursor: loadingTripJourneys ? 'wait' : 'pointer',
+                    opacity: loadingTripJourneys ? 0.6 : 1,
+                  }}
+                >
+                  <span style={mapFloaterCheckboxStyle(showViewTrips)} />
+                  {loadingTripJourneys ? 'Loading…' : 'Trips'}
+                  {showViewTrips && tripJourneys.length > 0 && (
+                    <span style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>({tripJourneys.length})</span>
+                  )}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      />
 
       <LaneDetailSheet lane={selectedLane} isOpen={laneDetailOpen} onClose={() => { setLaneDetailOpen(false); setSelectedLaneId(null) }} />
     </div>

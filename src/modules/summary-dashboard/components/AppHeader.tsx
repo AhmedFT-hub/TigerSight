@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import {
   AppHeader as FTAppHeader,
+  Logo,
   useFTTheme,
 } from 'ft-design-system'
 import type { LogoName } from 'ft-design-system'
@@ -9,9 +10,12 @@ import { useNavigate } from 'react-router-dom'
 import { getCompanyInfo } from '../data/companyApiService'
 import { useCompanyHierarchy } from '../hooks/useRealApiData'
 
+export const SUMMARY_APP_HEADER_HEIGHT = 72
+
 /** Resolve company name to a known ft-ds LogoName (matching Landing Page logic) */
 function resolveCompanyLogo(companyName: string): LogoName | null {
   const n = companyName.trim().toLowerCase()
+  if (n.includes('freight tiger') || n.includes('freighttiger')) return 'ft'
   if (n.includes('tata motors') || n.includes('tatamotors')) return 'tata-motors'
   if (n.includes('shadow')) return 'shadowfax'
   if (n.includes('jsw')) return 'jsw-one'
@@ -37,6 +41,7 @@ export default function AppHeader() {
   const isDark = ftTheme.isDark
   const isNight = ftTheme.isNight
   const setTheme = ftTheme.setTheme
+  const defaultFtLogo: LogoName = isDark || isNight ? 'ft-white' : 'ft'
 
   // Cycle: light → dark → night → light
   const handleThemeToggle = useCallback(() => {
@@ -114,45 +119,102 @@ export default function AppHeader() {
   }, [isAuthenticated, user, userName, userRole, branchName])
 
   const headerCompany = useMemo(() => {
-    if (!companyDisplayName) return undefined
+    const resolvedLogo =
+      companyLogoName === 'ft'
+        ? defaultFtLogo
+        : companyLogoName || defaultFtLogo
+
     return {
-      name: (companyLogoName || 'ft-white') as LogoName,
-      displayName: companyDisplayName,
+      name: resolvedLogo as LogoName,
+      displayName: companyDisplayName || 'Freight Tiger',
     }
-  }, [companyDisplayName, companyLogoName])
+  }, [companyDisplayName, companyLogoName, defaultFtLogo])
 
   return (
-    <FTAppHeader
-      size="xl"
-      device="Desktop"
-      glass={false}
-      className="w-full max-w-none"
-      user={headerUser}
-      userCompany={headerCompany}
-      showThemeIcon
-      themeIcon={currentTheme === 'light' ? (
-        /* Moon icon — click to go dark */
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-        </svg>
-      ) : currentTheme === 'dark' ? (
-        /* Stars icon — click to go night */
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z" />
-          <path d="M18 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" />
-        </svg>
-      ) : (
-        /* Sun icon — click to go light */
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-        </svg>
-      )}
-      onThemeIconClick={handleThemeToggle}
-      onUserMenuItemClick={(item) => {
-        if (item === 'logout') {
-          handleLogout()
-        }
+    <div
+      style={{
+        backgroundColor: 'var(--bg-secondary)',
+        borderBottom: '1px solid var(--border-primary)',
       }}
-    />
+    >
+      <FTAppHeader
+        key={`${currentTheme}-${headerCompany.name}`}
+        size="xl"
+        device="Desktop"
+        glass={false}
+        className="w-full max-w-none summary-app-header"
+        leftAddon={() => (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--spacing-x5)',
+            }}
+          >
+            <div
+              style={{
+                background: 'var(--bg-secondary)',
+                borderRadius: '9999px',
+                padding: 'var(--spacing-x4)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '3.375rem',
+                height: '3.375rem',
+                flexShrink: 0,
+              }}
+            >
+              <svg
+                className="shrink-0"
+                width="24"
+                height="24"
+                viewBox="0 0 21 21"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                style={{ width: 'var(--spacing-x6)', height: 'var(--spacing-x6)' }}
+              >
+                <path
+                  d="M3 3h6v6H3zM12 3h6v6h-6zM12 12h6v6h-6zM3 12h6v6H3z"
+                  stroke="var(--primary)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+
+            <div style={{ height: '1.75rem', width: '11.89rem', display: 'flex', alignItems: 'center' }}>
+              <Logo name={defaultFtLogo} width={191} height={28} />
+            </div>
+          </div>
+        )}
+        user={headerUser}
+        userCompany={headerCompany}
+        showThemeIcon
+        themeIcon={currentTheme === 'light' ? (
+          /* Moon icon — click to go dark */
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+        ) : currentTheme === 'dark' ? (
+          /* Stars icon — click to go night */
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z" />
+            <path d="M18 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" />
+          </svg>
+        ) : (
+          /* Sun icon — click to go light */
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        )}
+        onThemeIconClick={handleThemeToggle}
+        onUserMenuItemClick={(item) => {
+          if (item === 'logout') {
+            handleLogout()
+          }
+        }}
+      />
+    </div>
   )
 }

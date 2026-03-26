@@ -208,6 +208,16 @@ body {
 
 /* ft-ds handles dark/night bg-*, border-* token values via its .dark/.night selectors */
 
+/* Summary AppHeader: hide FT DS's built-in hardcoded left brand logo.
+   The wrapper injects a theme-aware logo via leftAddon so dark/night can use `ft-white`. */
+.summary-app-header > div:first-child > div:nth-child(2) {
+  display: none;
+}
+
+.summary-app-header {
+  background-color: var(--bg-secondary) !important;
+}
+
 /* Component-specific overrides for FT Design System integration */
 .search-input-wrapper {
   width: 100% !important;

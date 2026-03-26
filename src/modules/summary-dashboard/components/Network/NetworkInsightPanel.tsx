@@ -68,28 +68,28 @@ const FACILITY_TYPE_LABEL: Record<string, string> = {
 }
 
 const HEALTH_COLOR: Record<string, string> = {
-  green: '#22C55E',
-  yellow: '#EAB308',
-  red: '#EF4444',
-  critical: '#DC2626',
+  green: 'var(--color-positive)',
+  yellow: 'var(--warning)',
+  red: 'var(--critical)',
+  critical: 'var(--critical)',
 }
 
 /* ── Design tokens ── */
 const T = {
-  bg: '#000000',
-  card: 'rgba(255,255,255,0.03)',
-  cardBorder: 'rgba(255,255,255,0.06)',
-  cardHover: 'rgba(255,255,255,0.05)',
-  text: 'rgba(255,255,255,0.92)',
-  textMd: 'rgba(255,255,255,0.6)',
-  textDim: 'rgba(255,255,255,0.35)',
-  accent: '#818CF8',
-  accentDim: 'rgba(129,140,248,0.15)',
-  critical: '#EF4444',
-  criticalDim: 'rgba(239,68,68,0.12)',
-  success: '#22C55E',
-  warn: '#F97316',
-  divider: 'rgba(255,255,255,0.05)',
+  bg: 'var(--bg-primary)',
+  card: 'var(--bg-secondary)',
+  cardBorder: 'var(--border-primary)',
+  cardHover: 'var(--bg-secondary)',
+  text: 'var(--primary)',
+  textMd: 'var(--secondary)',
+  textDim: 'var(--tertiary)',
+  accent: 'var(--primary)',
+  accentDim: 'var(--bg-secondary)',
+  critical: 'var(--critical)',
+  criticalDim: 'var(--critical-light)',
+  success: 'var(--color-positive)',
+  warn: 'var(--warning)',
+  divider: 'var(--border-primary)',
   r: '10px',
   rSm: '6px',
 } as const
@@ -143,7 +143,7 @@ function StatPill({ label, value, color, large }: { label: string; value: string
 function MiniBar({ value, max, color }: { value: number; max: number; color: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
   return (
-    <div style={{ width: '100%', height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+    <div style={{ width: '100%', height: 3, borderRadius: 2, background: 'var(--border-secondary)', overflow: 'hidden' }}>
       <div style={{
         width: `${pct}%`,
         height: '100%',
@@ -191,8 +191,8 @@ function ConsigneeOverviewView({
       <div style={{
         padding: '14px 16px',
         borderRadius: T.r,
-        background: 'linear-gradient(135deg, rgba(129,140,248,0.08), rgba(20,184,166,0.06))',
-        border: `1px solid rgba(129,140,248,0.12)`,
+        background: 'linear-gradient(135deg, var(--bg-secondary), var(--bg-primary))',
+        border: `1px solid ${T.cardBorder}`,
         marginBottom: 16,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
@@ -415,8 +415,8 @@ function RouteDetailView({
       <div style={{
         padding: '14px 16px',
         borderRadius: T.r,
-        background: 'linear-gradient(135deg, rgba(129,140,248,0.08), rgba(20,184,166,0.06))',
-        border: `1px solid rgba(129,140,248,0.12)`,
+        background: 'linear-gradient(135deg, var(--bg-secondary), var(--bg-primary))',
+        border: `1px solid ${T.cardBorder}`,
         marginBottom: 16,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
@@ -458,7 +458,7 @@ function RouteDetailView({
           <span style={{
             fontSize: 11,
             fontWeight: 700,
-            color: routeStats.onTimePct >= 80 ? T.success : routeStats.onTimePct >= 50 ? '#EAB308' : T.critical,
+            color: routeStats.onTimePct >= 80 ? T.success : routeStats.onTimePct >= 50 ? T.warn : T.critical,
           }}>
             {routeStats.onTimePct}%
           </span>
@@ -524,7 +524,7 @@ function RouteDetailView({
           padding: '10px 12px',
           borderRadius: T.rSm,
           background: T.criticalDim,
-          border: '1px solid rgba(239,68,68,0.15)',
+          border: `1px solid ${T.cardBorder}`,
           marginBottom: 16,
           display: 'flex',
           alignItems: 'center',
@@ -558,7 +558,7 @@ function RouteDetailView({
               fontWeight: 600,
               padding: '4px 10px',
               borderRadius: 20,
-              border: `1px solid ${listFilter === f ? 'rgba(129,140,248,0.3)' : T.cardBorder}`,
+              border: `1px solid ${listFilter === f ? T.cardBorder : T.cardBorder}`,
               background: listFilter === f ? T.accentDim : 'transparent',
               color: listFilter === f ? T.accent : T.textDim,
               cursor: 'pointer',
@@ -577,7 +577,7 @@ function RouteDetailView({
             fontSize: 10,
             padding: '3px 8px',
             borderRadius: T.rSm,
-            background: 'rgba(255,255,255,0.03)',
+            background: T.card,
             border: `1px solid ${T.cardBorder}`,
             color: T.textMd,
             cursor: 'pointer',
@@ -650,7 +650,7 @@ function RouteDetailView({
                         fontWeight: 500,
                         padding: '1px 6px',
                         borderRadius: 20,
-                        background: 'rgba(255,255,255,0.04)',
+                        background: T.card,
                         color: T.textDim,
                         flexShrink: 0,
                       }}>
@@ -825,7 +825,7 @@ export default function NetworkInsightPanel({
               height: 8,
               borderRadius: '50%',
               background: healthColor,
-              boxShadow: `0 0 8px ${healthColor}50`,
+              boxShadow: 'none',
               flexShrink: 0,
             }} />
             {/* Type + status */}
@@ -837,9 +837,9 @@ export default function NetworkInsightPanel({
               fontWeight: 600,
               padding: '2px 8px',
               borderRadius: 20,
-              background: status === 'active' ? 'rgba(34,197,94,0.1)' : 'rgba(255,255,255,0.04)',
+              background: 'var(--bg-secondary)',
               color: status === 'active' ? T.success : T.textDim,
-              border: `1px solid ${status === 'active' ? 'rgba(34,197,94,0.2)' : 'rgba(255,255,255,0.06)'}`,
+              border: `1px solid ${status === 'active' ? T.success : T.cardBorder}`,
             }}>
               {status === 'active' ? 'Active' : 'Inactive'}
             </span>
@@ -854,7 +854,7 @@ export default function NetworkInsightPanel({
                 height: 28,
                 borderRadius: '50%',
                 border: 'none',
-                background: 'rgba(255,255,255,0.04)',
+                background: 'var(--bg-secondary)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -863,8 +863,8 @@ export default function NetworkInsightPanel({
                 transition: 'background 0.15s',
                 flexShrink: 0,
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-primary)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--bg-secondary)' }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <line x1="18" y1="6" x2="6" y2="18" />
@@ -963,21 +963,21 @@ export default function NetworkInsightPanel({
                   <span style={{
                     fontSize: 11,
                     fontWeight: 700,
-                    color: networkHealthScore >= 80 ? T.success : networkHealthScore >= 50 ? '#EAB308' : T.critical,
+                    color: networkHealthScore >= 80 ? T.success : networkHealthScore >= 50 ? T.warn : T.critical,
                   }}>
                     {networkHealthScore}%
                   </span>
                 </div>
-                <div style={{ width: '100%', height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: 4, borderRadius: 2, background: 'var(--border-secondary)', overflow: 'hidden' }}>
                   <div style={{
                     width: `${networkHealthScore}%`,
                     height: '100%',
                     borderRadius: 2,
                     background: networkHealthScore >= 80
-                      ? 'linear-gradient(90deg, #22C55E, #4ADE80)'
+                      ? T.success
                       : networkHealthScore >= 50
-                      ? 'linear-gradient(90deg, #EAB308, #FACC15)'
-                      : 'linear-gradient(90deg, #EF4444, #F87171)',
+                      ? T.warn
+                      : T.critical,
                     transition: 'width 0.6s ease',
                   }} />
                 </div>
@@ -1001,7 +1001,7 @@ export default function NetworkInsightPanel({
                     <div style={{
                       width: 20,
                       height: 20,
-                      border: '2px solid rgba(255,255,255,0.08)',
+                      border: `2px solid ${T.cardBorder}`,
                       borderTop: `2px solid ${T.accent}`,
                       borderRadius: '50%',
                       animation: 'orbital-spin 0.8s linear infinite',
@@ -1063,7 +1063,7 @@ export default function NetworkInsightPanel({
                                 fontWeight: 600,
                                 padding: '3px 10px',
                                 borderRadius: 20,
-                                background: 'rgba(239,68,68,0.1)',
+                                background: T.criticalDim,
                                 color: T.critical,
                                 border: '1px solid rgba(239,68,68,0.2)',
                               }}>
@@ -1204,7 +1204,7 @@ export default function NetworkInsightPanel({
                       fontSize: 10,
                       padding: '3px 8px',
                       borderRadius: T.rSm,
-                      background: 'rgba(255,255,255,0.03)',
+                      background: T.card,
                       border: `1px solid ${T.cardBorder}`,
                       color: T.textMd,
                       cursor: 'pointer',
@@ -1280,7 +1280,7 @@ export default function NetworkInsightPanel({
                                   fontWeight: 500,
                                   padding: '1px 6px',
                                   borderRadius: 20,
-                                  background: 'rgba(255,255,255,0.04)',
+                                  background: T.card,
                                   color: T.textDim,
                                   flexShrink: 0,
                                 }}>

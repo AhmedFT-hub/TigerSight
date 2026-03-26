@@ -27,7 +27,12 @@ const C = {
 const FONT_D = "'Syne', 'Inter', sans-serif"
 const FONT_M = "'JetBrains Mono', 'Geist Mono', 'SF Mono', monospace"
 const FONT_B = "'Inter', -apple-system, sans-serif"
-const GLASS = { background: 'rgba(2,4,8,0.65)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', border: `1px solid rgba(255,255,255,0.08)` } as const
+const GLASS = {
+  background: 'rgba(2,4,8,0.65)',
+  backdropFilter: 'blur(20px)',
+  WebkitBackdropFilter: 'blur(20px)',
+  border: `1px solid rgba(255,255,255,0.08)`,
+} as const
 
 const INITIAL_VIEW = { longitude: 79.0, latitude: 21.0, zoom: 4.5, pitch: 0, bearing: 0 }
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'

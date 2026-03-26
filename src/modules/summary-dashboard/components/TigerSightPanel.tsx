@@ -12,7 +12,7 @@ interface TigerSightPanelProps {
 
 function SparklesIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FE8E11" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
       <path d="M20 3v4" />
       <path d="M22 5h-4" />
@@ -41,7 +41,7 @@ function ChevronDown({ expanded }: { expanded: boolean }) {
       height="16"
       viewBox="0 0 24 24"
       fill="none"
-      stroke="rgba(255,255,255,0.4)"
+      stroke="var(--secondary)"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -80,7 +80,7 @@ export default function TigerSightPanel({
         border: '1px solid var(--border-primary)',
         padding: compact ? '12px 16px' : '16px 20px',
         marginBottom: compact ? 8 : 12,
-        boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
+        boxShadow: 'var(--shadow-md)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <SparklesIcon />
@@ -117,7 +117,7 @@ export default function TigerSightPanel({
           borderRadius: 16,
           background: COLLAPSED_BG,
           border: '1px solid var(--border-primary)',
-          boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
+          boxShadow: 'var(--shadow-md)',
           cursor: 'pointer',
           textAlign: 'left',
           marginBottom: compact ? 8 : 12,
@@ -133,7 +133,7 @@ export default function TigerSightPanel({
           flex: 1,
           fontSize: compact ? 13 : 14,
           fontWeight: 600,
-          color: '#FE8E11',
+          color: 'var(--warning)',
           lineHeight: 1.4,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -146,7 +146,7 @@ export default function TigerSightPanel({
         <span style={{
           fontSize: 12,
           fontWeight: 500,
-          color: 'rgba(255,255,255,0.4)',
+          color: 'var(--secondary)',
           whiteSpace: 'nowrap',
           flexShrink: 0,
         }}>
@@ -167,7 +167,7 @@ export default function TigerSightPanel({
     <div style={{
       borderRadius: 16,
       border: '1px solid var(--border-primary)',
-      boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
+      boxShadow: 'var(--shadow-md)',
       overflow: 'hidden',
       marginBottom: compact ? 8 : 12,
       position: 'relative',
@@ -220,7 +220,7 @@ export default function TigerSightPanel({
           <div style={{
             fontSize: compact ? 14 : 16,
             fontWeight: 500,
-            color: '#F4A854',
+            color: 'color-mix(in srgb, var(--warning) 72%, white)',
             marginBottom: 8,
           }}>
             Summary
@@ -228,7 +228,7 @@ export default function TigerSightPanel({
           <p style={{
             fontSize: compact ? 13 : 15,
             fontWeight: 400,
-            color: 'rgba(255,255,255,0.85)',
+            color: 'var(--primary)',
             lineHeight: 1.4,
             margin: '0 0 16px 0',
           }}>
@@ -239,7 +239,7 @@ export default function TigerSightPanel({
         {/* Divider */}
         <div style={{
           height: 1,
-          background: 'rgba(255,255,255,0.08)',
+          background: 'var(--border-primary)',
           margin: compact ? '0 16px' : '0 24px',
         }} />
 
@@ -249,7 +249,7 @@ export default function TigerSightPanel({
             <div style={{
               fontSize: compact ? 14 : 16,
               fontWeight: 500,
-              color: '#F4A854',
+              color: 'color-mix(in srgb, var(--warning) 72%, white)',
               marginBottom: 12,
             }}>
               Recommendation
@@ -262,7 +262,7 @@ export default function TigerSightPanel({
                   <div style={{
                     fontSize: compact ? 13 : 15,
                     fontWeight: 500,
-                    color: '#F4A854',
+                    color: 'color-mix(in srgb, var(--warning) 72%, white)',
                     marginBottom: 6,
                   }}>
                     {group.emoji} {group.category}
@@ -279,7 +279,7 @@ export default function TigerSightPanel({
                   }}>
                     <li style={{
                       fontSize: compact ? 12 : 15,
-                      color: 'rgba(255,255,255,0.85)',
+                      color: 'var(--primary)',
                       lineHeight: 1.4,
                     }}>
                       <span style={{ fontWeight: 500 }}>Observation:</span>
@@ -288,7 +288,7 @@ export default function TigerSightPanel({
                     </li>
                     <li style={{
                       fontSize: compact ? 12 : 15,
-                      color: 'rgba(255,255,255,0.85)',
+                      color: 'var(--primary)',
                       lineHeight: 1.4,
                     }}>
                       <span style={{ fontWeight: 500 }}>Recommendation:</span>
@@ -310,7 +310,7 @@ export default function TigerSightPanel({
                 <div style={{
                   fontSize: compact ? 14 : 16,
                   fontWeight: 500,
-                  color: '#F4A854',
+                  color: 'color-mix(in srgb, var(--warning) 72%, white)',
                   marginBottom: 8,
                 }}>
                   Observations
@@ -326,7 +326,7 @@ export default function TigerSightPanel({
                   {insight.observations.map((obs, i) => (
                     <li key={i} style={{
                       fontSize: compact ? 12 : 15,
-                      color: 'rgba(255,255,255,0.85)',
+                      color: 'var(--primary)',
                       lineHeight: 1.4,
                       fontWeight: 400,
                     }}>
@@ -341,7 +341,7 @@ export default function TigerSightPanel({
                 <div style={{
                   fontSize: compact ? 14 : 16,
                   fontWeight: 500,
-                  color: '#F4A854',
+                  color: 'color-mix(in srgb, var(--warning) 72%, white)',
                   marginBottom: 8,
                 }}>
                   Recommendations
@@ -357,7 +357,7 @@ export default function TigerSightPanel({
                   {insight.recommendations.map((rec, i) => (
                     <li key={i} style={{
                       fontSize: compact ? 12 : 15,
-                      color: 'rgba(255,255,255,0.85)',
+                      color: 'var(--primary)',
                       lineHeight: 1.4,
                       fontWeight: 400,
                     }}>

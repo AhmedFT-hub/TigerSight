@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
-import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
+import { buildFtMapLibreStyle } from '../../utils/ftMapLibreStyle'
+import { resolveFtMapTheme } from '../../utils/mapTheme'
 import DeckGL from '@deck.gl/react'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -14,27 +14,6 @@ interface WarRoomNetworkMapProps {
   isLoading: boolean
 }
 
-const buildMapStyle = (tiles: string[]) => ({
-  version: 8 as const,
-  sources: {
-    'raster-tiles': {
-      type: 'raster' as const,
-      tiles,
-      tileSize: 256,
-      attribution: '',
-    },
-  },
-  layers: [
-    {
-      id: 'base-tiles',
-      type: 'raster' as const,
-      source: 'raster-tiles',
-      minzoom: 0,
-      maxzoom: 22,
-    },
-  ],
-})
-
 export default function WarRoomNetworkMap({
   viewState,
   layers,
@@ -42,7 +21,7 @@ export default function WarRoomNetworkMap({
 }: WarRoomNetworkMapProps) {
   const { isDark, isNight } = useFTTheme()
   const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
-  const mapStyle = useMemo(() => buildMapStyle(getCartoTileUrlsForTheme(mapTheme)), [mapTheme])
+  const mapStyle = useMemo(() => buildFtMapLibreStyle(mapTheme, false), [mapTheme])
 
   const [webglReady, setWebglReady] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -112,8 +91,6 @@ export default function WarRoomNetworkMap({
           attributionControl={false}
         />
       </DeckGL>
-
-      <MapBasemapVeil theme={mapTheme} />
 
       {/* Subtle edge vignette */}
       <div style={{

@@ -2,14 +2,21 @@
 export const C = {
   bg: 'var(--bg-primary)',
   surface: 'var(--bg-secondary)',
-  accent: '#FE8E11',
-  accentLight: '#F4A854',
-  success: '#00FF88',
-  danger: '#FF3366',
-  warning: '#FFB800',
-  text: 'var(--text-primary)',
-  muted: 'var(--text-secondary)',
+  surfaceElevated: 'color-mix(in srgb, var(--bg-secondary) 84%, var(--bg-primary))',
+  accent: 'var(--warning)',
+  accentLight: 'color-mix(in srgb, var(--warning) 72%, white)',
+  accentDim: 'color-mix(in srgb, var(--warning) 12%, transparent)',
+  success: 'var(--color-positive)',
+  successDim: 'color-mix(in srgb, var(--color-positive) 10%, transparent)',
+  danger: 'var(--critical)',
+  dangerDim: 'color-mix(in srgb, var(--critical) 12%, transparent)',
+  warning: 'var(--warning)',
+  warningDim: 'color-mix(in srgb, var(--warning) 12%, transparent)',
+  text: 'var(--primary)',
+  muted: 'var(--secondary)',
+  tertiary: 'var(--tertiary)',
   border: 'var(--border-primary)',
+  borderSubtle: 'color-mix(in srgb, var(--border-primary) 72%, transparent)',
 } as const
 
 export const FONT_D = "'Syne', 'Inter', sans-serif"

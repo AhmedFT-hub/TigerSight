@@ -15,9 +15,11 @@ import type { DelayBucketConfig } from './ExceptionCommandConsole'
 import type { LiveVehicleLocation } from '../../data/liveVehicleService'
 import { fetchBranchChildren } from '../../data/branchApiService'
 import { transitStatusChartRgb } from './transitStatusColors'
+import { ALERT_COLORS, HEATMAP_RANGES, ROUTE_COLORS, TRUCK_COLORS } from '../../../../map/constants/ftDsColors'
 import MetricCard from './shared/MetricCard'
 import DoughnutLegendChart from './shared/DoughnutLegendChart'
 import SliceDimensionTabs from './shared/SliceDimensionTabs'
+import { type ExceptionDelayMode, EXCEPTION_DELAY_MODE_LABELS } from './delayMode'
 ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, ChartTooltip)
 
 export type LeftPanelView = 'exceptions' | 'vehicles'
@@ -41,10 +43,12 @@ interface ExceptionSummaryPanelProps {
   isLoading: boolean
   activeSeverityFilter: Severity | null
   activeCategoryFilter: ExceptionCategory | null
+  activeDelayMode: ExceptionDelayMode
   activeDelayBucket?: string | null
   activeStatusTab?: string
   onSeverityFilter: (severity: Severity | null) => void
   onCategoryFilter: (category: ExceptionCategory | null) => void
+  onDelayModeChange: (mode: ExceptionDelayMode) => void
   onDelayBucketFilter?: (bucket: string | null) => void
   /** Customizable delay bucket configuration */
   delayBucketConfig?: DelayBucketConfig[]
@@ -101,32 +105,30 @@ const SLICE_DIMENSION: Record<SliceTab, 'branch' | 'transporter' | 'route' | 'co
   Consignees: 'consignee',
 }
 
-/** FT DS chart palette (see `index @theme` / `--color-chart-*`) — resolved at runtime for Chart.js canvas. */
-const FT_CHART_TOKENS = [
-  '--color-chart-1',
-  '--color-chart-2',
-  '--color-chart-3',
-  '--color-chart-4',
-  '--color-chart-5',
-] as const
-
 function resolveTokenColor(varName: string, fallback: string): string {
   if (typeof document === 'undefined') return fallback
   const value = getComputedStyle(document.documentElement).getPropertyValue(varName).trim()
   return value || fallback
 }
 
-const CATEGORY_CHART_TOKENS: Record<ExceptionCategory, string> = {
-  long_stoppages: FT_CHART_TOKENS[0],
-  reporting_delays: FT_CHART_TOKENS[1],
-  route_deviations: FT_CHART_TOKENS[2],
-  diversions: FT_CHART_TOKENS[3],
-  detention: FT_CHART_TOKENS[4],
+function rgb(color: readonly [number, number, number] | readonly [number, number, number, number]): string {
+  return `rgb(${color[0]}, ${color[1]}, ${color[2]})`
+}
+
+function rgba(color: readonly [number, number, number] | readonly [number, number, number, number], alpha: number): string {
+  return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${alpha})`
+}
+
+const CATEGORY_CHART_COLORS: Record<ExceptionCategory, string> = {
+  long_stoppages: rgb(ALERT_COLORS.ICON),
+  reporting_delays: rgb(ALERT_COLORS.ICON),
+  route_deviations: rgb(ROUTE_COLORS.FORWARD_ACTUAL),
+  diversions: rgb(HEATMAP_RANGES.EXCEPTIONS[2]),
+  detention: rgb(HEATMAP_RANGES.EXCEPTIONS[1]),
 }
 
 function categoryAccentColor(category: ExceptionCategory): string {
-  const token = CATEGORY_CHART_TOKENS[category] ?? FT_CHART_TOKENS[0]
-  return resolveTokenColor(token, resolveTokenColor('--color-secondary', '#71717a'))
+  return CATEGORY_CHART_COLORS[category] ?? resolveTokenColor('--color-secondary', '#71717a')
 }
 
 const CATEGORY_DISPLAY_LABEL: Record<ExceptionCategory, string> = {
@@ -285,31 +287,45 @@ function ExceptionSliceBars({ exceptions, sliceTab }: {
 const SEVERITY_COLOR: Record<string, string> = { critical: '#EF4444', high: '#F97316', medium: '#EAB308', low: '#3B82F6' }
 
 
-/** Delay bucket colors (blue hue progression matching design) */
-const DELAY_BAR_COLORS = {
-  '0-6': '#1E3A5F',   // dark blue — 0-6 hrs
-  '6-12': '#3B82F6',  // medium blue — 6-12 hrs
-  '12+': '#93C5FD',   // light blue — 12+ hrs
+const CATEGORY_DRILLDOWN_BUCKET_COLORS: Record<ExceptionCategory, Record<'0-6' | '6-12' | '12+', string>> = {
+  long_stoppages: {
+    '0-6': rgba(ALERT_COLORS.ICON, 0.95),
+    '6-12': rgba(ALERT_COLORS.ICON, 0.8),
+    '12+': rgba(ALERT_COLORS.ICON, 0.55),
+  },
+  reporting_delays: {
+    '0-6': rgba(ALERT_COLORS.ICON, 0.95),
+    '6-12': rgba(ALERT_COLORS.ICON, 0.8),
+    '12+': rgba(ALERT_COLORS.ICON, 0.55),
+  },
+  route_deviations: {
+    '0-6': rgb(ROUTE_COLORS.FORWARD_ACTUAL),
+    '6-12': rgb(ROUTE_COLORS.FORWARD_PLANNED),
+    '12+': rgb(TRUCK_COLORS.NORMAL_AT_STOP),
+  },
+  diversions: {
+    '0-6': rgb(HEATMAP_RANGES.EXCEPTIONS[3] as [number, number, number]),
+    '6-12': rgb(HEATMAP_RANGES.EXCEPTIONS[2] as [number, number, number]),
+    '12+': rgb(HEATMAP_RANGES.EXCEPTIONS[1] as [number, number, number]),
+  },
+  detention: {
+    '0-6': rgb(HEATMAP_RANGES.EXCEPTIONS[2] as [number, number, number]),
+    '6-12': rgb(HEATMAP_RANGES.EXCEPTIONS[1] as [number, number, number]),
+    '12+': rgb(HEATMAP_RANGES.EXCEPTIONS[0] as [number, number, number]),
+  },
 }
 
-/** Stacked bar chart — each bar split by delay buckets (3 blue shades) */
-function BreakdownBar({ title, data, delayBuckets }: {
+/** Stacked bar chart — each bar split by actual delay buckets for that dimension item. */
+function BreakdownBar({ title, data, bucketColors }: {
   title: string
   data: DimensionCount[]
-  delayBuckets?: DelayBuckets | null
+  bucketColors: Record<'0-6' | '6-12' | '12+', string>
 }) {
   if (!data || data.length === 0) return null
   const sorted = [...data].sort((a, b) => b.count - a.count).slice(0, 8)
-
-  // Compute delay bucket proportions from overall buckets
-  const totalDelayed = delayBuckets
-    ? Object.values(delayBuckets).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0)
-    : 0
-  const bucketRatio = totalDelayed > 0 ? {
-    low: ((delayBuckets as any)?.['0-6h'] ?? 0) / totalDelayed,
-    mid: ((delayBuckets as any)?.['6-12h'] ?? 0) / totalDelayed,
-    high: ((delayBuckets as any)?.['12h+'] ?? 0) / totalDelayed,
-  } : { low: 0.33, mid: 0.34, high: 0.33 }
+  const gridColor = resolveTokenColor('--border-secondary', 'rgba(255,255,255,0.12)')
+  const xTickColor = resolveTokenColor('--text-secondary', '#A1A1AA')
+  const yTickColor = resolveTokenColor('--text-tertiary', resolveTokenColor('--text-secondary', '#A1A1AA'))
 
   const labels = sorted.map(d => d.name.length > 12 ? d.name.slice(0, 11) + '…' : d.name)
 
@@ -323,26 +339,22 @@ function BreakdownBar({ title, data, delayBuckets }: {
             datasets: [
               {
                 label: '0-6 hrs',
-                data: sorted.map(d => Math.round(d.count * bucketRatio.low)),
-                backgroundColor: DELAY_BAR_COLORS['0-6'],
+                data: sorted.map(d => d.buckets?.['0-6h'] ?? 0),
+                backgroundColor: bucketColors['0-6'],
                 borderRadius: 0,
                 barThickness: 24, maxBarThickness: 32,
               },
               {
                 label: '6-12 hrs',
-                data: sorted.map(d => Math.round(d.count * bucketRatio.mid)),
-                backgroundColor: DELAY_BAR_COLORS['6-12'],
+                data: sorted.map(d => d.buckets?.['6-12h'] ?? 0),
+                backgroundColor: bucketColors['6-12'],
                 borderRadius: 0,
                 barThickness: 24, maxBarThickness: 32,
               },
               {
                 label: '12+ hrs',
-                data: sorted.map(d => {
-                  const low = Math.round(d.count * bucketRatio.low)
-                  const mid = Math.round(d.count * bucketRatio.mid)
-                  return d.count - low - mid // remainder to avoid rounding issues
-                }),
-                backgroundColor: DELAY_BAR_COLORS['12+'],
+                data: sorted.map(d => d.buckets?.['12h+'] ?? 0),
+                backgroundColor: bucketColors['12+'],
                 borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
                 barThickness: 24, maxBarThickness: 32,
               },
@@ -355,14 +367,14 @@ function BreakdownBar({ title, data, delayBuckets }: {
               y: {
                 stacked: true,
                 beginAtZero: true,
-                grid: { color: 'var(--border-secondary)' },
-                ticks: { color: 'var(--tertiary)', font: { size: 10 } },
+                grid: { color: gridColor },
+                ticks: { color: yTickColor, font: { size: 10 } },
                 border: { display: false },
               },
               x: {
                 stacked: true,
-                grid: { display: false },
-                ticks: { color: 'var(--secondary)', font: { size: 10 }, maxRotation: 45 },
+                grid: { display: true, color: gridColor },
+                ticks: { color: xTickColor, font: { size: 10 }, maxRotation: 45 },
                 border: { display: false },
               },
             },
@@ -389,11 +401,11 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
   consigneeBreakdown?: DimensionCount[] | null
 }) {
   const title = CATEGORY_DISPLAY_LABEL[category]
-  // Always use blue hues for drill-down (matching stacked bar chart colors)
+  const bucketColors = CATEGORY_DRILLDOWN_BUCKET_COLORS[category]
   const buckets: DelayBucketConfig[] = [
-    { key: '0-6', label: '0-6 hrs', color: DELAY_BAR_COLORS['0-6'], apiValue: '0-6h' },
-    { key: '6-12', label: '6-12 hrs', color: DELAY_BAR_COLORS['6-12'], apiValue: '6-12h' },
-    { key: '12+', label: '12+ hrs', color: DELAY_BAR_COLORS['12+'], apiValue: '12h+' },
+    { key: '0-6', label: '0-6 hrs', color: bucketColors['0-6'], apiValue: '0-6h' },
+    { key: '6-12', label: '6-12 hrs', color: bucketColors['6-12'], apiValue: '6-12h' },
+    { key: '12+', label: '12+ hrs', color: bucketColors['12+'], apiValue: '12h+' },
   ]
   const bucketCounts = useMemo(() => {
     if (!delayBuckets) return {} as Record<string, number>
@@ -418,7 +430,7 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
           <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
             {categoryCount}
           </div>
-          <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed journeys</div>
+          <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Journeys</div>
         </div>
         <div style={{ flex: 1, background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x2)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
           <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed by</span>
@@ -443,10 +455,10 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
       </div>
 
       {/* Bar charts */}
-      <BreakdownBar title="Branches" data={branchBreakdown ?? []} delayBuckets={delayBuckets} />
-      <BreakdownBar title="Transporters" data={transporterBreakdown ?? []} delayBuckets={delayBuckets} />
-      <BreakdownBar title="Routes" data={routeBreakdown ?? []} delayBuckets={delayBuckets} />
-      <BreakdownBar title="Consignees" data={consigneeBreakdown ?? []} delayBuckets={delayBuckets} />
+      <BreakdownBar title="Branches" data={branchBreakdown ?? []} bucketColors={bucketColors} />
+      <BreakdownBar title="Transporters" data={transporterBreakdown ?? []} bucketColors={bucketColors} />
+      <BreakdownBar title="Routes" data={routeBreakdown ?? []} bucketColors={bucketColors} />
+      <BreakdownBar title="Consignees" data={consigneeBreakdown ?? []} bucketColors={bucketColors} />
     </div>
   )
 }
@@ -789,10 +801,12 @@ export default function ExceptionSummaryPanel({
   categorySummary,
   trends,
   isLoading,
+  activeDelayMode,
   activeSeverityFilter,
   activeCategoryFilter,
   activeDelayBucket = null,
   activeStatusTab = 'All',
+  onDelayModeChange,
   onSeverityFilter,
   onCategoryFilter,
   onDelayBucketFilter,
@@ -834,6 +848,7 @@ export default function ExceptionSummaryPanel({
   const [sliceTab, setSliceTab] = useState<SliceTab>('Transporters')
   const [showBucketEditor, setShowBucketEditor] = useState(false)
   const statusTab = activeStatusTab
+  const journeyCardLabel = leftPanelView === 'exceptions' ? 'Journeys' : 'Active journeys'
 
   /** Parse bucket apiValue (e.g. '24-48h', '72h+') into minute thresholds */
   const bucketThresholds = useMemo(() => {
@@ -939,6 +954,32 @@ export default function ExceptionSummaryPanel({
       {/* Exceptions-only: Delay status + Exception types (doughnut + list) + SLICE */}
       {leftPanelView === 'exceptions' && (
         <>
+          <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
+            {(['delayed', 'going_to_be_delayed'] as const).map((mode) => {
+              const isActive = activeDelayMode === mode
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => onDelayModeChange(mode)}
+                  style={{
+                    padding: 'var(--spacing-x2) var(--spacing-x4)',
+                    borderRadius: '999px',
+                    border: `1px solid ${isActive ? FIGMA.borderPrimary : FIGMA.borderSecondary}`,
+                    background: isActive ? FIGMA.surfaceSecondary : 'transparent',
+                    color: FIGMA.primary,
+                    fontSize: 'var(--font-size-sm-rem)',
+                    fontWeight: isActive ? 600 : 500,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                  }}
+                >
+                  {EXCEPTION_DELAY_MODE_LABELS[mode]}
+                </button>
+              )
+            })}
+          </div>
+
           {/* Delay status row */}
           <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
             <div
@@ -952,7 +993,7 @@ export default function ExceptionSummaryPanel({
               <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
                 {realTotalDelayed != null ? realTotalDelayed : (delayedBuckets['0-6'] + delayedBuckets['6-12'] + delayedBuckets['12+'])}
               </div>
-              <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed journeys</div>
+              <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{journeyCardLabel}</div>
             </div>
             <div
               style={{
@@ -1027,8 +1068,7 @@ export default function ExceptionSummaryPanel({
                         transition: 'opacity 0.2s',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
                         <span style={{ fontSize: 'var(--font-size-sm-rem)', color: FIGMA.secondary, fontWeight: 400 }}>{label}</span>
                       </div>
                       <div style={{ fontSize: 'var(--font-size-lg-rem)', fontWeight: 600, color: FIGMA.primary, fontVariantNumeric: 'tabular-nums' }}>
@@ -1062,7 +1102,7 @@ export default function ExceptionSummaryPanel({
       {/* All Vehicles view: pie chart + slice tabs + bar charts */}
       {leftPanelView === 'vehicles' && (
         <>
-          <MetricCard count={allVehicles.length} label="Active journeys" />
+          <MetricCard count={allVehicles.length} label={journeyCardLabel} />
 
           {/* Status distribution doughnut */}
           <VehicleStatusChart allVehicles={allVehicles} activeStatusTab={statusTab} selectedStatus={selectedVehicleStatus} onStatusClick={onVehicleStatusClick} />

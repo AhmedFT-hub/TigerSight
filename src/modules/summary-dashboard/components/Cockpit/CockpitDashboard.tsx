@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
-import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
+import { buildFtMapLibreStyle } from '../../utils/ftMapLibreStyle'
+import { resolveFtMapTheme } from '../../utils/mapTheme'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer } from '@deck.gl/layers'
 import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
@@ -160,21 +160,6 @@ const STATUS_CONFIG = {
   completed: { label: 'Completed', color: '#6366F1', bg: 'rgba(99,102,241,0.15)' },
 }
 
-const buildMapStyle = (tiles: string[]) => ({
-  version: 8 as const,
-  sources: {
-    'raster-tiles': {
-      type: 'raster' as const,
-      tiles,
-      tileSize: 256,
-      attribution: ''
-    }
-  },
-  layers: [
-    { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 }
-  ]
-})
-
 const QUICK_ACTIONS = [
   { label: 'Missions', icon: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5', color: '#06B6D4' },
   { label: 'Facilities', icon: 'M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3', color: '#8B5CF6' },
@@ -187,7 +172,7 @@ const QUICK_ACTIONS = [
 export default function CockpitDashboard() {
   const { isDark, isNight } = useFTTheme()
   const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
-  const mapStyle = useMemo(() => buildMapStyle(getCartoTileUrlsForTheme(mapTheme)), [mapTheme])
+  const mapStyle = useMemo(() => buildFtMapLibreStyle(mapTheme, false), [mapTheme])
 
   const [selectedMission, setSelectedMission] = useState<Mission>(MOCK_MISSIONS[0])
   const [sidebarTab, setSidebarTab] = useState<'summary' | 'list'>('list')
@@ -554,7 +539,6 @@ export default function CockpitDashboard() {
           >
             <MapLibreMap mapStyle={mapStyle as any} attributionControl={false} />
           </DeckGL>
-          <MapBasemapVeil theme={mapTheme} />
 
           {/* Map overlay labels */}
           <div style={{

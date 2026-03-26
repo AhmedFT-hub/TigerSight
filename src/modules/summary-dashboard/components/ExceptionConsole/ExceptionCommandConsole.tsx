@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Tabs, TabsList, TabsTrigger } from 'ft-design-system'
 import ExceptionSummaryPanel, { type LeftPanelView } from './ExceptionSummaryPanel'
 import ExceptionNetworkMap from './ExceptionNetworkMap'
-import ExceptionFeedPanel from './ExceptionFeedPanel'
 import JourneyDetailOverlay from './JourneyDetailOverlay'
 import TigerSightAnalysisOverlay from './TigerSightAnalysisOverlay'
 import TigerSightMapEffect from './TigerSightMapEffect'
@@ -23,7 +23,6 @@ import type {
   ExceptionCountResult,
 } from '../../data/exceptionCommandService'
 import { fetchLiveVehicleLocations, enrichVehiclesWithBearing, fetchJourneyTrackingDetails, fetchJourneyAlerts, fetchJourneyPath, type LiveVehicleLocation, type LiveLiteFilters, type JourneyTrackingDetails, type JourneyAlert, type PathPoint } from '../../data/liveVehicleService'
-import TigerSightPanel from '../TigerSightPanel'
 import { analyzeExceptions } from '../../data/tigerSightEngine'
 import { generateFleetInsight } from '../../data/ai/fleetInsightService'
 import { snapPathToRoads, snapPingsToNearestRoad } from '../../data/osrmRoadSnapService'
@@ -31,8 +30,18 @@ import { fetchBranchChildren } from '../../data/branchApiService'
 import { fetchAlertAgentData } from '../../data/alertTransactionService'
 import { apiCache } from '../../data/apiCache'
 import { useAuth } from '../../auth/AuthContext'
+import MapShell from '../MapShell'
 import RightPanelShell from './shared/RightPanelShell'
 import JourneyListItem from './shared/JourneyListItem'
+import {
+  type ExceptionDelayMode,
+  buildCategorySummaryForVehicles,
+  buildDelayBucketsForVehicles,
+  buildDimensionCountsForVehicles,
+  filterVehiclesForDelayMode,
+  filterVehiclesForDelayModeAndCategory,
+  vehicleMatchesExceptionCategory,
+} from './delayMode'
 
 /* ── View Switcher Dropdown (Live view / Exceptions / Network / Summary Dashboard) ── */
 const VIEW_OPTIONS = [
@@ -48,6 +57,7 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const nav = useNavigate()
 
   useEffect(() => {
     if (!open) return
@@ -106,6 +116,10 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
               onClick={() => {
                 if (opt.id === 'vehicles' || opt.id === 'exceptions') {
                   onViewChange(opt.id)
+                } else if (opt.id === 'network') {
+                  nav('/summarydashboard?tab=network')
+                } else if (opt.id === 'summary') {
+                  nav('/summarydashboard?tab=war-room')
                 }
                 setOpen(false)
               }}
@@ -197,14 +211,6 @@ const STATUS_TABS_LABEL: Record<string, string> = {
   AT_DESTINATION: 'At Destination',
 }
 
-const CATEGORY_LABELS: Record<ExceptionCategory, string> = {
-  long_stoppages: 'Long Stoppages',
-  reporting_delays: 'Reporting Delay',
-  route_deviations: 'Route Deviations',
-  diversions: 'Diversions',
-  detention: 'Detention',
-}
-
 export default function ExceptionCommandConsole() {
   const { user } = useAuth()
   // Group login = branchId is empty or not a BRH-/BRN- fteid
@@ -224,6 +230,7 @@ export default function ExceptionCommandConsole() {
   const [activeSeverityFilter, setActiveSeverityFilter] = useState<Severity | null>(null)
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<ExceptionCategory | null>(null)
   const [activeDelayBucket, setActiveDelayBucket] = useState<string | null>(null)
+  const [activeDelayMode, setActiveDelayMode] = useState<ExceptionDelayMode>('delayed')
   const [activeDimensionFilter, setActiveDimensionFilter] = useState<{ type: 'branch' | 'transporter' | 'consignee'; name: string } | null>(null)
   const [activeStatusTab, setActiveStatusTab] = useState<string>('All')
 
@@ -699,99 +706,21 @@ export default function ExceptionCommandConsole() {
     return () => { cancelled = true }
   }, [activeStatusTab, selectedBranchFilter, selectedTransporterFilter, allVehiclesCache, lastMileRadiusKm])
 
-  // Re-derive categorySummary and delayBuckets when status tab changes
+  // Re-derive exception summary from the active delay mode and currently visible journey cohort.
   useEffect(() => {
-    if (!countResult) return
-    const isLastMile = activeStatusTab === 'Last Mile'
-
-    // Last Mile: compute delay data client-side from proximity-filtered vehicles
-    if (isLastMile) {
-      // Count delay buckets from ALL last-mile vehicles with delayMinutes > 0
-      // (matches the filter logic so counts equal what clicking a bucket shows)
-      let b0_6 = 0, b6_12 = 0, b12plus = 0
-      for (const v of lastMileVehicles) {
-        const mins = v.delayMinutes
-        if (mins == null || mins <= 0) continue
-        if (mins >= 720) b12plus++
-        else if (mins >= 360) b6_12++
-        else b0_6++
-      }
-      setTotalDelayed(b0_6 + b6_12 + b12plus)
-      if (b0_6 > 0 || b6_12 > 0 || b12plus > 0) {
-        setDelayBuckets({ '0-6h': b0_6, '6-12h': b6_12, '12h+': b12plus })
-      } else {
-        setDelayBuckets(null)
-      }
-
-      // Category/alert counts from last mile vehicles — derived from each vehicle's alerts array
-      let longStoppageCount = 0, transitDelayCount = 0, routeDeviationCount = 0
-      for (const v of lastMileVehicles) {
-        if (v.alerts) {
-          for (const a of v.alerts) {
-            if (a.alert_name === 'long_stoppage') longStoppageCount++
-            else if (a.alert_name === 'transit_delay') transitDelayCount++
-            else if (a.alert_name === 'route_deviation') routeDeviationCount++
-          }
-        }
-      }
-      setCategorySummary([
-        { category: 'long_stoppages', label: CATEGORY_LABELS.long_stoppages, count: longStoppageCount },
-        { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: transitDelayCount },
-        { category: 'route_deviations', label: CATEGORY_LABELS.route_deviations, count: routeDeviationCount },
-        { category: 'diversions', label: CATEGORY_LABELS.diversions, count: 0 },
-        { category: 'detention', label: CATEGORY_LABELS.detention, count: 0 },
-      ])
-      return
-    }
-
-    const milestoneKey = STATUS_TO_MILESTONE[activeStatusTab]
-    if (!milestoneKey) {
-      // "All" — use aggregated totals from full count result
-      setCategorySummary(countResult.categorySummary)
-      setTotalDelayed(countResult.totalDelayed)
-      const db = countResult.delayBuckets
-      if (db['0-6h'] > 0 || db['6-12h'] > 0 || db['12h+'] > 0) {
-        setDelayBuckets(db)
-      } else {
-        setDelayBuckets(null)
-      }
-      return
-    }
-    // Find the specific milestone breakdown
-    const milestone = countResult.milestoneBreakdown.find(m => m.milestone === milestoneKey)
-    if (milestone) {
-      setCategorySummary([
-        { category: 'long_stoppages', label: CATEGORY_LABELS.long_stoppages, count: milestone.alerts.long_stoppage },
-        { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: milestone.alerts.transit_delay },
-        { category: 'route_deviations', label: CATEGORY_LABELS.route_deviations, count: milestone.alerts.route_deviation },
-        { category: 'diversions', label: CATEGORY_LABELS.diversions, count: 0 },
-        { category: 'detention', label: CATEGORY_LABELS.detention, count: 0 },
-      ])
-      setTotalDelayed(milestone.totalDelayed)
-    } else {
-      setCategorySummary([
-        { category: 'long_stoppages', label: CATEGORY_LABELS.long_stoppages, count: 0 },
-        { category: 'reporting_delays', label: CATEGORY_LABELS.reporting_delays, count: 0 },
-        { category: 'route_deviations', label: CATEGORY_LABELS.route_deviations, count: 0 },
-        { category: 'diversions', label: CATEGORY_LABELS.diversions, count: 0 },
-        { category: 'detention', label: CATEGORY_LABELS.detention, count: 0 },
-      ])
-      setTotalDelayed(0)
-    }
-    // Use per-milestone delay buckets
-    if (milestone) {
-      const db = milestone.delayBuckets
-      if (db['0-6h'] > 0 || db['6-12h'] > 0 || db['12h+'] > 0) {
-        setDelayBuckets(db)
-      } else {
-        setDelayBuckets(null)
-      }
-    } else {
-      setDelayBuckets(null)
-    }
-  }, [activeStatusTab, countResult, lastMileVehicles])
+    const sourceVehicles = activeStatusTab === 'Last Mile' ? lastMileVehicles : liveVehicles
+    const modeVehicles = filterVehiclesForDelayMode(sourceVehicles, activeDelayMode)
+    setCategorySummary(buildCategorySummaryForVehicles(modeVehicles, activeDelayMode))
+    setTotalDelayed(modeVehicles.length)
+    setDelayBuckets(buildDelayBucketsForVehicles(modeVehicles, delayBucketConfig))
+  }, [activeStatusTab, lastMileVehicles, liveVehicles, activeDelayMode, delayBucketConfig])
 
   const lastMileCount = lastMileVehicles.length
+
+  const exceptionModeVehicles = useMemo(() => {
+    const sourceVehicles = activeStatusTab === 'Last Mile' ? lastMileVehicles : liveVehicles
+    return filterVehiclesForDelayMode(sourceVehicles, activeDelayMode)
+  }, [activeStatusTab, lastMileVehicles, liveVehicles, activeDelayMode])
 
   // statusFilteredVehicles: apply search query filtering on vehicle number, fuid, journey ID
   const statusFilteredVehicles = useMemo(() => {
@@ -803,6 +732,33 @@ export default function ExceptionCommandConsole() {
       (v.fuid && v.fuid.toLowerCase().includes(q))
     )
   }, [liveVehicles, vehicleSearchQuery])
+
+  const exceptionModeSearchFilteredVehicles = useMemo(() => {
+    return filterVehiclesForDelayMode(statusFilteredVehicles, activeDelayMode)
+  }, [statusFilteredVehicles, activeDelayMode])
+
+  const exceptionPanelVehicles = useMemo(() => {
+    return activeCategoryFilter
+      ? exceptionModeVehicles.filter((vehicle) => vehicleMatchesExceptionCategory(vehicle, activeCategoryFilter))
+      : exceptionModeVehicles
+  }, [exceptionModeVehicles, activeCategoryFilter])
+
+  const exceptionBranchBreakdown = useMemo(
+    () => buildDimensionCountsForVehicles(exceptionPanelVehicles, 'branch'),
+    [exceptionPanelVehicles],
+  )
+  const exceptionTransporterBreakdown = useMemo(
+    () => buildDimensionCountsForVehicles(exceptionPanelVehicles, 'transporter'),
+    [exceptionPanelVehicles],
+  )
+  const exceptionConsigneeBreakdown = useMemo(
+    () => buildDimensionCountsForVehicles(exceptionPanelVehicles, 'consignee'),
+    [exceptionPanelVehicles],
+  )
+  const exceptionRouteBreakdown = useMemo(
+    () => buildDimensionCountsForVehicles(exceptionPanelVehicles, 'route'),
+    [exceptionPanelVehicles],
+  )
 
   const filteredExceptions = useMemo(() => {
     let result = exceptions
@@ -840,6 +796,15 @@ export default function ExceptionCommandConsole() {
   const handleCategoryFilter = useCallback((category: ExceptionCategory | null) => {
     setActiveCategoryFilter(category)
     setSelectedExceptionId(null)
+    setIsDetailOpen(false)
+  }, [])
+
+  const handleDelayModeChange = useCallback((mode: ExceptionDelayMode) => {
+    setActiveDelayMode(mode)
+    setActiveCategoryFilter(null)
+    setActiveDelayBucket(null)
+    setSelectedExceptionId(null)
+    setSelectedVehicleId(null)
     setIsDetailOpen(false)
   }, [])
 
@@ -992,28 +957,87 @@ export default function ExceptionCommandConsole() {
       })
   }, [severitySummary, categorySummary, delayBuckets, transporterBreakdown, branchBreakdown, routeBreakdown, totalDelayed, liveVehicles.length])
 
-  const tigerSightInsight = llmInsight ?? ruleBasedInsight
+  const rightPanelContent = (() => {
+    if (viewMode === 'vehicles' && selectedVehicleStatus && !(isDetailOpen && selectedVehicleId)) {
+      return (
+        <RightPanelShell
+          title={`${STATUS_TABS_LABEL[selectedVehicleStatus] || selectedVehicleStatus} Journeys`}
+          onClose={() => setSelectedVehicleStatus(null)}
+        >
+          {allVehiclesCache
+            .filter(v => v.journeyStatus === selectedVehicleStatus)
+            .map(v => (
+              <JourneyListItem
+                key={v.journeyId}
+                vehicleNo={v.vehicleNo}
+                subtitle={v.transporterName || v.origin || undefined}
+                delayMinutes={v.delayMinutes}
+                isSelected={selectedVehicleId === v.journeyId}
+                onClick={() => handleVehicleClick(v)}
+              />
+            ))}
+        </RightPanelShell>
+      )
+    }
 
-  /** Left 25% | map 50% | right 25% (percent of grid container). Two-column: left 25% | map remaining (~75%). */
-  const GRID_THREE_COL = 'minmax(0, 25%) minmax(0, 50%) minmax(0, 25%)'
-  const GRID_TWO_COL = 'minmax(0, 25%) minmax(0, 1fr)'
+    if (viewMode === 'exceptions' && activeCategoryFilter && !(isDetailOpen && selectedVehicleId)) {
+      const categoryVehicles = filterVehiclesForDelayModeAndCategory(exceptionModeVehicles, activeDelayMode, activeCategoryFilter)
+      return (
+        <RightPanelShell
+          title="Journeys"
+          onClose={() => handleCategoryFilter(null)}
+        >
+          {categoryVehicles
+            .sort((a, b) => (b.delayMinutes ?? 0) - (a.delayMinutes ?? 0))
+            .map(v => (
+              <JourneyListItem
+                key={v.journeyId}
+                vehicleNo={v.vehicleNo}
+                subtitle={v.transporterName || v.origin || undefined}
+                delayMinutes={v.delayMinutes}
+                isSelected={selectedVehicleId === v.journeyId}
+                onClick={() => handleVehicleClick(v)}
+                showArrow
+              />
+          ))}
+        </RightPanelShell>
+      )
+    }
+
+    if (isDetailOpen && selectedVehicleId) {
+      return (
+        <JourneyDetailOverlay
+          tracking={vehicleTrackingDetails}
+          alerts={journeyAlerts}
+          isOpen={true}
+          onClose={handleCloseDetail}
+          vehicleNo={detailException?.vehicle?.vehicleNo || selectedVehicleId}
+          journeyId={detailException?.id || selectedVehicleId}
+          isReplaying={isReplaying}
+          isReplayPaused={isReplayPaused}
+          onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
+          onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
+          isFollowingReplay={isFollowingReplay}
+          onFollowToggle={isReplaying ? handleFollowToggle : undefined}
+          alertTitle={detailException?.title}
+          alertSeverity={detailException?.severity}
+          alertDurationMins={detailException?.durationMins}
+          aiAssigned={detailException?.aiAssigned}
+          agentActions={detailException?.agentActions}
+          truckType={detailException?.vehicle?.truckType}
+          hoveredAlertId={hoveredAlertId}
+          onAlertHover={setHoveredAlertId}
+          truePathDistanceKm={truePathDistanceKm}
+          onRefresh={() => setRefreshTick((t) => t + 1)}
+        />
+      )
+    }
+
+    return null
+  })()
 
   return (
-    <div style={{
-      height: '100%',
-      minHeight: '500px',
-      display: 'grid',
-      gridTemplateColumns: (() => {
-        const hasRightPanel = viewMode === 'exceptions' && activeCategoryFilter
-        const hasDetail = isDetailOpen && selectedVehicleId
-        const hasStatusList = viewMode === 'vehicles' && selectedVehicleStatus
-        if (hasRightPanel || hasDetail || hasStatusList) return GRID_THREE_COL
-        return GRID_TWO_COL
-      })(),
-      gridTemplateRows: 'auto 1fr',
-      overflow: 'hidden',
-      backgroundColor: 'var(--bg-primary)',
-    }}>
+    <div style={{ height: '100%', minHeight: '500px' }}>
       <style>{`
         @keyframes exc-shimmer {
           0% { background-position: -200% 0; }
@@ -1041,261 +1065,175 @@ export default function ExceptionCommandConsole() {
         .exc-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
       `}</style>
 
-      {/* TOP BAR — Status filter bar (grid column 2+, row 1) */}
-      {introComplete && !selectedVehicleId && !selectedExceptionId && (
-        <div style={{
-          gridColumn: ((viewMode === 'exceptions' && activeCategoryFilter) || (viewMode === 'vehicles' && selectedVehicleStatus) || (isDetailOpen && selectedVehicleId)) ? '2 / -1' : '2',
-          gridRow: '1',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--spacing-x3)',
-          padding: 'var(--spacing-x2) var(--spacing-x4)',
-          background: 'var(--color-bg-primary)',
-          borderBottom: '1px solid var(--color-border-primary)',
-          overflow: 'hidden',
-          zIndex: 12,
-        }}>
-          {/* Status tabs — ft-ds Tabs tertiary variant */}
-          <Tabs
-            type="tertiary"
-            activeTab={STATUS_TABS.indexOf(activeStatusTab as typeof STATUS_TABS[number])}
-            onTabChange={(idx) => handleStatusTabFilter(STATUS_TABS[idx] as typeof activeStatusTab)}
-            style={{ flex: 1, minWidth: 0, overflow: 'auto' }}
-          >
-            <TabsList>
-              {STATUS_TABS.map((tab) => {
-                let badgeCount: number | undefined
-                if (tab === 'All') {
-                  badgeCount = countResult?.total ?? undefined
-                } else if (tab === 'Last Mile') {
-                  badgeCount = lastMileCount ?? undefined
-                } else {
-                  const mk = STATUS_TO_MILESTONE[tab]
-                  const mb = mk ? countResult?.milestoneBreakdown.find(m => m.milestone === mk) : null
-                  badgeCount = mb?.count ?? undefined
-                }
-                let trackableCount: number | undefined
-                if (tab === 'All') {
-                  trackableCount = allVehiclesCache.length > 0 ? allVehiclesCache.length : undefined
-                } else if (tab !== 'Last Mile') {
-                  const js = STATUS_TO_JOURNEY_STATUS[tab]
-                  if (js && allVehiclesCache.length > 0) {
-                    trackableCount = allVehiclesCache.filter(v => v.journeyStatus === js).length
-                  }
-                }
-                const displayCount = trackableCount != null && badgeCount != null && trackableCount !== badgeCount
-                  ? trackableCount : badgeCount
-                return (
-                  <TabsTrigger key={tab} value={tab} badge={displayCount != null} badgeCount={displayCount}>
-                    {tab}
-                  </TabsTrigger>
-                )
-              })}
-            </TabsList>
-          </Tabs>
+      <MapShell
+        leftPanelWidth="25%"
+        rightPanelWidth="25%"
+        leftPanel={{
+          content: (
+            <>
+              <ViewSwitcherDropdown
+                currentView={viewMode}
+                onViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
+              />
+              <ExceptionSummaryPanel
+                severitySummary={severitySummary}
+                categorySummary={categorySummary}
+                trends={[]}
+                isLoading={isLoading}
+                activeDelayMode={activeDelayMode}
+                activeSeverityFilter={activeSeverityFilter}
+                activeCategoryFilter={activeCategoryFilter}
+                activeDelayBucket={activeDelayBucket}
+                activeStatusTab={activeStatusTab}
+                onDelayModeChange={handleDelayModeChange}
+                onSeverityFilter={handleSeverityFilter}
+                onCategoryFilter={handleCategoryFilter}
+                onDelayBucketFilter={handleDelayBucketFilter}
+                onStatusTabFilter={handleStatusTabFilter}
+                leftPanelView={viewMode}
+                onLeftPanelViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
+                exceptions={filteredExceptions}
+                exceptionsForSlice={exceptionsBeforeDimensionFilter}
+                branchFilterOptions={branchOptions}
+                transporterFilterOptions={transporterOptions}
+                selectedBranchFilter={selectedBranchFilter}
+                selectedTransporterFilter={selectedTransporterFilter}
+                onBranchFilterChange={setSelectedBranchFilter}
+                onTransporterFilterChange={setSelectedTransporterFilter}
+                isDropdownFiltering={isDropdownFiltering}
+                liveLiteJourneyCount={liveVehicles.length}
+                totalDelayed={totalDelayed}
+                delayBuckets={delayBuckets}
+                delayBucketConfig={delayBucketConfig}
+                onBucketConfigChange={handleBucketConfigChange}
+                isDelayFiltering={isDelayFiltering}
+                allVehicles={viewMode === 'exceptions'
+                  ? exceptionPanelVehicles
+                  : (activeStatusTab === 'Last Mile' ? lastMileVehicles : allVehiclesCache)}
+                transporterBreakdown={viewMode === 'exceptions' ? exceptionTransporterBreakdown : transporterBreakdown}
+                branchBreakdown={viewMode === 'exceptions' ? exceptionBranchBreakdown : branchBreakdown}
+                consigneeBreakdown={viewMode === 'exceptions' ? exceptionConsigneeBreakdown : consigneeBreakdown}
+                routeBreakdown={viewMode === 'exceptions' ? exceptionRouteBreakdown : routeBreakdown}
+                isGroupLogin={isGroupLogin}
+                lastMileRadiusKm={lastMileRadiusKm}
+                onLastMileRadiusChange={setLastMileRadiusKm}
+                lastMileCount={lastMileCount}
+                onExceptionClick={handleExceptionClick}
+                selectedVehicleStatus={selectedVehicleStatus}
+                onVehicleStatusClick={setSelectedVehicleStatus}
+              />
+            </>
+          ),
+        }}
+        topBar={introComplete && !selectedVehicleId && !selectedExceptionId ? (
+          <>
+            {viewMode === 'vehicles' && (
+              <Tabs
+                type="tertiary"
+                activeTab={STATUS_TABS.indexOf(activeStatusTab as typeof STATUS_TABS[number])}
+                onTabChange={(idx) => handleStatusTabFilter(STATUS_TABS[idx] as typeof activeStatusTab)}
+                style={{ flex: 1, minWidth: 0, overflow: 'auto' }}
+              >
+                <TabsList style={{ gap: 'var(--spacing-x2)', padding: '0' }}>
+                  {STATUS_TABS.map((tab) => {
+                    let badgeCount: number | undefined
+                    if (tab === 'All') {
+                      badgeCount = countResult?.total ?? undefined
+                    } else if (tab === 'Last Mile') {
+                      badgeCount = lastMileCount ?? undefined
+                    } else {
+                      const mk = STATUS_TO_MILESTONE[tab]
+                      const mb = mk ? countResult?.milestoneBreakdown.find(m => m.milestone === mk) : null
+                      badgeCount = mb?.count ?? undefined
+                    }
+                    let trackableCount: number | undefined
+                    if (tab === 'All') {
+                      trackableCount = allVehiclesCache.length > 0 ? allVehiclesCache.length : undefined
+                    } else if (tab !== 'Last Mile') {
+                      const js = STATUS_TO_JOURNEY_STATUS[tab]
+                      if (js && allVehiclesCache.length > 0) {
+                        trackableCount = allVehiclesCache.filter(v => v.journeyStatus === js).length
+                      }
+                    }
+                    const displayCount = trackableCount != null && badgeCount != null && trackableCount !== badgeCount
+                      ? trackableCount : badgeCount
+                    return (
+                      <TabsTrigger
+                        key={tab}
+                        value={tab}
+                        badge={displayCount != null}
+                        badgeCount={displayCount}
+                      >
+                        {tab}
+                      </TabsTrigger>
+                    )
+                  })}
+                </TabsList>
+              </Tabs>
+            )}
 
-          {/* Search & filter icons — right side of filter bar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0, marginLeft: 'auto' }}>
-            <button type="button" style={{
-              width: 36, height: 36, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-primary)',
-              background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--secondary)',
-            }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </button>
-            <button type="button" style={{
-              width: 36, height: 36, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-primary)',
-              background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--secondary)',
-            }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-              </svg>
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0, marginLeft: 'auto' }}>
+              <button type="button" style={{
+                width: 36, height: 36, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-primary)',
+                background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--secondary)',
+              }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </button>
+              <button type="button" style={{
+                width: 36, height: 36, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-primary)',
+                background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--secondary)',
+              }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+              </button>
+            </div>
+          </>
+        ) : null}
+        mapContent={(
+          <div ref={containerRef} style={{ position: 'relative', overflow: 'hidden', width: '100%', height: '100%' }}>
+            <ExceptionNetworkMap
+              viewMode={viewMode}
+              exceptions={filteredExceptions}
+              liveVehicles={viewMode === 'exceptions' ? exceptionModeSearchFilteredVehicles : statusFilteredVehicles}
+              selectedExceptionId={selectedExceptionId}
+              selectedVehicleId={selectedVehicleId}
+              vehicleTrackingDetails={vehicleTrackingDetails}
+              journeyPath={journeyPath}
+              rawGpsPings={rawGpsPings}
+              activeCategoryFilter={activeCategoryFilter}
+              onExceptionClick={handleExceptionClick}
+              onVehicleClick={handleVehicleClick}
+              isLoading={isLoading}
+              deferRender={!introComplete}
+              isReplaying={isReplaying}
+              isReplayPaused={isReplayPaused}
+              replayProgress={replayProgress}
+              isFollowingReplay={isFollowingReplay}
+              onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
+              onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
+              onFollowToggle={handleFollowToggle}
+              replaySpeed={replaySpeed}
+              onReplaySpeedChange={setReplaySpeed}
+              onReplaySeek={handleReplaySeek}
+              onReplaySkip={handleReplaySkip}
+              replayDurationMs={REPLAY_DURATION_MS}
+              journeyAlerts={journeyAlerts}
+              alertAgentData={alertAgentDataMap}
+              hoveredAlertId={hoveredAlertId}
+              onAlertHover={setHoveredAlertId}
+              tigerSightActive={showAIOverlay}
+              streetViewMode={streetViewMode}
+              onStreetViewClick={handleStreetViewClick}
+            />
+            <TigerSightMapEffect active={showAIOverlay} tracking={vehicleTrackingDetails} alerts={journeyAlerts} />
+            <NetworkGlobeLoader visible={!introComplete} canComplete={realDataReady} onComplete={() => setIntroComplete(true)} />
           </div>
-        </div>
-      )}
-
-      {/* Map + globe wrapper (grid column 2, row 2) */}
-      <div ref={containerRef} style={{ gridColumn: '2', gridRow: '2 / -1', position: 'relative', overflow: 'hidden' }}>
-      {/* Full-bleed Map */}
-      <ExceptionNetworkMap
-        viewMode={viewMode}
-        exceptions={filteredExceptions}
-        liveVehicles={statusFilteredVehicles}
-        selectedExceptionId={selectedExceptionId}
-        selectedVehicleId={selectedVehicleId}
-        vehicleTrackingDetails={vehicleTrackingDetails}
-        journeyPath={journeyPath}
-        rawGpsPings={rawGpsPings}
-        activeCategoryFilter={activeCategoryFilter}
-        onExceptionClick={handleExceptionClick}
-        onVehicleClick={handleVehicleClick}
-        isLoading={isLoading}
-        deferRender={!introComplete}
-        isReplaying={isReplaying}
-        isReplayPaused={isReplayPaused}
-        replayProgress={replayProgress}
-        isFollowingReplay={isFollowingReplay}
-        onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
-        onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
-        onFollowToggle={handleFollowToggle}
-        replaySpeed={replaySpeed}
-        onReplaySpeedChange={setReplaySpeed}
-        onReplaySeek={handleReplaySeek}
-        onReplaySkip={handleReplaySkip}
-        replayDurationMs={REPLAY_DURATION_MS}
-        journeyAlerts={journeyAlerts}
-        alertAgentData={alertAgentDataMap}
-        hoveredAlertId={hoveredAlertId}
-        onAlertHover={setHoveredAlertId}
-        tigerSightActive={showAIOverlay}
-        streetViewMode={streetViewMode}
-        onStreetViewClick={handleStreetViewClick}
+        )}
+        rightPanel={rightPanelContent}
       />
-
-      {/* TigerSight map HUD overlay during AI analysis */}
-      <TigerSightMapEffect active={showAIOverlay} tracking={vehicleTrackingDetails} alerts={journeyAlerts} />
-
-      {/* Globe intro: spin → fly to India → hold until data ready → fade to map */}
-      <NetworkGlobeLoader visible={!introComplete} canComplete={realDataReady} onComplete={() => setIntroComplete(true)} />
-
-      </div>
-      {/* End map wrapper (grid column 2) */}
-
-      {/* LEFT — Structural sidebar panel (grid column 1, spans all rows) */}
-      <div style={{
-        gridColumn: '1',
-        gridRow: '1 / -1',
-        background: 'var(--color-bg-primary)',
-        borderRight: '1px solid var(--color-border-primary)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-        zIndex: 10,
-      }}>
-        {/* View switcher dropdown — matches Figma "Live view ▾" */}
-        <ViewSwitcherDropdown
-          currentView={viewMode}
-          onViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
-        />
-        <ExceptionSummaryPanel
-          severitySummary={severitySummary}
-          categorySummary={categorySummary}
-          trends={[]}
-          isLoading={isLoading}
-          activeSeverityFilter={activeSeverityFilter}
-          activeCategoryFilter={activeCategoryFilter}
-          activeDelayBucket={activeDelayBucket}
-          activeStatusTab={activeStatusTab}
-          onSeverityFilter={handleSeverityFilter}
-          onCategoryFilter={handleCategoryFilter}
-          onDelayBucketFilter={handleDelayBucketFilter}
-          onStatusTabFilter={handleStatusTabFilter}
-          leftPanelView={viewMode}
-          onLeftPanelViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
-          exceptions={filteredExceptions}
-          exceptionsForSlice={exceptionsBeforeDimensionFilter}
-          branchFilterOptions={branchOptions}
-          transporterFilterOptions={transporterOptions}
-          selectedBranchFilter={selectedBranchFilter}
-          selectedTransporterFilter={selectedTransporterFilter}
-          onBranchFilterChange={setSelectedBranchFilter}
-          onTransporterFilterChange={setSelectedTransporterFilter}
-          isDropdownFiltering={isDropdownFiltering}
-          liveLiteJourneyCount={liveVehicles.length}
-          totalDelayed={totalDelayed}
-          delayBuckets={delayBuckets}
-          delayBucketConfig={delayBucketConfig}
-          onBucketConfigChange={handleBucketConfigChange}
-          isDelayFiltering={isDelayFiltering}
-          allVehicles={activeStatusTab === 'Last Mile' ? lastMileVehicles : allVehiclesCache}
-          transporterBreakdown={transporterBreakdown}
-          branchBreakdown={branchBreakdown}
-          consigneeBreakdown={consigneeBreakdown}
-          routeBreakdown={routeBreakdown}
-          isGroupLogin={isGroupLogin}
-          lastMileRadiusKm={lastMileRadiusKm}
-          onLastMileRadiusChange={setLastMileRadiusKm}
-          lastMileCount={lastMileCount}
-          onExceptionClick={handleExceptionClick}
-          selectedVehicleStatus={selectedVehicleStatus}
-          onVehicleStatusClick={setSelectedVehicleStatus}
-        />
-      </div>
-
-      {/* RIGHT — Vehicle status journey list (live view) */}
-      {viewMode === 'vehicles' && selectedVehicleStatus && !(isDetailOpen && selectedVehicleId) && (
-        <RightPanelShell
-          title={`${STATUS_TABS_LABEL[selectedVehicleStatus] || selectedVehicleStatus} Journeys`}
-          onClose={() => setSelectedVehicleStatus(null)}
-        >
-          {allVehiclesCache
-            .filter(v => v.journeyStatus === selectedVehicleStatus)
-            .map(v => (
-              <JourneyListItem
-                key={v.journeyId}
-                vehicleNo={v.vehicleNo}
-                subtitle={v.transporterName || v.origin || undefined}
-                delayMinutes={v.delayMinutes}
-                isSelected={selectedVehicleId === v.journeyId}
-                onClick={() => handleVehicleClick(v)}
-              />
-            ))}
-        </RightPanelShell>
-      )}
-
-      {/* RIGHT — Exception journey list */}
-      {viewMode === 'exceptions' && activeCategoryFilter && !(isDetailOpen && selectedVehicleId) && (
-        <RightPanelShell
-          title="Journeys"
-          onClose={() => handleCategoryFilter(null)}
-        >
-          {allVehiclesCache
-            .filter(v => v.slaStatus === 'DELAYED' || (v.delayMinutes && v.delayMinutes > 0))
-            .sort((a, b) => (b.delayMinutes ?? 0) - (a.delayMinutes ?? 0))
-            .map(v => (
-              <JourneyListItem
-                key={v.journeyId}
-                vehicleNo={v.vehicleNo}
-                subtitle={v.transporterName || v.origin || undefined}
-                delayMinutes={v.delayMinutes}
-                isSelected={selectedVehicleId === v.journeyId}
-                onClick={() => handleVehicleClick(v)}
-                showArrow
-              />
-            ))}
-        </RightPanelShell>
-      )}
-
-      {/* Journey Detail — structural panel (col 3), opens from journey list or map click */}
-      {isDetailOpen && selectedVehicleId && (
-      <div style={{ gridRow: '1 / -1', gridColumn: 3, overflow: 'hidden' }}>
-        <JourneyDetailOverlay
-          tracking={vehicleTrackingDetails}
-          alerts={journeyAlerts}
-          isOpen={true}
-          onClose={handleCloseDetail}
-          vehicleNo={detailException?.vehicle?.vehicleNo || selectedVehicleId}
-          journeyId={detailException?.id || selectedVehicleId}
-          isReplaying={isReplaying}
-          isReplayPaused={isReplayPaused}
-          onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
-          onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
-          isFollowingReplay={isFollowingReplay}
-          onFollowToggle={isReplaying ? handleFollowToggle : undefined}
-          alertTitle={detailException?.title}
-          alertSeverity={detailException?.severity}
-          alertDurationMins={detailException?.durationMins}
-          aiAssigned={detailException?.aiAssigned}
-          agentActions={detailException?.agentActions}
-          truckType={detailException?.vehicle?.truckType}
-          hoveredAlertId={hoveredAlertId}
-          onAlertHover={setHoveredAlertId}
-          truePathDistanceKm={truePathDistanceKm}
-          onRefresh={() => setRefreshTick((t) => t + 1)}
-        />
-      </div>)}
 
       {/* ── Floating "Analyze with TigerSight" trigger ── */}
       {isDetailOpen && vehicleTrackingDetails && !showAIOverlay && (

@@ -19,12 +19,16 @@ import {
   formatAlertLabel, TOOLTIP_COLORS,
 } from './MapTooltips'
 import { useZoomLayerSwitch } from '../../../../map/hooks/useZoomLayerSwitch'
-import type { FtMapTheme } from '../../utils/mapTheme'
-import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
+import { buildFtMapLibreStyle } from '../../utils/ftMapLibreStyle'
+import { resolveFtMapTheme } from '../../utils/mapTheme'
 import { FIGMA_DARK_MAP, figmaHexToRgba } from './figmaDarkMapTokens'
-import { FT_NIGHT_MAP } from './ftNightMapTokens'
-import MapBasemapVeil from './shared/MapBasemapVeil'
 import { TRANSIT_STATUS_COLORS, TRANSIT_STATUS_DEFAULT } from './transitStatusColors'
+import { vehicleMatchesExceptionCategory } from './delayMode'
+import {
+  MAP_FLOATER_BAR_STYLE,
+  MAP_FLOATER_DIVIDER_STYLE,
+  mapFloaterActionStyle,
+} from '../shared/mapFloaterStyles'
 
 interface ExceptionNetworkMapProps {
   exceptions: ExceptionItem[]
@@ -71,58 +75,6 @@ const INITIAL_VIEW = {
   maxZoom: 18,
 }
 
-function buildMapStyle(theme: FtMapTheme, show3dBuildings: boolean) {
-  const tiles = getCartoTileUrlsForTheme(theme)
-  const sources: Record<string, any> = {
-    'raster-tiles': {
-      type: 'raster',
-      tiles,
-      tileSize: 256,
-      attribution: '',
-    },
-  }
-  const layers: any[] = [
-    { id: 'base-tiles', type: 'raster', source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
-  ]
-
-  const fillExtrusionColor =
-    theme === 'light'
-      ? (['interpolate', ['linear'], ['get', 'render_height'], 0, 'lightgray', 200, 'royalblue', 400, 'lightblue'] as const)
-      : theme === 'night'
-        ? (['interpolate', ['linear'], ['get', 'render_height'], 0, FT_NIGHT_MAP.bgPrimary, 200, FT_NIGHT_MAP.bgSecondary, 400, FT_NIGHT_MAP.borderPrimary] as const)
-        : (['interpolate', ['linear'], ['get', 'render_height'], 0, FIGMA_DARK_MAP.bgPrimary, 200, FIGMA_DARK_MAP.bgSecondary, 400, FIGMA_DARK_MAP.borderPrimary] as const)
-
-  if (show3dBuildings) {
-    sources['openfreemap'] = {
-      type: 'vector',
-      url: 'https://tiles.openfreemap.org/planet',
-    }
-    layers.push({
-      id: '3d-buildings',
-      source: 'openfreemap',
-      'source-layer': 'building',
-      type: 'fill-extrusion',
-      minzoom: 15,
-      filter: ['!=', ['get', 'hide_3d'], true],
-      paint: {
-        'fill-extrusion-color': fillExtrusionColor,
-        'fill-extrusion-height': [
-          'interpolate', ['linear'], ['zoom'],
-          15, 0,
-          16, ['*', ['get', 'render_height'], 3],
-        ],
-        'fill-extrusion-base': ['case',
-          ['>=', ['get', 'zoom'], 16],
-          ['get', 'render_min_height'], 0,
-        ],
-        'fill-extrusion-opacity': theme === 'light' ? 0.5 : 0.7,
-      },
-    })
-  }
-
-  return { version: 8 as const, sources, layers }
-}
-
 // FT DS-derived severity colors: danger family for critical/high, warning for medium, neutral for low
 const SEVERITY_COLORS: Record<Severity, [number, number, number, number]> = {
   critical: [ALERT_COLORS.ICON[0], ALERT_COLORS.ICON[1], ALERT_COLORS.ICON[2], 230],       // danger-600
@@ -153,25 +105,13 @@ const BEACON_COLOR_ALERT: [number, number, number] = [239, 68, 68] // red beacon
 
 const TRUCK_MODEL_URL = `${import.meta.env.PROD ? 'https://tiger-sight.vercel.app' : ''}/truck.glb`
 
-/** Map live-lite alert_name values to ExceptionCategory */
-const ALERT_TO_CATEGORY: Record<string, ExceptionCategory> = {
-  long_stoppage: 'long_stoppages',
-  route_deviation: 'route_deviations',
-  transit_delay: 'reporting_delays',
-  eway_bill: 'reporting_delays',
-  sta_breach: 'detention',
-  diversion: 'diversions',
-}
-
 /** Filter live vehicles that have alerts matching the given category */
 function filterVehiclesByAlert(vehicles: LiveVehicleLocation[], category: ExceptionCategory | null): LiveVehicleLocation[] {
   if (!category) {
     // No category filter: return all vehicles that have any alert
     return vehicles.filter(v => v.alerts && v.alerts.length > 0)
   }
-  return vehicles.filter(v =>
-    v.alerts?.some(a => ALERT_TO_CATEGORY[a.alert_name] === category)
-  )
+  return vehicles.filter(v => vehicleMatchesExceptionCategory(v, category))
 }
 
 /**
@@ -416,7 +356,7 @@ export default function ExceptionNetworkMap({
   const [show3dBuildings, setShow3dBuildings] = useState(true)
   const [showPings, setShowPings] = useState(false)
   const [showMapControls, setShowMapControls] = useState(false)
-  const MAP_STYLE = useMemo(() => buildMapStyle(mapTheme, show3dBuildings), [mapTheme, show3dBuildings])
+  const MAP_STYLE = useMemo(() => buildFtMapLibreStyle(mapTheme, show3dBuildings), [mapTheme, show3dBuildings])
   const mapControlsRef = useRef<HTMLDivElement>(null)
   const pulseRef = useRef(0)
   const rafIdRef = useRef(0)
@@ -2249,8 +2189,6 @@ export default function ExceptionNetworkMap({
         <MapLibreMap mapStyle={MAP_STYLE as any} attributionControl={false} />
       </DeckGL>
 
-      <MapBasemapVeil theme={mapTheme} />
-
       {/* Map controls — bottom-center: replay player when journey selected, else default bar */}
       <div className="enm-bottom-bar" style={{
         position: 'absolute', bottom: '14px', left: '50%', transform: 'translateX(-50%)',
@@ -2258,11 +2196,11 @@ export default function ExceptionNetworkMap({
         width: hasSelection && isReplaying ? 'min(480px, calc(100vw - 40px))' : undefined,
         padding: hasSelection && isReplaying ? '12px 16px 10px' : '6px 8px',
         borderRadius: hasSelection ? '12px' : '14px',
-        background: hasSelection ? 'var(--bg-primary)' : 'rgba(0,0,0,0.85)',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
-        border: hasSelection ? '1px solid var(--border-primary)' : '1px solid rgba(255,255,255,0.10)',
-        boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
+        ...MAP_FLOATER_BAR_STYLE,
+        background: hasSelection
+          ? 'color-mix(in srgb, var(--bg-secondary) 96%, transparent)'
+          : MAP_FLOATER_BAR_STYLE.background,
+        border: hasSelection ? '1px solid var(--border-primary)' : MAP_FLOATER_BAR_STYLE.border,
         display: 'flex',
         flexDirection: hasSelection && isReplaying ? 'column' : 'row',
         alignItems: hasSelection && isReplaying ? 'stretch' : 'center',
@@ -2303,14 +2241,14 @@ export default function ExceptionNetworkMap({
                     {/* Track background */}
                     <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', height: '4px', borderRadius: '2px', backgroundColor: 'var(--border-secondary)' }}>
                       {/* Filled portion */}
-                      <div style={{ width: `${replayProgress * 100}%`, height: '100%', borderRadius: '2px', backgroundColor: '#A78BFA', transition: 'none' }} />
+                      <div style={{ width: `${replayProgress * 100}%`, height: '100%', borderRadius: '2px', backgroundColor: 'var(--secondary)', transition: 'none' }} />
                       {/* Pause point markers */}
                       {pausePoints.map((pp, i) => (
                         <div key={i} style={{
                           position: 'absolute', left: `${pp * 100}%`, top: '50%', transform: 'translate(-50%, -50%)',
                           width: '6px', height: '6px', borderRadius: '50%',
-                          backgroundColor: i < (vehicleTrackingDetails?.stops?.length ?? 0) ? '#808080' : '#F87171',
-                          boxShadow: i < (vehicleTrackingDetails?.stops?.length ?? 0) ? 'none' : '0 0 4px rgba(248,113,113,0.5)',
+                          backgroundColor: i < (vehicleTrackingDetails?.stops?.length ?? 0) ? 'var(--text-tertiary)' : 'var(--critical)',
+                          boxShadow: i < (vehicleTrackingDetails?.stops?.length ?? 0) ? 'none' : '0 0 4px color-mix(in srgb, var(--critical) 40%, transparent)',
                         }} />
                       ))}
                     </div>
@@ -2319,14 +2257,14 @@ export default function ExceptionNetworkMap({
                       position: 'absolute', left: `${replayProgress * 100}%`, top: '50%',
                       transform: 'translate(-50%, -50%)',
                       width: '12px', height: '12px', borderRadius: '50%',
-                      backgroundColor: '#fff', boxShadow: '0 1px 6px rgba(0,0,0,0.6)',
+                      backgroundColor: 'var(--text-primary)', boxShadow: 'var(--shadow-sm)',
                       transition: 'none',
                     }} />
                   </div>
                   {/* Time display */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2px' }}>
                     <span style={{ fontSize: '10px', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmt(elapsedSec)}</span>
-                    <span style={{ fontSize: '10px', color: '#606060', fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmt(totalSec)}</span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmt(totalSec)}</span>
                   </div>
                 </>
               )
@@ -2338,7 +2276,7 @@ export default function ExceptionNetworkMap({
               {/* Skip back */}
               {onReplaySkip && (
                 <button type="button" onClick={() => onReplaySkip(-0.05)} title="Skip back 5%"
-                  style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid var(--border-primary)', backgroundColor: 'var(--border-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)', transition: 'all 0.15s' }}
+                  style={{ ...mapFloaterActionStyle(), width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                   onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--border-secondary)'; e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' }}
                   onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--border-primary)'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' }}
                 >
@@ -2349,9 +2287,7 @@ export default function ExceptionNetworkMap({
               {onReplayPlayPause && (
                 <button type="button" onClick={onReplayPlayPause}
                   title={isReplayPaused ? 'Resume replay' : 'Pause replay'}
-                  style={{ width: '38px', height: '38px', borderRadius: '10px', border: '1px solid rgba(167,139,250,0.3)', backgroundColor: 'rgba(167,139,250,0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#A78BFA', transition: 'all 0.15s' }}
-                  onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(167,139,250,0.18)'; e.currentTarget.style.color = '#C4B5FD' }}
-                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(167,139,250,0.1)'; e.currentTarget.style.color = '#A78BFA' }}
+                  style={{ ...mapFloaterActionStyle('accent', true), width: '38px', height: '38px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
                   {!isReplayPaused ? (
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1" /><rect x="14" y="4" width="5" height="16" rx="1" /></svg>
@@ -2363,7 +2299,7 @@ export default function ExceptionNetworkMap({
               {/* Skip forward */}
               {onReplaySkip && (
                 <button type="button" onClick={() => onReplaySkip(0.05)} title="Skip forward 5%"
-                  style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid var(--border-primary)', backgroundColor: 'var(--border-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)', transition: 'all 0.15s' }}
+                  style={{ ...mapFloaterActionStyle(), width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                   onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--border-secondary)'; e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' }}
                   onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'var(--border-primary)'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' }}
                 >
@@ -2373,28 +2309,22 @@ export default function ExceptionNetworkMap({
               {/* Stop */}
               {onReplayStop && (
                 <button type="button" onClick={onReplayStop} title="Stop replay"
-                  style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.25)', backgroundColor: 'rgba(239,68,68,0.08)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#F87171', transition: 'all 0.15s' }}
-                  onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.15)'; e.currentTarget.style.color = '#FCA5A5' }}
-                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.08)'; e.currentTarget.style.color = '#F87171' }}
+                  style={{ ...mapFloaterActionStyle('critical', true), width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2" /></svg>
                 </button>
               )}
               {/* Divider */}
-              <div style={{ width: '1px', height: '22px', backgroundColor: 'var(--border-primary)' }} />
+              <div style={MAP_FLOATER_DIVIDER_STYLE} />
               {/* Follow toggle */}
               {onFollowToggle && (
                 <button type="button" onClick={onFollowToggle}
                   title={isFollowingReplay ? 'Stop following' : 'Follow truck'}
                   style={{
                     padding: '5px 10px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '5px',
-                    border: isFollowingReplay ? '1px solid rgba(56,189,248,0.3)' : '1px solid #333',
-                    backgroundColor: isFollowingReplay ? 'rgba(56,189,248,0.1)' : 'var(--border-primary)',
-                    color: isFollowingReplay ? '#38BDF8' : '#808080',
+                    ...mapFloaterActionStyle('accent', isFollowingReplay),
                     cursor: 'pointer', fontSize: '11px', fontWeight: 600, transition: 'all 0.15s',
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.backgroundColor = isFollowingReplay ? 'rgba(56,189,248,0.18)' : '#262626'; e.currentTarget.style.borderColor = isFollowingReplay ? 'rgba(56,189,248,0.4)' : '#404040' }}
-                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = isFollowingReplay ? 'rgba(56,189,248,0.1)' : 'var(--border-primary)'; e.currentTarget.style.borderColor = isFollowingReplay ? 'rgba(56,189,248,0.3)' : 'var(--border-primary)' }}
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                     <circle cx="12" cy="12" r="4" /><line x1="12" y1="2" x2="12" y2="6" /><line x1="12" y1="18" x2="12" y2="22" /><line x1="2" y1="12" x2="6" y2="12" /><line x1="18" y1="12" x2="22" y2="12" />
@@ -2403,7 +2333,7 @@ export default function ExceptionNetworkMap({
                 </button>
               )}
               {/* Divider */}
-              <div style={{ width: '1px', height: '22px', backgroundColor: 'var(--border-primary)' }} />
+              <div style={MAP_FLOATER_DIVIDER_STYLE} />
               {/* Speed buttons */}
               {onReplaySpeedChange && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
@@ -2413,9 +2343,7 @@ export default function ExceptionNetworkMap({
                       <button key={speed} type="button" onClick={() => onReplaySpeedChange(speed)} title={`${speed}x speed`}
                         style={{
                           padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontVariantNumeric: 'tabular-nums', transition: 'all 0.15s',
-                          border: isActive ? '1px solid rgba(167,139,250,0.35)' : '1px solid #333',
-                          backgroundColor: isActive ? 'rgba(167,139,250,0.1)' : 'var(--border-primary)',
-                          color: isActive ? '#A78BFA' : '#808080',
+                          ...mapFloaterActionStyle('accent', isActive),
                         }}
                         onMouseEnter={e => { if (!isActive) { e.currentTarget.style.backgroundColor = 'var(--border-secondary)'; e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' } }}
                         onMouseLeave={e => { if (!isActive) { e.currentTarget.style.backgroundColor = 'var(--border-primary)'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' } }}
@@ -2427,19 +2355,17 @@ export default function ExceptionNetworkMap({
                 </div>
               )}
               {/* Inline gear for map controls */}
-              <div style={{ width: '1px', height: '22px', backgroundColor: 'var(--border-primary)' }} />
+              <div style={MAP_FLOATER_DIVIDER_STYLE} />
               <div ref={mapControlsRef} style={{ position: 'relative', flexShrink: 0 }}>
                 <button
                   onClick={() => setShowMapControls(prev => !prev)}
                   title="Map Controls"
                   style={{
-                    width: 32, height: 32, borderRadius: '8px', border: '1px solid var(--border-primary)',
-                    backgroundColor: showMapControls ? 'var(--border-secondary)' : 'var(--border-primary)',
-                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    transition: 'all 0.15s',
+                    ...mapFloaterActionStyle('neutral', showMapControls),
+                    width: 32, height: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={showMapControls ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform 0.2s', transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={showMapControls ? 'var(--text-primary)' : 'var(--text-secondary)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform 0.2s', transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)' }}>
                     <circle cx="12" cy="12" r="3" />
                     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
                   </svg>
@@ -2492,13 +2418,9 @@ export default function ExceptionNetworkMap({
                 title={isFollowingReplay ? 'Stop following' : 'Follow truck'}
                 style={{
                   padding: '5px 12px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '5px',
-                  border: isFollowingReplay ? '1px solid rgba(56,189,248,0.3)' : '1px solid #333',
-                  backgroundColor: isFollowingReplay ? 'rgba(56,189,248,0.1)' : 'var(--border-primary)',
-                  color: isFollowingReplay ? '#38BDF8' : '#808080',
+                  ...mapFloaterActionStyle('accent', isFollowingReplay),
                   cursor: 'pointer', fontSize: '11px', fontWeight: 600, transition: 'all 0.15s',
                 }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = isFollowingReplay ? 'rgba(56,189,248,0.18)' : '#262626'; e.currentTarget.style.color = isFollowingReplay ? '#7DD3FC' : '#fff' }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = isFollowingReplay ? 'rgba(56,189,248,0.1)' : 'var(--border-primary)'; e.currentTarget.style.color = isFollowingReplay ? '#38BDF8' : '#808080' }}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <circle cx="12" cy="12" r="4" /><line x1="12" y1="2" x2="12" y2="6" /><line x1="12" y1="18" x2="12" y2="22" /><line x1="2" y1="12" x2="6" y2="12" /><line x1="18" y1="12" x2="22" y2="12" />
@@ -2511,13 +2433,9 @@ export default function ExceptionNetworkMap({
                 title="Replay journey"
                 style={{
                   padding: '5px 12px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '5px',
-                  border: '1px solid rgba(167,139,250,0.3)',
-                  backgroundColor: 'rgba(167,139,250,0.1)',
-                  color: '#A78BFA',
+                  ...mapFloaterActionStyle('accent', true),
                   cursor: 'pointer', fontSize: '11px', fontWeight: 600, transition: 'all 0.15s',
                 }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(167,139,250,0.18)'; e.currentTarget.style.color = '#C4B5FD' }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(167,139,250,0.1)'; e.currentTarget.style.color = '#A78BFA' }}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21" /></svg>
                 Replay
@@ -2525,7 +2443,7 @@ export default function ExceptionNetworkMap({
             )}
             {onReplaySpeedChange && journeyPath.length >= 2 && (
               <>
-                <div style={{ width: '1px', height: '22px', backgroundColor: 'var(--border-primary)' }} />
+                <div style={MAP_FLOATER_DIVIDER_STYLE} />
                 <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
                   {[0.5, 1, 2, 4].map(speed => {
                     const isActive = replaySpeed === speed
@@ -2533,9 +2451,7 @@ export default function ExceptionNetworkMap({
                       <button key={speed} type="button" onClick={() => onReplaySpeedChange(speed)} title={`${speed}x speed`}
                         style={{
                           padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontVariantNumeric: 'tabular-nums', transition: 'all 0.15s',
-                          border: isActive ? '1px solid rgba(167,139,250,0.35)' : '1px solid #333',
-                          backgroundColor: isActive ? 'rgba(167,139,250,0.1)' : 'var(--border-primary)',
-                          color: isActive ? '#A78BFA' : '#808080',
+                          ...mapFloaterActionStyle('accent', isActive),
                         }}
                         onMouseEnter={e => { if (!isActive) { e.currentTarget.style.backgroundColor = 'var(--border-secondary)'; e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' } }}
                         onMouseLeave={e => { if (!isActive) { e.currentTarget.style.backgroundColor = 'var(--border-primary)'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-primary)' } }}
@@ -2569,13 +2485,13 @@ export default function ExceptionNetworkMap({
                 <div style={{
                   position: 'absolute', bottom: 40, right: 0,
                   padding: '12px 14px', borderRadius: '12px',
-                  background: 'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))',
+                  background: 'color-mix(in srgb, var(--bg-secondary) 94%, transparent)',
                   backdropFilter: 'blur(20px) saturate(1.4)', WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)',
+                  border: '1px solid var(--border-primary)',
+                  boxShadow: 'var(--shadow-xl)',
                   minWidth: '180px', animation: 'exc-fade-up 0.15s ease-out',
                 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                     <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Tooltips</span>
                     <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
@@ -2618,7 +2534,7 @@ export default function ExceptionNetworkMap({
           return (
             <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: `rgb(${c[0]},${c[1]},${c[2]})`, boxShadow: `0 0 6px rgba(${c[0]},${c[1]},${c[2]},0.5)` }} />
-              <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.45)' }}>{label}</span>
+              <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>{label}</span>
             </div>
           )
         })}

@@ -254,7 +254,7 @@ export default function NetworkOnboarding({ progress, onComplete }: NetworkOnboa
               ref={terminalRef}
               style={{
                 width: '100%', maxHeight: 160, overflowY: 'auto', textAlign: 'left',
-                background: 'rgba(10,15,26,0.8)', border: `1px solid ${C.border}`,
+                background: 'color-mix(in srgb, var(--bg-secondary) 84%, transparent)', border: `1px solid ${C.border}`,
                 borderRadius: 10, padding: '14px 16px',
                 fontFamily: FONT_M, fontSize: 10, lineHeight: 1.8,
                 color: `${C.text}55`,

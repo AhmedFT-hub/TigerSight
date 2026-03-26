@@ -1,28 +1,12 @@
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
-import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
+import { buildFtMapLibreStyle } from '../../utils/ftMapLibreStyle'
+import { resolveFtMapTheme } from '../../utils/mapTheme'
 import DeckGL from '@deck.gl/react'
 import { _GlobeView } from '@deck.gl/core'
 import MapLibreMap from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
-
-const buildDarkMapStyle = (tiles: string[]) => ({
-  version: 8 as const,
-  projection: { type: 'globe' as const },
-  sources: {
-    'raster-tiles': {
-      type: 'raster' as const,
-      tiles,
-      tileSize: 256,
-      attribution: '',
-    },
-  },
-  layers: [
-    { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
-  ],
-})
 
 const FLY_TO_INDIA_MS = 900
 const FADE_OUT_MS = 400
@@ -48,7 +32,10 @@ interface NetworkGlobeLoaderProps {
 export default function NetworkGlobeLoader({ visible, canComplete = true, onComplete }: NetworkGlobeLoaderProps) {
   const { isDark, isNight } = useFTTheme()
   const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
-  const darkMapStyle = useMemo(() => buildDarkMapStyle(getCartoTileUrlsForTheme(mapTheme)), [mapTheme])
+  const darkMapStyle = useMemo(
+    () => ({ ...buildFtMapLibreStyle(mapTheme, false), projection: { type: 'globe' as const } }),
+    [mapTheme]
+  )
 
   const [longitude, setLongitude] = useState(0)
   const [latitude, setLatitude] = useState(SPIN_LAT)
@@ -174,7 +161,6 @@ export default function NetworkGlobeLoader({ visible, canComplete = true, onComp
             projection="globe"
           />
         </DeckGL>
-        <MapBasemapVeil theme={mapTheme} />
       </div>
     </div>
   )

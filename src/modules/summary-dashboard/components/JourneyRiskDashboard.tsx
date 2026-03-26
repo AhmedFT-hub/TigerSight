@@ -8,8 +8,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { GlobalFilters } from '../types/metrics'
 import { fetchJourneyRisks, type JourneyRisk } from '../data/journeyRisksApiService'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Icon, Logo, Button, useFTTheme } from 'ft-design-system'
-import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../utils/mapTheme'
-import MapBasemapVeil from './ExceptionConsole/shared/MapBasemapVeil'
+import { buildFtMapLibreStyle } from '../utils/ftMapLibreStyle'
+import { resolveFtMapTheme } from '../utils/mapTheme'
 
 interface JourneyRiskDashboardProps {
   globalFilters: GlobalFilters
@@ -62,29 +62,7 @@ const getRiskCounts = (journeys: JourneyRisk[]) => {
 export default function JourneyRiskDashboard({ globalFilters }: JourneyRiskDashboardProps) {
   const { isDark, isNight } = useFTTheme()
   const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
-  const riskBaseMapStyle = useMemo(
-    () => ({
-      version: 8 as const,
-      sources: {
-        'raster-tiles': {
-          type: 'raster' as const,
-          tiles: getCartoTileUrlsForTheme(mapTheme),
-          tileSize: 256,
-          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
-        },
-      },
-      layers: [
-        {
-          id: 'simple-tiles',
-          type: 'raster' as const,
-          source: 'raster-tiles',
-          minzoom: 0,
-          maxzoom: 22,
-        },
-      ],
-    }),
-    [mapTheme]
-  )
+  const riskBaseMapStyle = useMemo(() => buildFtMapLibreStyle(mapTheme, false), [mapTheme])
 
   console.log('[JourneyRiskDashboard] Component mounting with filters:', globalFilters)
 
@@ -697,7 +675,6 @@ export default function JourneyRiskDashboard({ globalFilters }: JourneyRiskDashb
                 }}
               />
             </DeckGL>
-            <MapBasemapVeil theme={mapTheme} />
           </>
         ) : (
           <div style={{

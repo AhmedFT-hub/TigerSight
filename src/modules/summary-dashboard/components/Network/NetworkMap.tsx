@@ -1,10 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { useFTTheme } from 'ft-design-system'
-import type { FtMapTheme } from '../../utils/mapTheme'
-import { getCartoTileUrlsForTheme, resolveFtMapTheme } from '../../utils/mapTheme'
-import { FIGMA_DARK_MAP } from '../ExceptionConsole/figmaDarkMapTokens'
-import { FT_NIGHT_MAP } from '../ExceptionConsole/ftNightMapTokens'
-import MapBasemapVeil from '../ExceptionConsole/shared/MapBasemapVeil'
+import { buildFtMapLibreStyle } from '../../utils/ftMapLibreStyle'
+import { resolveFtMapTheme, getCartoTileUrlsForTheme } from '../../utils/mapTheme'
 import DeckGL from '@deck.gl/react'
 import { ScatterplotLayer, ArcLayer, TextLayer, PathLayer, PolygonLayer } from '@deck.gl/layers'
 import { createIndiaBoundaryLayer } from '../../../../map/layers/indiaBoundaryLayer'
@@ -13,49 +10,10 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { NetworkFacility, NetworkConsignee, NetworkTrip } from '../../data/networkData'
 import type { BranchForNetwork } from '../../data/branchApiService'
 import { getFacilityColor, type FacilityType } from '../../data/networkData'
-
-const buildDarkMapStyle = (theme: FtMapTheme) => {
-  const tiles = getCartoTileUrlsForTheme(theme)
-  const fillExtrusionColor =
-    theme === 'light'
-      ? (['interpolate', ['linear'], ['get', 'render_height'], 0, 'lightgray', 200, 'royalblue', 400, 'lightblue'] as const)
-      : theme === 'night'
-        ? (['interpolate', ['linear'], ['get', 'render_height'], 0, FT_NIGHT_MAP.bgPrimary, 200, FT_NIGHT_MAP.bgSecondary, 400, FT_NIGHT_MAP.borderPrimary] as const)
-        : (['interpolate', ['linear'], ['get', 'render_height'], 0, FIGMA_DARK_MAP.bgPrimary, 200, FIGMA_DARK_MAP.bgSecondary, 400, FIGMA_DARK_MAP.borderPrimary] as const)
-
-  return {
-    version: 8 as const,
-    sources: {
-      'raster-tiles': {
-        type: 'raster' as const,
-        tiles,
-        tileSize: 256,
-        attribution: '',
-      },
-      'openfreemap': {
-        type: 'vector' as const,
-        url: 'https://tiles.openfreemap.org/planet',
-      },
-    },
-    layers: [
-      { id: 'base-tiles', type: 'raster' as const, source: 'raster-tiles', minzoom: 0, maxzoom: 22 },
-      {
-        id: '3d-buildings',
-        source: 'openfreemap',
-        'source-layer': 'building',
-        type: 'fill-extrusion' as const,
-        minzoom: 15,
-        filter: ['!=', ['get', 'hide_3d'], true],
-        paint: {
-          'fill-extrusion-color': fillExtrusionColor,
-          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, ['*', ['get', 'render_height'], 3]],
-          'fill-extrusion-base': ['case', ['>=', ['get', 'zoom'], 16], ['get', 'render_min_height'], 0],
-          'fill-extrusion-opacity': theme === 'light' ? 0.5 : 0.7,
-        },
-      },
-    ],
-  }
-}
+import {
+  MAP_FLOATER_BAR_STYLE,
+  mapFloaterActionStyle,
+} from '../shared/mapFloaterStyles'
 
 export interface ArcData {
   sourcePosition: [number, number]
@@ -185,7 +143,32 @@ export default function NetworkMap({
 }: NetworkMapProps) {
   const { isDark, isNight } = useFTTheme()
   const mapTheme = useMemo(() => resolveFtMapTheme(isDark, isNight), [isDark, isNight])
-  const darkMapStyle = useMemo(() => buildDarkMapStyle(mapTheme), [mapTheme])
+  const [showRoadsAndPoi, setShowRoadsAndPoi] = useState(true)
+  const mapStyle = useMemo(
+    () =>
+      showRoadsAndPoi
+        ? ({
+            version: 8,
+            sources: {
+              cartoRaster: {
+                type: 'raster',
+                tiles: getCartoTileUrlsForTheme(mapTheme),
+                tileSize: 256,
+              },
+            },
+            layers: [
+              {
+                id: 'carto-raster',
+                type: 'raster',
+                source: 'cartoRaster',
+                minzoom: 0,
+                maxzoom: 22,
+              },
+            ],
+          } as const)
+        : buildFtMapLibreStyle(mapTheme, true, { showRoads: false, showPois: false }),
+    [mapTheme, showRoadsAndPoi]
+  )
 
   const [consigneeTooltip, setConsigneeTooltip] = useState<{ x: number; y: number; c: NetworkConsignee } | null>(null)
   const [facilityTooltip, setFacilityTooltip] = useState<{
@@ -776,10 +759,8 @@ export default function NetworkMap({
           powerPreference: 'high-performance',
         }}
       >
-        <MapLibreMap mapStyle={darkMapStyle as any} attributionControl={false} />
+        <MapLibreMap mapStyle={mapStyle as any} attributionControl={false} />
       </DeckGL>
-
-      <MapBasemapVeil theme={mapTheme} />
 
       {/* Map controls — same glassmorphism bar as Exceptions */}
       <div
@@ -789,54 +770,31 @@ export default function NetworkMap({
           left: '50%',
           transform: 'translateX(-50%)',
           zIndex: 5,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '6px 10px',
-          borderRadius: '14px',
-          background: 'rgba(15,23,42,0.72)',
-          backdropFilter: 'blur(16px) saturate(1.4)',
-          WebkitBackdropFilter: 'blur(16px) saturate(1.4)',
-          border: '1px solid rgba(255,255,255,0.07)',
-          boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+          ...MAP_FLOATER_BAR_STYLE,
         }}
       >
         {onResetView && (
           <button
             type="button"
             onClick={onResetView}
-            style={{
-              padding: '5px 12px',
-              borderRadius: '10px',
-              border: '1px solid rgba(255,255,255,0.08)',
-              backgroundColor: 'rgba(255,255,255,0.04)',
-              color: 'rgba(255,255,255,0.7)',
-              fontSize: '11px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              letterSpacing: '0.02em',
-            }}
+            style={mapFloaterActionStyle()}
           >
             Reset view
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => setShowRoadsAndPoi((prev) => !prev)}
+          style={mapFloaterActionStyle('accent', showRoadsAndPoi)}
+          title="Toggle roads and POIs"
+        >
+          Roads & POI
+        </button>
         {onClearSelection && (selectedFacilityId || selectedLaneId) && (
           <button
             type="button"
             onClick={onClearSelection}
-            style={{
-              padding: '5px 12px',
-              borderRadius: '10px',
-              border: '1px solid rgba(255,255,255,0.08)',
-              backgroundColor: 'rgba(239,68,68,0.2)',
-              color: '#FCA5A5',
-              fontSize: '11px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              letterSpacing: '0.02em',
-            }}
+            style={mapFloaterActionStyle('critical', true)}
           >
             Clear selection
           </button>

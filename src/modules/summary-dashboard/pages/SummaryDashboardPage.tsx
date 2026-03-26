@@ -39,6 +39,7 @@ const getDefaultDateRange = () => {
 }
 
 export default function SummaryDashboardPage() {
+  const PAGE_HEADER_HEIGHT = 48
   const { availableTabs, canAccessTab } = usePermissions()
   const { setAppLoading } = useAppLoader()
   const location = useLocation()
@@ -308,11 +309,9 @@ export default function SummaryDashboardPage() {
   }
 
   return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* AppHeader — scrolls away when content is full-height map views */}
+    <div style={{ height: '100vh', overflowY: 'auto', overflowX: 'hidden' }}>
       <AppHeader />
 
-      {/* PageHeader — sticky at top */}
       <PageHeader />
 
       {/* Overlays (rendered via portals, always available) */}
@@ -329,12 +328,11 @@ export default function SummaryDashboardPage() {
         onClose={handleCloseDrawer}
       />
 
-      {/* Content area — fills remaining height */}
       <div style={{
-        flex: 1,
-        minHeight: 0,
         backgroundColor: 'var(--bg-primary)',
-        overflow: isMapView ? 'hidden' : 'auto',
+        height: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : 'auto',
+        minHeight: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : `calc(100vh - ${PAGE_HEADER_HEIGHT}px)`,
+        overflow: isMapView ? 'hidden' : 'visible',
       }}>
         {activeTab === 'war-room' ? (
           <LiveJourneysWarRoom />

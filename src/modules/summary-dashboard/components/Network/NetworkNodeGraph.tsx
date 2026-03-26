@@ -31,6 +31,26 @@ const NODE_ICONS: Record<string, string> = {
 // Cycle icons for variety
 const ICON_KEYS = ['warehouse', 'store', 'box', 'user', 'truck', 'map']
 
+const T = {
+  bg: 'var(--bg-primary)',
+  bgElevated: 'color-mix(in srgb, var(--bg-secondary) 82%, var(--bg-primary))',
+  bgOverlay: 'color-mix(in srgb, var(--bg-primary) 88%, transparent)',
+  bgOverlayStrong: 'color-mix(in srgb, var(--bg-primary) 94%, transparent)',
+  border: 'var(--border-primary)',
+  borderSoft: 'color-mix(in srgb, var(--border-primary) 60%, transparent)',
+  borderSubtle: 'color-mix(in srgb, var(--border-primary) 32%, transparent)',
+  text: 'var(--primary)',
+  textSecondary: 'var(--secondary)',
+  textTertiary: 'var(--tertiary)',
+  accent: 'var(--primary)',
+  accentSoft: 'color-mix(in srgb, var(--primary) 16%, transparent)',
+  accentGlow: 'color-mix(in srgb, var(--primary) 28%, transparent)',
+  success: 'var(--color-positive)',
+  successSoft: 'color-mix(in srgb, var(--color-positive) 16%, transparent)',
+  critical: 'var(--critical)',
+  criticalSoft: 'color-mix(in srgb, var(--critical) 16%, transparent)',
+} as const
+
 function calculateNodePosition(
   index: number,
   total: number,
@@ -181,7 +201,7 @@ export default function NetworkNodeGraph({
         inset: 0,
         display: 'flex',
         flexDirection: 'column',
-        background: '#000',
+        background: T.bg,
       }}
     >
       {/* Main orbital area — no header bar, cleaner look */}
@@ -202,7 +222,7 @@ export default function NetworkNodeGraph({
           style={{
             position: 'absolute',
             inset: 0,
-            background: 'radial-gradient(ellipse at center, rgba(99,102,241,0.06) 0%, rgba(0,0,0,0) 70%)',
+            background: 'radial-gradient(ellipse at center, color-mix(in srgb, var(--primary) 10%, transparent) 0%, transparent 70%)',
             pointerEvents: 'none',
           }}
         />
@@ -226,7 +246,7 @@ export default function NetworkNodeGraph({
               width: RING_RADIUS * 2,
               height: RING_RADIUS * 2,
               borderRadius: '50%',
-              border: '1px solid rgba(255,255,255,0.07)',
+              border: `1px solid ${T.borderSubtle}`,
               pointerEvents: 'none',
               zIndex: 5,
             }}
@@ -254,10 +274,10 @@ export default function NetworkNodeGraph({
               // Straight line from center to node
               const opacity = hasExpanded && !isSelected ? 0.04 : isSelected ? 0.35 : 0.1
               const stroke = isSelected
-                ? 'rgba(129,140,248,0.5)'
+                ? T.accentGlow
                 : isAtRisk
-                ? 'rgba(239,68,68,0.2)'
-                : 'rgba(255,255,255,0.08)'
+                ? T.criticalSoft
+                : T.borderSubtle
 
               return (
                 <line
@@ -291,7 +311,7 @@ export default function NetworkNodeGraph({
                 width: CENTER_RING_SIZE,
                 height: CENTER_RING_SIZE,
                 borderRadius: '50%',
-                border: '1px solid rgba(255,255,255,0.12)',
+                border: `1px solid ${T.borderSoft}`,
                 pointerEvents: 'none',
                 zIndex: 199,
               }}
@@ -306,8 +326,8 @@ export default function NetworkNodeGraph({
                 width: CENTER_SIZE,
                 height: CENTER_SIZE,
                 borderRadius: '50%',
-                background: 'radial-gradient(circle at 35% 35%, #c4b5fd 0%, #818CF8 30%, #6366F1 55%, #4338CA 80%, #312E81 100%)',
-                boxShadow: '0 0 60px rgba(99,102,241,0.25), 0 0 120px rgba(99,102,241,0.1)',
+                background: 'radial-gradient(circle at 35% 35%, color-mix(in srgb, white 42%, var(--primary)) 0%, color-mix(in srgb, white 18%, var(--primary)) 28%, var(--primary) 58%, color-mix(in srgb, var(--primary) 72%, var(--bg-primary)) 100%)',
+                boxShadow: '0 0 36px color-mix(in srgb, var(--primary) 24%, transparent), 0 0 90px color-mix(in srgb, var(--primary) 10%, transparent)',
                 zIndex: 200,
                 display: 'flex',
                 alignItems: 'center',
@@ -320,7 +340,7 @@ export default function NetworkNodeGraph({
                   width: CENTER_SIZE * 0.38,
                   height: CENTER_SIZE * 0.38,
                   borderRadius: '50%',
-                  background: 'radial-gradient(circle at 40% 40%, rgba(255,255,255,0.9) 0%, rgba(196,181,253,0.4) 60%, transparent 100%)',
+                  background: 'radial-gradient(circle at 40% 40%, color-mix(in srgb, white 82%, var(--primary)) 0%, color-mix(in srgb, white 36%, var(--primary)) 60%, transparent 100%)',
                 }}
               />
             </div>
@@ -337,7 +357,7 @@ export default function NetworkNodeGraph({
                 zIndex: 200,
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.9)', letterSpacing: '0.02em' }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: T.text, letterSpacing: '0.02em' }}>
                 {facilityName.length > 20 ? facilityName.slice(0, 20) + '…' : facilityName}
               </div>
             </div>
@@ -354,16 +374,16 @@ export default function NetworkNodeGraph({
 
             const nodeOpacity = hasExpanded && !isSelected ? 0.3 : 1
             const borderColor = isSelected
-              ? 'rgba(255,255,255,0.5)'
+              ? T.accentGlow
               : isAtRisk
-              ? 'rgba(239,68,68,0.4)'
-              : 'rgba(255,255,255,0.12)'
-            const bgColor = isSelected ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.6)'
+              ? T.criticalSoft
+              : T.borderSoft
+            const bgColor = isSelected ? T.accentSoft : T.bgOverlay
             const iconColor = isSelected
-              ? 'rgba(255,255,255,0.95)'
+              ? T.text
               : isAtRisk
-              ? 'rgba(239,68,68,0.7)'
-              : 'rgba(255,255,255,0.4)'
+              ? T.critical
+              : T.textSecondary
 
             return (
               <div key={node.id} style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, zIndex: isSelected ? 300 : 100 }}>
@@ -391,9 +411,9 @@ export default function NetworkNodeGraph({
                     backdropFilter: 'blur(8px)',
                     WebkitBackdropFilter: 'blur(8px)',
                     boxShadow: isSelected
-                      ? '0 0 30px rgba(99,102,241,0.2)'
+                      ? '0 0 30px color-mix(in srgb, var(--primary) 20%, transparent)'
                       : isAtRisk
-                      ? '0 0 20px rgba(239,68,68,0.1)'
+                      ? '0 0 20px color-mix(in srgb, var(--critical) 16%, transparent)'
                       : 'none',
                   }}
                 >
@@ -412,8 +432,8 @@ export default function NetworkNodeGraph({
                         width: 8,
                         height: 8,
                         borderRadius: '50%',
-                        background: '#EF4444',
-                        border: '1.5px solid #000',
+                        background: T.critical,
+                        border: `1.5px solid ${T.bg}`,
                       }}
                     />
                   )}
@@ -435,7 +455,7 @@ export default function NetworkNodeGraph({
                   <div style={{
                     fontSize: 11,
                     fontWeight: 500,
-                    color: isSelected ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
+                    color: isSelected ? T.text : T.textSecondary,
                     letterSpacing: '0.01em',
                     lineHeight: 1.3,
                   }}>
@@ -443,7 +463,7 @@ export default function NetworkNodeGraph({
                   </div>
                   {/* Journey count subtitle */}
                   {isSelected && (
-                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
+                    <div style={{ fontSize: 9, color: T.textTertiary, marginTop: 2 }}>
                       {node.journeyCount} journeys
                     </div>
                   )}
@@ -476,7 +496,7 @@ export default function NetworkNodeGraph({
                   y1={pos.y}
                   x2={CENTER}
                   y2={CENTER}
-                  stroke="rgba(129,140,248,0.35)"
+                  stroke={T.accentGlow}
                   strokeWidth="1.5"
                   strokeDasharray="4 4"
                 />
@@ -507,14 +527,14 @@ export default function NetworkNodeGraph({
                   left: CENTER - cardW / 2,
                   top: CENTER - cardH / 2,
                   width: cardW,
-                  background: 'rgba(8,8,14,0.97)',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: T.bgOverlayStrong,
+                  border: `1px solid ${T.borderSoft}`,
                   borderRadius: 16,
                   padding: '24px 24px 20px',
                   zIndex: 500,
                   backdropFilter: 'blur(24px)',
                   WebkitBackdropFilter: 'blur(24px)',
-                  boxShadow: '0 16px 64px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.04)',
+                  boxShadow: 'var(--shadow-2xl)',
                   // Smooth transition
                   opacity: cardVisible ? 1 : 0,
                   transform: cardVisible ? 'scale(1) translateY(0)' : 'scale(0.92) translateY(8px)',
@@ -530,51 +550,51 @@ export default function NetworkNodeGraph({
                       alignItems: 'center',
                       padding: '4px 12px',
                       borderRadius: 20,
-                      border: `1px solid ${isAtRisk ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.15)'}`,
+                      border: `1px solid ${isAtRisk ? T.criticalSoft : T.borderSoft}`,
                       fontSize: 10,
                       fontWeight: 600,
                       letterSpacing: '0.08em',
                       textTransform: 'uppercase' as const,
-                      color: isAtRisk ? '#EF4444' : 'rgba(255,255,255,0.75)',
+                      color: isAtRisk ? T.critical : T.textSecondary,
                     }}
                   >
                     {isAtRisk ? 'AT RISK' : 'HEALTHY'}
                   </div>
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.25)', fontWeight: 500 }}>
+                  <span style={{ fontSize: 10, color: T.textTertiary, fontWeight: 500 }}>
                     {expandedNode.journeyCount} active
                   </span>
                 </div>
 
                 {/* Name */}
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'rgba(255,255,255,0.95)', marginBottom: 6, letterSpacing: '-0.01em' }}>
+                <div style={{ fontSize: 18, fontWeight: 700, color: T.text, marginBottom: 6, letterSpacing: '-0.01em' }}>
                   {expandedNode.name}
                 </div>
 
                 {/* Description */}
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.38)', lineHeight: 1.5, marginBottom: 20 }}>
+                <div style={{ fontSize: 12, color: T.textSecondary, lineHeight: 1.5, marginBottom: 20 }}>
                   {direction === 'inbound' ? 'Inbound origin' : 'Outbound consignee'} with {expandedNode.journeyCount} journeys, {expandedNode.delayedCount} delayed.
                 </div>
 
                 {/* Divider */}
-                <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', marginBottom: 16 }} />
+                <div style={{ height: 1, background: T.borderSubtle, marginBottom: 16 }} />
 
                 {/* Energy Level bar */}
                 <div style={{ marginBottom: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
-                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', fontWeight: 500 }}>
+                    <span style={{ fontSize: 11, color: T.textSecondary, fontWeight: 500 }}>
                       Energy Level
                     </span>
-                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>
+                    <span style={{ fontSize: 11, color: T.text, fontWeight: 600 }}>
                       {energyPct}%
                     </span>
                   </div>
-                  <div style={{ width: '100%', height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                  <div style={{ width: '100%', height: 5, borderRadius: 3, background: T.borderSubtle, overflow: 'hidden' }}>
                     <div
                       style={{
                         width: cardVisible ? `${energyPct}%` : '0%',
                         height: '100%',
                         borderRadius: 3,
-                        background: 'linear-gradient(90deg, #818CF8, #A78BFA)',
+                        background: 'linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 65%, white))',
                         transition: 'width 0.7s cubic-bezier(0.16,1,0.3,1) 0.15s',
                       }}
                     />
@@ -584,22 +604,22 @@ export default function NetworkNodeGraph({
                 {/* Health bar */}
                 <div style={{ marginBottom: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
-                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', fontWeight: 500 }}>
+                    <span style={{ fontSize: 11, color: T.textSecondary, fontWeight: 500 }}>
                       On-Time
                     </span>
-                    <span style={{ fontSize: 11, color: isAtRisk ? '#EF4444' : '#22C55E', fontWeight: 600 }}>
+                    <span style={{ fontSize: 11, color: isAtRisk ? T.critical : T.success, fontWeight: 600 }}>
                       {healthPct}%
                     </span>
                   </div>
-                  <div style={{ width: '100%', height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                  <div style={{ width: '100%', height: 5, borderRadius: 3, background: T.borderSubtle, overflow: 'hidden' }}>
                     <div
                       style={{
                         width: cardVisible ? `${healthPct}%` : '0%',
                         height: '100%',
                         borderRadius: 3,
                         background: isAtRisk
-                          ? 'linear-gradient(90deg, #EF4444, #F87171)'
-                          : 'linear-gradient(90deg, #22C55E, #4ADE80)',
+                          ? 'linear-gradient(90deg, var(--critical), color-mix(in srgb, var(--critical) 65%, white))'
+                          : 'linear-gradient(90deg, var(--color-positive), color-mix(in srgb, var(--color-positive) 65%, white))',
                         transition: 'width 0.7s cubic-bezier(0.16,1,0.3,1) 0.2s',
                       }}
                     />
@@ -609,8 +629,8 @@ export default function NetworkNodeGraph({
                 {/* Connected nodes */}
                 {neighbors.length > 0 && (
                   <>
-                    <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', marginBottom: 12 }} />
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' as const, marginBottom: 8 }}>
+                    <div style={{ height: 1, background: T.borderSubtle, marginBottom: 12 }} />
+                    <div style={{ fontSize: 10, color: T.textTertiary, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' as const, marginBottom: 8 }}>
                       Connected Nodes
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -624,9 +644,9 @@ export default function NetworkNodeGraph({
                           style={{
                             padding: '5px 14px',
                             borderRadius: 8,
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            border: `1px solid ${T.borderSubtle}`,
                             fontSize: 11,
-                            color: 'rgba(255,255,255,0.55)',
+                            color: T.textSecondary,
                             cursor: 'pointer',
                             transition: 'border-color 0.2s, color 0.2s',
                             display: 'flex',
@@ -634,12 +654,12 @@ export default function NetworkNodeGraph({
                             gap: 5,
                           }}
                           onMouseEnter={(e) => {
-                            (e.currentTarget as HTMLElement).style.borderColor = 'rgba(129,140,248,0.3)'
-                            ;(e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.8)'
+                            ;(e.currentTarget as HTMLElement).style.borderColor = T.accentGlow
+                            ;(e.currentTarget as HTMLElement).style.color = T.text
                           }}
                           onMouseLeave={(e) => {
-                            (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.08)'
-                            ;(e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.55)'
+                            ;(e.currentTarget as HTMLElement).style.borderColor = T.borderSubtle
+                            ;(e.currentTarget as HTMLElement).style.color = T.textSecondary
                           }}
                         >
                           {n.name.length > 12 ? n.name.slice(0, 12) + '…' : n.name}
@@ -663,8 +683,8 @@ export default function NetworkNodeGraph({
             display: 'flex',
             flexDirection: 'column',
             gap: 2,
-            background: 'rgba(10,10,10,0.85)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            background: T.bgOverlayStrong,
+            border: `1px solid ${T.borderSubtle}`,
             borderRadius: 10,
             padding: 4,
             backdropFilter: 'blur(12px)',
@@ -686,7 +706,7 @@ export default function NetworkNodeGraph({
                 height: 32,
                 border: 'none',
                 background: 'transparent',
-                color: 'rgba(255,255,255,0.6)',
+                color: T.textSecondary,
                 borderRadius: 6,
                 cursor: 'pointer',
                 fontSize: 18,
@@ -695,7 +715,7 @@ export default function NetworkNodeGraph({
                 justifyContent: 'center',
                 transition: 'background 0.15s',
               }}
-              onMouseEnter={(e) => { (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.06)' }}
+              onMouseEnter={(e) => { (e.target as HTMLElement).style.background = T.accentSoft }}
               onMouseLeave={(e) => { (e.target as HTMLElement).style.background = 'transparent' }}
             >
               {btn.label}
@@ -710,7 +730,7 @@ export default function NetworkNodeGraph({
               height: 32,
               border: 'none',
               background: 'transparent',
-              color: 'rgba(255,255,255,0.6)',
+              color: T.textSecondary,
               borderRadius: 6,
               cursor: 'pointer',
               display: 'flex',
@@ -718,7 +738,7 @@ export default function NetworkNodeGraph({
               justifyContent: 'center',
               transition: 'background 0.15s',
             }}
-            onMouseEnter={(e) => { (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.06)' }}
+            onMouseEnter={(e) => { (e.target as HTMLElement).style.background = T.accentSoft }}
             onMouseLeave={(e) => { (e.target as HTMLElement).style.background = 'transparent' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -734,9 +754,9 @@ export default function NetworkNodeGraph({
             bottom: 16,
             left: 16,
             fontSize: 10,
-            color: 'rgba(255,255,255,0.4)',
-            background: 'rgba(10,10,10,0.85)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            color: T.textSecondary,
+            background: T.bgOverlayStrong,
+            border: `1px solid ${T.borderSubtle}`,
             borderRadius: 8,
             padding: '5px 12px',
             cursor: 'pointer',
@@ -759,7 +779,7 @@ export default function NetworkNodeGraph({
               width: 5,
               height: 5,
               borderRadius: '50%',
-              background: autoRotate ? '#22C55E' : 'rgba(255,255,255,0.2)',
+              background: autoRotate ? T.success : T.textTertiary,
             }}
           />
           {autoRotate ? 'Orbiting' : 'Paused'}
@@ -775,10 +795,10 @@ export default function NetworkNodeGraph({
             pointerEvents: 'none',
           }}
         >
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', fontWeight: 500, marginBottom: 2 }}>
+          <div style={{ fontSize: 11, color: T.textTertiary, fontWeight: 500, marginBottom: 2 }}>
             {direction === 'inbound' ? 'Inbound Origins' : 'Outbound Consignees'}
           </div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'rgba(255,255,255,0.85)', letterSpacing: '-0.02em' }}>
+          <div style={{ fontSize: 20, fontWeight: 700, color: T.text, letterSpacing: '-0.02em' }}>
             {nodes.length}
           </div>
         </div>

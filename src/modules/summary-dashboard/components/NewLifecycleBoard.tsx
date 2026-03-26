@@ -577,12 +577,13 @@ export default function NewLifecycleBoard({
   }
 
   return (
-    <div style={{
-      border: thinBorder,
-      borderRadius: 'var(--radius-md)',
-      overflow: 'hidden'
-    }}>
-      <div style={{ overflowX: 'auto' }}>
+    <div style={{ padding: 'var(--spacing-x5) var(--spacing-x5) 0' }}>
+      <div style={{
+        border: thinBorder,
+        borderRadius: 'var(--radius-md)',
+        overflow: 'hidden'
+      }}>
+        <div style={{ overflowX: 'auto' }}>
         {/* Stage Header */}
         <HeaderRow stages={lifecycleStages} />
 
@@ -633,15 +634,16 @@ export default function NewLifecycleBoard({
             />
           </>
         )}
-      </div>
+        </div>
 
-      {error && (
-        <ErrorBanner
-          message={error}
-          onRetry={onRetry}
-          variant="inline"
-        />
-      )}
+        {error && (
+          <ErrorBanner
+            message={error}
+            onRetry={onRetry}
+            variant="inline"
+          />
+        )}
+      </div>
     </div>
   )
 }

@@ -449,7 +449,7 @@ export default function WelcomeScreen({ onRunAnalysis }: WelcomeScreenProps) {
           >
             <div style={{
               fontSize: 11, fontWeight: 600, fontFamily: FONT_M, letterSpacing: '0.15em',
-              color: '#FE8E11', marginBottom: 8, textTransform: 'uppercase',
+              color: 'var(--warning)', marginBottom: 8, textTransform: 'uppercase',
             }}>
               TigerSight AI
             </div>
@@ -466,7 +466,7 @@ export default function WelcomeScreen({ onRunAnalysis }: WelcomeScreenProps) {
               Diversion Detection
             </h1>
             <div style={{
-              fontSize: 13, color: `${C.text}70`, fontFamily: FONT_B,
+              fontSize: 13, color: 'color-mix(in srgb, var(--primary) 70%, transparent)', fontFamily: FONT_B,
               maxWidth: 320, margin: '0 auto', lineHeight: 1.6,
             }}>
               Real-time route analysis powered by OSRM &amp; GPS intelligence
@@ -482,14 +482,14 @@ export default function WelcomeScreen({ onRunAnalysis }: WelcomeScreenProps) {
               display: 'flex', gap: 24, justifyContent: 'center',
               margin: '24px 0 28px',
               padding: '14px 0',
-              borderTop: `1px solid ${C.border}60`,
-              borderBottom: `1px solid ${C.border}60`,
+              borderTop: '1px solid color-mix(in srgb, var(--border-primary) 60%, transparent)',
+              borderBottom: '1px solid color-mix(in srgb, var(--border-primary) 60%, transparent)',
             }}
           >
             {[
-              { label: 'Modules', value: '7', color: '#FE8E11' },
-              { label: 'Scoring Layers', value: '5', color: '#818CF8' },
-              { label: 'Detection Rate', value: '98', suffix: '%', color: '#00FF88' },
+              { label: 'Modules', value: '7', color: 'var(--warning)' },
+              { label: 'Scoring Layers', value: '5', color: 'var(--primary)' },
+              { label: 'Detection Rate', value: '98', suffix: '%', color: 'var(--color-positive)' },
             ].map((stat, i) => (
               <motion.div
                 key={stat.label}
@@ -579,10 +579,10 @@ export default function WelcomeScreen({ onRunAnalysis }: WelcomeScreenProps) {
                   transition={{ delay: 1.4 + i * 0.1, duration: 0.4 }}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 5,
-                    fontSize: 10, color: `${C.text}50`, fontFamily: FONT_M,
+                    fontSize: 10, color: 'color-mix(in srgb, var(--primary) 50%, transparent)', fontFamily: FONT_M,
                   }}
                 >
-                  <Icon size={10} color={`${C.text}40`} />
+                  <Icon size={10} color="color-mix(in srgb, var(--primary) 40%, transparent)" />
                   {cap.text}
                 </motion.div>
               )
@@ -597,13 +597,13 @@ export default function WelcomeScreen({ onRunAnalysis }: WelcomeScreenProps) {
           transition={{ delay: 1.6, duration: 0.5 }}
           style={{
             marginTop: 24,
-            fontSize: 10, fontFamily: FONT_M, color: `${C.text}25`,
+            fontSize: 10, fontFamily: FONT_M, color: 'color-mix(in srgb, var(--primary) 25%, transparent)',
             letterSpacing: '0.08em', display: 'flex', alignItems: 'center', gap: 6,
           }}
         >
           <div style={{
             width: 5, height: 5, borderRadius: '50%',
-            background: '#FE8E11', boxShadow: '0 0 8px rgba(254,142,17,0.4)',
+            background: 'var(--warning)', boxShadow: '0 0 8px color-mix(in srgb, var(--warning) 40%, transparent)',
             animation: 'pulse-dot 2s infinite',
           }} />
           POWERED BY TIGERSIGHT

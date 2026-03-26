@@ -98,6 +98,8 @@ export interface DimensionCount {
   count: number
   /** API fteid for server-side filtering (BRH-xxx for branch, COM-xxx for transporter) */
   fteid?: string
+  /** Optional per-delay-bucket counts used by stacked exception drilldown charts. */
+  buckets?: Partial<DelayBuckets>
 }
 
 /** Result from exception count API (journey-snapshot count with alerts). */

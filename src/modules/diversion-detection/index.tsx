@@ -27,11 +27,23 @@ const VERDICT_COLORS: Record<string, [number, number, number]> = {
 }
 
 const VERDICT_HEX: Record<string, string> = {
-  clean: '#00FF88',
-  watch: '#FFB800',
-  suspected: '#FF8C00',
-  confirmed: '#FF3366',
+  clean: 'var(--color-positive)',
+  watch: 'var(--warning)',
+  suspected: 'color-mix(in srgb, var(--warning) 80%, var(--critical))',
+  confirmed: 'var(--critical)',
 }
+
+const SUSPECTED_COLOR = VERDICT_HEX.suspected
+const SUSPECTED_BG = 'color-mix(in srgb, var(--warning) 12%, transparent)'
+const SUSPECTED_BORDER = 'color-mix(in srgb, var(--warning) 24%, transparent)'
+const PANEL_BG = 'color-mix(in srgb, var(--bg-primary) 90%, transparent)'
+const PANEL_BG_STRONG = 'color-mix(in srgb, var(--bg-primary) 95%, transparent)'
+const PANEL_BG_SOFT = 'color-mix(in srgb, var(--bg-primary) 80%, transparent)'
+const BORDER_SOFT = 'color-mix(in srgb, var(--border-primary) 40%, transparent)'
+const BORDER_SUBTLE = 'color-mix(in srgb, var(--border-primary) 30%, transparent)'
+const BORDER_STRONG = 'color-mix(in srgb, var(--border-primary) 60%, transparent)'
+const TEXT_MUTED = 'color-mix(in srgb, var(--primary) 50%, transparent)'
+const TEXT_FAINT = 'color-mix(in srgb, var(--primary) 25%, transparent)'
 
 const VERDICT_ICONS = { clean: CheckCircle, watch: Eye, suspected: AlertTriangle, confirmed: Shield }
 
@@ -404,13 +416,13 @@ export default function DiversionDetection() {
       {/* ── Top bar ──────────────────────────────────────────────── */}
       <div style={{
         position: 'absolute', top: 0, left: 0, right: 0, height: 56, zIndex: 20,
-        background: `${C.bg}E6`, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
+        background: PANEL_BG, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
         borderBottom: `1px solid ${C.border}`,
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0 20px',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <AlertTriangle size={18} color="#FF8C00" />
+          <AlertTriangle size={18} color={SUSPECTED_COLOR} />
           <span style={{ fontSize: 13, fontWeight: 600, fontFamily: FONT_D, color: C.text, letterSpacing: '0.02em' }}>
             DIVERSION DETECTION
           </span>
@@ -434,16 +446,16 @@ export default function DiversionDetection() {
             onClick={runAnalysis}
             disabled={analysisState === 'running'}
             style={{
-              padding: '7px 18px', borderRadius: 8, border: `1px solid #FF8C00`,
-              background: analysisState === 'running' ? `#FF8C0020` : `#FF8C0018`,
-              color: '#FF8C00', fontSize: 12, fontWeight: 600, fontFamily: FONT_M,
+              padding: '7px 18px', borderRadius: 8, border: `1px solid ${SUSPECTED_BORDER}`,
+              background: analysisState === 'running' ? 'color-mix(in srgb, var(--warning) 14%, transparent)' : SUSPECTED_BG,
+              color: SUSPECTED_COLOR, fontSize: 12, fontWeight: 600, fontFamily: FONT_M,
               cursor: analysisState === 'running' ? 'wait' : 'pointer',
               letterSpacing: '0.03em', display: 'flex', alignItems: 'center', gap: 6,
             }}
           >
             {analysisState === 'running' ? (
               <>
-                <span style={{ display: 'inline-block', animation: 'spin 1s linear infinite', width: 14, height: 14, border: '2px solid #FF8C0040', borderTop: '2px solid #FF8C00', borderRadius: '50%' }} />
+                <span style={{ display: 'inline-block', animation: 'spin 1s linear infinite', width: 14, height: 14, border: `2px solid ${SUSPECTED_BORDER}`, borderTop: `2px solid ${SUSPECTED_COLOR}`, borderRadius: '50%' }} />
                 Analyzing...
               </>
             ) : (
@@ -457,10 +469,10 @@ export default function DiversionDetection() {
       {analysisState !== 'idle' && (
         <div style={{
           position: 'absolute', top: 56, left: 0, bottom: 0, width: 320, zIndex: 15,
-          background: `${C.bg}E6`, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
+          background: PANEL_BG, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
           borderRight: `1px solid ${C.border}`, overflowY: 'auto',
         }}>
-          <div style={{ padding: '16px 16px 8px', borderBottom: `1px solid ${C.border}40` }}>
+          <div style={{ padding: '16px 16px 8px', borderBottom: `1px solid ${BORDER_SOFT}` }}>
             <div style={{ fontSize: 11, fontWeight: 600, fontFamily: FONT_M, color: C.muted, letterSpacing: '0.06em' }}>
               ACTIVE JOURNEYS ({trips.length})
             </div>
@@ -485,8 +497,8 @@ export default function DiversionDetection() {
                 onClick={() => { setSelectedTripId(isSelected ? null : trip.id); if (!isSelected) flyToTrip(trip) }}
                 style={{
                   width: '100%', textAlign: 'left', padding: '14px 16px',
-                  border: 'none', borderBottom: `1px solid ${C.border}30`,
-                  background: isSelected ? `${VERDICT_HEX[vKey]}0D` : 'transparent',
+                  border: 'none', borderBottom: `1px solid ${BORDER_SUBTLE}`,
+                  background: isSelected ? `color-mix(in srgb, ${VERDICT_HEX[vKey]} 12%, transparent)` : 'transparent',
                   cursor: 'pointer', color: C.text, fontFamily: FONT_B,
                   transition: 'background 0.2s',
                 }}
@@ -511,12 +523,12 @@ export default function DiversionDetection() {
                     <span style={{ fontSize: 10, color: C.muted, fontFamily: FONT_M }}>Progress</span>
                     <span style={{ fontSize: 10, color: C.muted, fontFamily: FONT_M }}>{trip.progressPct}%</span>
                   </div>
-                  <div style={{ height: 3, borderRadius: 2, background: `${C.text}10` }}>
+                  <div style={{ height: 3, borderRadius: 2, background: 'color-mix(in srgb, var(--primary) 10%, transparent)' }}>
                     <div style={{ width: `${trip.progressPct}%`, height: '100%', borderRadius: 2, background: VERDICT_HEX[vKey], transition: 'width 0.6s' }} />
                   </div>
                 </div>
                 {/* Last ping */}
-                <div style={{ fontSize: 10, color: `${C.text}40`, fontFamily: FONT_M }}>
+                <div style={{ fontSize: 10, color: TEXT_MUTED, fontFamily: FONT_M }}>
                   {minsAgo !== null && `Last ping: ${minsAgo}m ago`}
                   {trip.currentSpeed > 0 && ` · ${trip.currentSpeed.toFixed(0)} km/h`}
                 </div>
@@ -530,7 +542,7 @@ export default function DiversionDetection() {
       {selectedTrip && selectedVerdict && (
         <div style={{
           position: 'absolute', top: 56, right: 0, bottom: 0, width: 400, zIndex: 15,
-          background: `${C.bg}F2`, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
+          background: PANEL_BG_STRONG, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
           borderLeft: `1px solid ${C.border}`, overflowY: 'auto',
           animation: 'slide-in-right 0.3s ease-out',
         }}>
@@ -542,14 +554,14 @@ export default function DiversionDetection() {
           </button>
 
           {/* Section 1: Header */}
-          <div style={{ padding: '20px 20px 16px', borderBottom: `1px solid ${C.border}40` }}>
+          <div style={{ padding: '20px 20px 16px', borderBottom: `1px solid ${BORDER_SOFT}` }}>
             <div style={{ fontSize: 16, fontWeight: 700, fontFamily: FONT_D, marginBottom: 4 }}>
               {selectedTrip.vehicleNumber}
             </div>
             <div style={{ fontSize: 12, color: C.muted, marginBottom: 4 }}>
               {selectedTrip.plantName} → {selectedTrip.consigneeName}
             </div>
-            <div style={{ fontSize: 11, color: `${C.text}40`, fontFamily: FONT_M, marginBottom: 12 }}>
+            <div style={{ fontSize: 11, color: TEXT_MUTED, fontFamily: FONT_M, marginBottom: 12 }}>
               <Clock size={10} style={{ marginRight: 4, verticalAlign: 'middle' }} />
               {new Date(selectedTrip.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               {' · '}
@@ -561,7 +573,7 @@ export default function DiversionDetection() {
           </div>
 
           {/* Section 2: Score breakdown */}
-          <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border}40` }}>
+          <div style={{ padding: '16px 20px', borderBottom: `1px solid ${BORDER_SOFT}` }}>
             <div style={{ fontSize: 11, fontWeight: 600, fontFamily: FONT_M, color: C.muted, letterSpacing: '0.06em', marginBottom: 12 }}>
               EVIDENCE SCORES
             </div>
@@ -589,7 +601,7 @@ export default function DiversionDetection() {
                       {(item.value * 100).toFixed(0)}%{isMax ? ' ←' : ''}
                     </span>
                   </div>
-                  <div style={{ height: 5, borderRadius: 3, background: `${C.text}08`, overflow: 'hidden', boxShadow: isMax ? `0 0 8px ${barColor}30` : 'none' }}>
+                  <div style={{ height: 5, borderRadius: 3, background: 'color-mix(in srgb, var(--primary) 8%, transparent)', overflow: 'hidden', boxShadow: isMax ? `0 0 8px color-mix(in srgb, ${barColor} 30%, transparent)` : 'none' }}>
                     <div style={{
                       width: `${item.value * 100}%`, height: '100%', borderRadius: 3,
                       background: barColor, transition: 'width 0.8s ease',
@@ -600,7 +612,7 @@ export default function DiversionDetection() {
               )
             })}
             {/* Final score */}
-            <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 8, background: `${C.surface}`, border: `1px solid ${C.border}60` }}>
+            <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 8, background: C.surface, border: `1px solid ${BORDER_STRONG}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 12, fontWeight: 600, fontFamily: FONT_D }}>Final Score</span>
                 <span style={{ fontSize: 20, fontWeight: 700, fontFamily: FONT_M, color: VERDICT_HEX[selectedVerdict.verdict] }}>
@@ -611,7 +623,7 @@ export default function DiversionDetection() {
           </div>
 
           {/* Section 3: Evidence summary */}
-          <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border}40` }}>
+          <div style={{ padding: '16px 20px', borderBottom: `1px solid ${BORDER_SOFT}` }}>
             <div style={{ fontSize: 11, fontWeight: 600, fontFamily: FONT_M, color: C.muted, letterSpacing: '0.06em', marginBottom: 10 }}>
               EVIDENCE
             </div>
@@ -622,7 +634,7 @@ export default function DiversionDetection() {
                   <span style={{ color: isStrong ? VERDICT_HEX.confirmed : VERDICT_HEX.watch, flexShrink: 0, fontSize: 13 }}>
                     {isStrong ? '●' : '▲'}
                   </span>
-                  <span style={{ color: `${C.text}B0` }}>{ev}</span>
+                  <span style={{ color: 'color-mix(in srgb, var(--primary) 70%, white)' }}>{ev}</span>
                 </div>
               )
             })}
@@ -630,7 +642,7 @@ export default function DiversionDetection() {
 
           {/* Section 4: Stop events timeline */}
           {selectedVerdict.stopEvents.length > 0 && (
-            <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border}40` }}>
+            <div style={{ padding: '16px 20px', borderBottom: `1px solid ${BORDER_SOFT}` }}>
               <div style={{ fontSize: 11, fontWeight: 600, fontFamily: FONT_M, color: C.muted, letterSpacing: '0.06em', marginBottom: 10 }}>
                 STOP EVENTS ({selectedVerdict.stopEvents.length})
               </div>
@@ -643,8 +655,8 @@ export default function DiversionDetection() {
                     onClick={() => setViewState({ ...viewState, latitude: stop.lat, longitude: stop.lon, zoom: 13 })}
                     style={{
                       width: '100%', textAlign: 'left', display: 'flex', gap: 10, padding: '10px 12px', marginBottom: 6,
-                      borderRadius: 8, border: `1px solid ${isFlagged ? `${VERDICT_HEX.confirmed}30` : `${C.border}60`}`,
-                      background: isFlagged ? `${VERDICT_HEX.confirmed}08` : C.surface,
+                      borderRadius: 8, border: `1px solid ${isFlagged ? `color-mix(in srgb, ${VERDICT_HEX.confirmed} 30%, transparent)` : BORDER_STRONG}`,
+                      background: isFlagged ? `color-mix(in srgb, ${VERDICT_HEX.confirmed} 8%, transparent)` : C.surface,
                       cursor: 'pointer', color: C.text, fontFamily: FONT_B,
                     }}
                   >
@@ -691,13 +703,13 @@ export default function DiversionDetection() {
       {analysisState === 'running' && (
         <div style={{
           position: 'absolute', inset: 0, zIndex: 30,
-          background: `${C.bg}CC`, backdropFilter: 'blur(8px)',
+          background: PANEL_BG_SOFT, backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
           <div style={{
             width: 480, padding: '28px 32px', borderRadius: 16,
             background: C.surface, border: `1px solid ${C.border}`,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+            boxShadow: 'var(--shadow-2xl)',
           }}>
             <div style={{ fontSize: 14, fontWeight: 600, fontFamily: FONT_D, color: C.text, marginBottom: 20 }}>
               Analyzing active journeys...
@@ -708,9 +720,9 @@ export default function DiversionDetection() {
               return (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, fontSize: 12, fontFamily: FONT_M }}>
                   <span style={{ width: 16, textAlign: 'center', fontSize: 12 }}>
-                    {isDone ? <span style={{ color: C.success }}>✓</span> : isCurrent ? <span style={{ color: '#FF8C00', animation: 'spin 1s linear infinite', display: 'inline-block' }}>◌</span> : <span style={{ color: `${C.text}20` }}>·</span>}
+                    {isDone ? <span style={{ color: C.success }}>✓</span> : isCurrent ? <span style={{ color: SUSPECTED_COLOR, animation: 'spin 1s linear infinite', display: 'inline-block' }}>◌</span> : <span style={{ color: TEXT_FAINT }}>·</span>}
                   </span>
-                  <span style={{ color: isDone ? `${C.text}80` : isCurrent ? C.text : `${C.text}30` }}>
+                  <span style={{ color: isDone ? 'color-mix(in srgb, var(--primary) 80%, transparent)' : isCurrent ? C.text : 'color-mix(in srgb, var(--primary) 30%, transparent)' }}>
                     {step}...
                   </span>
                 </div>
@@ -746,7 +758,7 @@ function VerdictBadge({ verdict, small, large, confidence }: { verdict: string; 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{
           padding: '6px 14px', borderRadius: 8, display: 'inline-flex', alignItems: 'center', gap: 6,
-          background: `${color}18`, border: `1px solid ${color}40`, color,
+          background: `color-mix(in srgb, ${color} 18%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 40%, transparent)`, color,
           fontSize: 13, fontWeight: 700, fontFamily: FONT_D, textTransform: 'uppercase', letterSpacing: '0.04em',
         }}>
           <Icon size={15} />
@@ -764,7 +776,7 @@ function VerdictBadge({ verdict, small, large, confidence }: { verdict: string; 
   return (
     <span style={{
       fontSize: small ? 9 : 10, fontWeight: 600, color, letterSpacing: '0.04em', textTransform: 'uppercase',
-      background: `${color}14`, border: `1px solid ${color}30`, borderRadius: 5, padding: small ? '1px 6px' : '2px 8px',
+      background: `color-mix(in srgb, ${color} 14%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 30%, transparent)`, borderRadius: 5, padding: small ? '1px 6px' : '2px 8px',
       fontFamily: FONT_M,
     }}>
       {label}
@@ -775,8 +787,8 @@ function VerdictBadge({ verdict, small, large, confidence }: { verdict: string; 
 function ToggleChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} style={{
-      padding: '3px 10px', borderRadius: 6, border: `1px solid ${active ? '#FF8C0040' : C.border}`,
-      background: active ? '#FF8C0015' : 'transparent', color: active ? '#FF8C00' : C.muted,
+      padding: '3px 10px', borderRadius: 6, border: `1px solid ${active ? SUSPECTED_BORDER : C.border}`,
+      background: active ? SUSPECTED_BG : 'transparent', color: active ? SUSPECTED_COLOR : C.muted,
       fontSize: 10, fontWeight: 500, fontFamily: FONT_M, cursor: 'pointer', letterSpacing: '0.02em',
     }}>
       {label}
@@ -788,8 +800,8 @@ function ActionButton({ icon, label, onClick, accent }: { icon: React.ReactNode;
   return (
     <button type="button" onClick={onClick} style={{
       width: '100%', padding: '8px 12px', borderRadius: 8,
-      border: `1px solid ${accent ? `${VERDICT_HEX.confirmed}30` : `${C.border}60`}`,
-      background: accent ? `${VERDICT_HEX.confirmed}08` : C.surface,
+      border: `1px solid ${accent ? `color-mix(in srgb, ${VERDICT_HEX.confirmed} 30%, transparent)` : BORDER_STRONG}`,
+      background: accent ? `color-mix(in srgb, ${VERDICT_HEX.confirmed} 8%, transparent)` : C.surface,
       color: accent ? VERDICT_HEX.confirmed : C.text, fontSize: 12, fontFamily: FONT_B,
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left',
     }}>
