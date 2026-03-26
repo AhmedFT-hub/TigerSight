@@ -1,6 +1,9 @@
 import { useState, useCallback, useEffect } from 'react'
+import { cn } from 'ft-design-system'
 import { Icon } from 'ft-design-system'
 import ModuleNavigationTabs from './ModuleNavigationTabs'
+import { useChromeMode } from './shared/chromeMode'
+import { getChromeBorderColor, getChromeInsetClass, getChromeInsetStyle, getChromeSurfaceClass, getChromeSurfaceStyle } from './shared/chromeSurface'
 
 interface PageHeaderProps {
   /** Whether to use sticky positioning */
@@ -11,6 +14,9 @@ interface PageHeaderProps {
 
 export default function PageHeader({ sticky = true, topOffset = 0 }: PageHeaderProps) {
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement)
+  const { chromeMode, toggleChromeMode } = useChromeMode()
+  const glassControlStyle = chromeMode === 'glass' ? getChromeInsetStyle(chromeMode) : { backgroundColor: 'transparent' as const }
+  const dividerColor = getChromeBorderColor(chromeMode)
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -28,14 +34,16 @@ export default function PageHeader({ sticky = true, topOffset = 0 }: PageHeaderP
 
   return (
     <div
+      className={getChromeSurfaceClass(chromeMode, 'primary')}
       style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '0 var(--spacing-x5)',
         height: 48,
-        backgroundColor: 'var(--bg-primary)',
-        borderBottom: '1px solid var(--border-primary)',
+        ...getChromeSurfaceStyle(chromeMode, 'primary'),
+        borderBottom: `1px solid ${dividerColor}`,
+        boxShadow: `inset 0 -1px 0 ${dividerColor}`,
         ...(sticky ? {
           position: 'sticky' as const,
           top: topOffset,
@@ -65,20 +73,45 @@ export default function PageHeader({ sticky = true, topOffset = 0 }: PageHeaderP
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
         <button
           type="button"
-          onClick={toggleFullscreen}
-          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          onClick={toggleChromeMode}
+          title={chromeMode === 'glass' ? 'Switch to solid chrome' : 'Switch to glass chrome'}
+          aria-label={chromeMode === 'glass' ? 'Switch to solid chrome' : 'Switch to glass chrome'}
+          className={cn(chromeMode === 'glass' && getChromeInsetClass(chromeMode))}
           style={{
-            width: 32,
             height: 32,
+            padding: '0 var(--spacing-x3)',
             borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-primary)',
-            backgroundColor: 'transparent',
+            ...glassControlStyle,
+            border: chromeMode === 'glass' ? glassControlStyle.border : '1px solid var(--border-primary)',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'var(--text-secondary)',
+            color: 'var(--text-primary)',
+            fontSize: 'var(--font-size-sm-rem)',
+            fontWeight: 600,
+            transition: 'all 0.15s',
+          }}
+        >
+          Glass
+        </button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          className={cn(chromeMode === 'glass' && getChromeInsetClass(chromeMode))}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 'var(--radius-md)',
+            ...glassControlStyle,
+            border: chromeMode === 'glass' ? glassControlStyle.border : '1px solid var(--border-primary)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: chromeMode === 'glass' ? 'var(--text-primary)' : 'var(--text-secondary)',
             transition: 'all 0.15s',
           }}
           onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-primary)' }}

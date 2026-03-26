@@ -9,6 +9,8 @@ import { useAuth } from '../auth/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { getCompanyInfo } from '../data/companyApiService'
 import { useCompanyHierarchy } from '../hooks/useRealApiData'
+import { useChromeMode } from './shared/chromeMode'
+import { getChromeInsetClass, getChromeInsetStyle, getChromeSurfaceClass, getChromeSurfaceStyle } from './shared/chromeSurface'
 
 export const SUMMARY_APP_HEADER_HEIGHT = 72
 
@@ -33,6 +35,7 @@ export default function AppHeader() {
   const [companyDisplayName, setCompanyDisplayName] = useState('')
   const [companyLogoName, setCompanyLogoName] = useState<LogoName | null>(null)
   const { data: hierarchyData, error: hierarchyError } = useCompanyHierarchy()
+  const { chromeMode } = useChromeMode()
 
   // Theme from FTProvider
   const ftTheme = useFTTheme()
@@ -132,8 +135,9 @@ export default function AppHeader() {
 
   return (
     <div
+      className={getChromeSurfaceClass(chromeMode, 'secondary')}
       style={{
-        backgroundColor: 'var(--bg-secondary)',
+        ...getChromeSurfaceStyle(chromeMode, 'secondary'),
         borderBottom: '1px solid var(--border-primary)',
       }}
     >
@@ -141,8 +145,8 @@ export default function AppHeader() {
         key={`${currentTheme}-${headerCompany.name}`}
         size="xl"
         device="Desktop"
-        glass={false}
-        className="w-full max-w-none summary-app-header"
+        glass={chromeMode === 'glass' ? 'prominent' : false}
+        className={`w-full max-w-none summary-app-header ${chromeMode === 'glass' ? 'summary-app-header-glass' : 'summary-app-header-solid'}`}
         leftAddon={() => (
           <div
             style={{
@@ -152,8 +156,9 @@ export default function AppHeader() {
             }}
           >
             <div
+              className={getChromeInsetClass(chromeMode)}
               style={{
-                background: 'var(--bg-secondary)',
+                ...getChromeInsetStyle(chromeMode),
                 borderRadius: '9999px',
                 padding: 'var(--spacing-x4)',
                 display: 'flex',

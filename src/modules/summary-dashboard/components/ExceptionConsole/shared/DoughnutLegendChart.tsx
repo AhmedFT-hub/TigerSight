@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip } from 'chart.js'
 import { Doughnut } from 'react-chartjs-2'
+import { useChromeMode } from '../../shared/chromeMode'
+import { getChromeInsetClass, getChromeInsetStyle } from '../../shared/chromeSurface'
 
 ChartJS.register(ArcElement, ChartTooltip)
 
@@ -20,6 +22,7 @@ export default function DoughnutLegendChart({ items, selectedKey, onItemClick }:
   selectedKey?: string | null
   onItemClick?: (key: string | null) => void
 }) {
+  const { chromeMode } = useChromeMode()
   const doughnutData = useMemo(() => ({
     labels: items.map(i => i.label),
     datasets: [{
@@ -38,8 +41,10 @@ export default function DoughnutLegendChart({ items, selectedKey, onItemClick }:
   }), [])
 
   return (
-    <div style={{
-      border: '1px solid var(--border-primary)',
+    <div
+      className={getChromeInsetClass(chromeMode)}
+      style={{
+      ...getChromeInsetStyle(chromeMode),
       borderRadius: 'var(--radius-md)',
       padding: 'var(--spacing-x3)',
       display: 'flex',
@@ -48,7 +53,8 @@ export default function DoughnutLegendChart({ items, selectedKey, onItemClick }:
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-    }}>
+    }}
+    >
       {/* Doughnut — responsive: shrinks in narrow panels, wraps before legend */}
       <div style={{
         width: 'min(160px, 100%)',
@@ -75,7 +81,7 @@ export default function DoughnutLegendChart({ items, selectedKey, onItemClick }:
                 padding: 'var(--spacing-x2) var(--spacing-x3)',
                 borderRadius: 'var(--radius-sm)',
                 border: `1px solid ${isActive ? item.color : 'var(--border-secondary)'}`,
-                background: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
+                background: isActive ? 'color-mix(in srgb, var(--bg-secondary) 76%, transparent)' : 'transparent',
                 cursor: onItemClick ? 'pointer' : 'default',
                 textAlign: 'left',
               }}

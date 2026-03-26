@@ -35,6 +35,8 @@ import {
   mapFloaterCheckboxStyle,
   mapFloaterPillStyle,
 } from '../shared/mapFloaterStyles'
+import { useChromeMode } from '../shared/chromeMode'
+import { getChromeInsetClass, getChromeInsetStyle } from '../shared/chromeSurface'
 
 const DEFAULT_VIEW = {
   longitude: 77.5946,
@@ -118,6 +120,7 @@ function NetworkViewSwitcher() {
 }
 
 export default function NetworkDashboard() {
+  const { chromeMode } = useChromeMode()
   const [introComplete, setIntroComplete] = useState(false)
   const [branches, setBranches] = useState<BranchForNetwork[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
@@ -795,14 +798,16 @@ export default function NetworkDashboard() {
       <NetworkViewSwitcher />
       <div style={{ padding: 'var(--spacing-x4) var(--spacing-x5)', flexShrink: 0 }}>
         <div style={{ display: 'flex', gap: 'var(--spacing-x2)' }}>
-          <div style={{ flex: 1, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)', border: '1px solid var(--border-secondary)' }}>
+          <div className={getChromeInsetClass(chromeMode)} style={{ ...getChromeInsetStyle(chromeMode), flex: 1, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-secondary)' }}>
             <div style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: 'var(--tertiary)', marginBottom: 'var(--spacing-x1)' }}>Facilities</div>
             <div style={{ fontSize: 'var(--font-size-xl-rem)', fontWeight: 700, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
               {locationFilter === 'consignees' && loadingConsignees ? '—' : locationFilter === 'places' && loadingPlaces ? '—' : filteredFacilities.length}
             </div>
           </div>
-          <div style={{ flex: 1, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)',
-            background: facilitiesAtRisk > 0 ? 'var(--critical-light)' : 'var(--bg-secondary)',
+          <div className={facilitiesAtRisk > 0 ? undefined : getChromeInsetClass(chromeMode)} style={{ flex: 1, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)',
+            ...(facilitiesAtRisk > 0
+              ? { background: 'color-mix(in srgb, var(--critical) 14%, transparent)' }
+              : getChromeInsetStyle(chromeMode)),
             border: `1px solid ${facilitiesAtRisk > 0 ? 'var(--critical)' : 'var(--border-secondary)'}` }}>
             <div style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: 'var(--tertiary)', marginBottom: 'var(--spacing-x1)' }}>At Risk</div>
             <div style={{ fontSize: 'var(--font-size-xl-rem)', fontWeight: 700,
@@ -837,6 +842,7 @@ export default function NetworkDashboard() {
       `}</style>
 
       <MapShell
+        panelMode="auto"
         leftPanelWidth="25%"
         rightPanelWidth={420}
         leftPanel={{

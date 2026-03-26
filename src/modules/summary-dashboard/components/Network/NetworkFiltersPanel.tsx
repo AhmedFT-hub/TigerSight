@@ -1,3 +1,6 @@
+import { useChromeMode } from '../shared/chromeMode'
+import { getChromeInsetClass, getChromeInsetStyle } from '../shared/chromeSurface'
+
 export type LocationFilter = 'branches' | 'places' | 'consignees'
 
 export type AnalyticsFilter = 'all' | 'delayed' | 'at_risk'
@@ -25,6 +28,8 @@ export default function NetworkFiltersPanel({
   showDelayedOnly = false,
   onDelayedOnlyChange,
 }: NetworkFiltersPanelProps) {
+  const { chromeMode } = useChromeMode()
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
       {/* Show label */}
@@ -45,6 +50,7 @@ export default function NetworkFiltersPanel({
           return (
             <button
               key={value}
+              className={isActive ? getChromeInsetClass(chromeMode) : undefined}
               type="button"
               onClick={() => onLocationFilterChange(value)}
               style={{
@@ -56,7 +62,7 @@ export default function NetworkFiltersPanel({
                 padding: 'var(--spacing-x3) var(--spacing-x2)',
                 borderRadius: 'var(--radius-md)',
                 border: `1px solid ${isActive ? 'var(--border-primary)' : 'var(--border-secondary)'}`,
-                background: isActive ? 'var(--bg-secondary)' : 'transparent',
+                ...(isActive ? getChromeInsetStyle(chromeMode) : { background: 'transparent' }),
                 cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
@@ -107,7 +113,9 @@ export default function NetworkFiltersPanel({
                   padding: 'var(--spacing-x2) var(--spacing-x3)',
                   borderRadius: 'var(--radius-md)',
                   border: `1px solid ${showAtRiskOnly ? 'var(--critical)' : 'var(--border-secondary)'}`,
-                  background: showAtRiskOnly ? 'var(--critical-light)' : 'transparent',
+                  background: showAtRiskOnly
+                    ? 'color-mix(in srgb, var(--critical) 14%, transparent)'
+                    : 'transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}
@@ -139,7 +147,9 @@ export default function NetworkFiltersPanel({
                   padding: 'var(--spacing-x2) var(--spacing-x3)',
                   borderRadius: 'var(--radius-md)',
                   border: `1px solid ${showDelayedOnly ? 'var(--critical)' : 'var(--border-secondary)'}`,
-                  background: showDelayedOnly ? 'var(--critical-light)' : 'transparent',
+                  background: showDelayedOnly
+                    ? 'color-mix(in srgb, var(--critical) 14%, transparent)'
+                    : 'transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                 }}

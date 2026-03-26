@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { useChromeMode } from './shared/chromeMode'
+import { getChromeBorderColor, getChromeSurfaceClass, getChromeSurfaceStyle } from './shared/chromeSurface'
 
 /**
  * MapShell — Shared map layout system with slotted panels.
@@ -40,6 +42,8 @@ interface MapShellProps {
   style?: CSSProperties
   /** CSS class on root */
   className?: string
+  /** Layout mode for side chrome. `overlay` renders map full-bleed with chrome floating above it. */
+  panelMode?: 'grid' | 'overlay' | 'auto'
 }
 
 export default function MapShell({
@@ -52,12 +56,18 @@ export default function MapShell({
   floatingOverlays,
   style,
   className,
+  panelMode = 'grid',
 }: MapShellProps) {
+  const { chromeMode } = useChromeMode()
+  const primaryBorderColor = getChromeBorderColor(chromeMode)
   const isCollapsed = leftPanel.collapsible && leftPanel.collapsed
   const leftWidth = isCollapsed ? '48px' : typeof leftPanelWidth === 'number' ? `${leftPanelWidth}px` : leftPanelWidth
   const rightWidth = typeof rightPanelWidth === 'number' ? `${rightPanelWidth}px` : rightPanelWidth
   const hasRight = !!rightPanel
   const hasTopBar = !!topBar
+  const resolvedPanelMode = panelMode === 'auto'
+    ? (chromeMode === 'glass' ? 'overlay' : 'grid')
+    : panelMode
 
   const gridTemplateColumns = hasRight
     ? `${leftWidth} 1fr ${rightWidth}`
@@ -65,6 +75,96 @@ export default function MapShell({
 
   const gridTemplateRows = hasTopBar ? 'auto 1fr' : '1fr'
   const mapRow = hasTopBar ? '2 / -1' : '1 / -1'
+
+  if (resolvedPanelMode === 'overlay') {
+    return (
+      <div
+        className={className}
+        style={{
+          height: '100%',
+          minHeight: '500px',
+          position: 'relative',
+          overflow: 'hidden',
+          backgroundColor: 'var(--bg-primary)',
+          ...style,
+        }}
+      >
+        <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
+          {mapContent}
+        </div>
+
+        {hasTopBar && (
+          <div
+            className={getChromeSurfaceClass(chromeMode, 'primary')}
+            style={{
+            position: 'absolute',
+            top: 0,
+            left: leftWidth,
+            right: hasRight ? rightWidth : 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--spacing-x3)',
+            padding: 'var(--spacing-x2) var(--spacing-x4)',
+            ...getChromeSurfaceStyle(chromeMode, 'primary'),
+            borderBottom: `1px solid ${primaryBorderColor}`,
+            overflow: 'hidden',
+            zIndex: 12,
+            }}
+          >
+            {topBar}
+          </div>
+        )}
+
+        <div
+          className={getChromeSurfaceClass(chromeMode, 'primary')}
+          style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          bottom: 0,
+          width: leftWidth,
+          ...getChromeSurfaceStyle(chromeMode, 'primary'),
+          borderRight: `1px solid ${primaryBorderColor}`,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          zIndex: 11,
+        }}
+        >
+          {leftPanel.content}
+        </div>
+
+        {hasRight && (
+          <div
+            className={getChromeSurfaceClass(chromeMode, 'primary')}
+            style={{
+            position: 'absolute',
+            top: hasTopBar ? 0 : 0,
+            right: 0,
+            bottom: 0,
+            width: rightWidth,
+            ...getChromeSurfaceStyle(chromeMode, 'primary'),
+            borderLeft: `1px solid ${primaryBorderColor}`,
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            zIndex: 11,
+          }}
+          >
+            {rightPanel}
+          </div>
+        )}
+
+        <div style={{ position: 'absolute', inset: 0, zIndex: 20, pointerEvents: 'none' }}>
+          <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' }}>
+            <div style={{ pointerEvents: 'auto' }}>
+              {floatingOverlays}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -82,33 +182,39 @@ export default function MapShell({
     >
       {/* Top bar — filter tabs row (optional, grid row 1) */}
       {hasTopBar && (
-        <div style={{
+        <div
+          className={getChromeSurfaceClass(chromeMode, 'primary')}
+          style={{
           gridColumn: hasRight ? '2 / -1' : '2',
           gridRow: '1',
           display: 'flex',
           alignItems: 'center',
           gap: 'var(--spacing-x3)',
           padding: 'var(--spacing-x2) var(--spacing-x4)',
-          background: 'var(--bg-primary)',
-          borderBottom: '1px solid var(--border-primary)',
+          ...getChromeSurfaceStyle(chromeMode, 'primary'),
+          borderBottom: `1px solid ${primaryBorderColor}`,
           overflow: 'hidden',
           zIndex: 12,
-        }}>
+        }}
+        >
           {topBar}
         </div>
       )}
 
       {/* Left panel — grid column 1 */}
-      <div style={{
+      <div
+        className={getChromeSurfaceClass(chromeMode, 'primary')}
+        style={{
         gridColumn: '1',
         gridRow: '1 / -1',
-        background: 'var(--bg-primary)',
-        borderRight: '1px solid var(--border-primary)',
+        ...getChromeSurfaceStyle(chromeMode, 'primary'),
+        borderRight: `1px solid ${primaryBorderColor}`,
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         zIndex: 10,
-      }}>
+      }}
+      >
         {leftPanel.content}
       </div>
 
@@ -125,15 +231,18 @@ export default function MapShell({
 
       {/* Right panel — grid column 3 (conditional) */}
       {hasRight && (
-        <div style={{
+        <div
+        className={getChromeSurfaceClass(chromeMode, 'primary')}
+        style={{
           gridColumn: '3',
           gridRow: mapRow,
-          borderLeft: '1px solid var(--border-primary)',
-          background: 'var(--bg-primary)',
+          ...getChromeSurfaceStyle(chromeMode, 'primary'),
+          borderLeft: `1px solid ${primaryBorderColor}`,
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-        }}>
+        }}
+        >
           {rightPanel}
         </div>
       )}

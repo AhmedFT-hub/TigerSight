@@ -4,6 +4,7 @@ import { Typography, Row, Col, Spacer, Card, Loader } from 'ft-design-system'
 import type { TabId, GlobalFilters } from '../types/metrics'
 import AppHeader from '../components/AppHeader'
 import PageHeader from '../components/TitleBar'
+import { ChromeModeProvider } from '../components/shared/chromeMode'
 import type { ViewMode, PriorityFilter, PrioritySelection } from '../components/TabControls'
 import NewLifecycleBoard from '../components/NewLifecycleBoard'
 import OrdersTableView from '../components/OrdersTableView'
@@ -289,89 +290,93 @@ export default function SummaryDashboardPage() {
 
   if (availableTabs.length === 0) {
     return (
-      <div style={{ height: '100vh', overflow: 'auto' }}>
-        <AppHeader />
-        <PageHeader />
-        <div>
-          <Row justify="center" align="middle" style={{ minHeight: '60vh' }}>
-            <Col span={12}>
-              <Card style={{ textAlign: 'center' }}>
-                <Typography variant="title-secondary">Access Restricted</Typography>
-                <Spacer size="x2" />
-                <Typography variant="body-primary-regular">You don't have permission to view the Summary Dashboard.</Typography>
-                <Typography variant="body-primary-regular">Please contact your administrator for access.</Typography>
-              </Card>
-            </Col>
-          </Row>
+      <ChromeModeProvider>
+        <div style={{ height: '100vh', overflow: 'auto' }}>
+          <AppHeader />
+          <PageHeader />
+          <div>
+            <Row justify="center" align="middle" style={{ minHeight: '60vh' }}>
+              <Col span={12}>
+                <Card style={{ textAlign: 'center' }}>
+                  <Typography variant="title-secondary">Access Restricted</Typography>
+                  <Spacer size="x2" />
+                  <Typography variant="body-primary-regular">You don't have permission to view the Summary Dashboard.</Typography>
+                  <Typography variant="body-primary-regular">Please contact your administrator for access.</Typography>
+                </Card>
+              </Col>
+            </Row>
+          </div>
         </div>
-      </div>
+      </ChromeModeProvider>
     )
   }
 
   return (
-    <div style={{ height: '100vh', overflowY: 'auto', overflowX: 'hidden' }}>
-      <AppHeader />
+    <ChromeModeProvider>
+      <div style={{ height: '100vh', overflowY: 'auto', overflowX: 'hidden' }}>
+        <AppHeader />
 
-      <PageHeader />
+        <PageHeader />
 
-      {/* Overlays (rendered via portals, always available) */}
-      <FilterPane
-        open={isFilterPaneOpen}
-        onOpenChange={setIsFilterPaneOpen}
-        globalFilters={globalFilters}
-        onFiltersChange={handleFiltersChange}
-        transporterPtlOnly={activeTab === 'shipments'}
-      />
-      <OrderDetailsDrawer
-        open={isDrawerOpen}
-        orderId={selectedOrderId}
-        onClose={handleCloseDrawer}
-      />
+        {/* Overlays (rendered via portals, always available) */}
+        <FilterPane
+          open={isFilterPaneOpen}
+          onOpenChange={setIsFilterPaneOpen}
+          globalFilters={globalFilters}
+          onFiltersChange={handleFiltersChange}
+          transporterPtlOnly={activeTab === 'shipments'}
+        />
+        <OrderDetailsDrawer
+          open={isDrawerOpen}
+          orderId={selectedOrderId}
+          onClose={handleCloseDrawer}
+        />
 
-      <div style={{
-        backgroundColor: 'var(--bg-primary)',
-        height: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : 'auto',
-        minHeight: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : `calc(100vh - ${PAGE_HEADER_HEIGHT}px)`,
-        overflow: isMapView ? 'hidden' : 'visible',
-      }}>
-        {activeTab === 'war-room' ? (
-          <LiveJourneysWarRoom />
-        ) : activeTab === 'cockpit' ? (
-          <CockpitDashboard />
-        ) : activeTab === 'exceptions' ? (
-          <ExceptionCommandConsole />
-        ) : activeTab === 'network' ? (
-          <NetworkDashboard />
-        ) : isAgentsView ? (
-          <AgentsDashboard activeTab={activeTab} onTabChange={handleTabChange} />
-        ) : activeTab === 'journeys-at-risk' ? (
-          <JourneyRiskDashboard globalFilters={globalFilters} />
-        ) : activeTab === 'orders' ? (
-          <OrdersContainer
-            tabData={tabData}
-            globalFilters={globalFilters}
-            isLoading={isLoading}
-            error={error}
-            onRetry={handleRefresh}
-            viewMode={viewMode}
-            selectedFilters={selectedFilters}
-            selectedOutboundOption={selectedOutboundOption}
-            quickFilterCounts={ordersQF.quickFilterCounts}
-            onQuickFilterClick={ordersQF.handleQuickFilterClick}
-            onViewModeChange={setViewMode}
-          />
-        ) : activeTab === 'journeys' ? (
-          <JourneysMapView globalFilters={globalFilters} />
-        ) : (
-          <NewLifecycleBoard
-            tabData={tabData}
-            globalFilters={globalFilters}
-            isLoading={isLoading}
-            error={error}
-            onRetry={handleRefresh}
-          />
-        )}
+        <div style={{
+          backgroundColor: 'var(--bg-primary)',
+          height: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : 'auto',
+          minHeight: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : `calc(100vh - ${PAGE_HEADER_HEIGHT}px)`,
+          overflow: isMapView ? 'hidden' : 'visible',
+        }}>
+          {activeTab === 'war-room' ? (
+            <LiveJourneysWarRoom />
+          ) : activeTab === 'cockpit' ? (
+            <CockpitDashboard />
+          ) : activeTab === 'exceptions' ? (
+            <ExceptionCommandConsole />
+          ) : activeTab === 'network' ? (
+            <NetworkDashboard />
+          ) : isAgentsView ? (
+            <AgentsDashboard activeTab={activeTab} onTabChange={handleTabChange} />
+          ) : activeTab === 'journeys-at-risk' ? (
+            <JourneyRiskDashboard globalFilters={globalFilters} />
+          ) : activeTab === 'orders' ? (
+            <OrdersContainer
+              tabData={tabData}
+              globalFilters={globalFilters}
+              isLoading={isLoading}
+              error={error}
+              onRetry={handleRefresh}
+              viewMode={viewMode}
+              selectedFilters={selectedFilters}
+              selectedOutboundOption={selectedOutboundOption}
+              quickFilterCounts={ordersQF.quickFilterCounts}
+              onQuickFilterClick={ordersQF.handleQuickFilterClick}
+              onViewModeChange={setViewMode}
+            />
+          ) : activeTab === 'journeys' ? (
+            <JourneysMapView globalFilters={globalFilters} />
+          ) : (
+            <NewLifecycleBoard
+              tabData={tabData}
+              globalFilters={globalFilters}
+              isLoading={isLoading}
+              error={error}
+              onRetry={handleRefresh}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </ChromeModeProvider>
   )
 }

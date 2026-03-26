@@ -3,9 +3,9 @@
  * Keep in sync: --background, --muted, --border for night theme.
  */
 export const FT_NIGHT_MAP = {
-  bgPrimary: '#050510',
-  bgSecondary: '#0f0f23',
-  borderPrimary: '#1e1e3a',
+  bgPrimary: '#050505',
+  bgSecondary: '#111111',
+  borderPrimary: '#262626',
   /** Sidebar-adjacent depth */
-  accentSurface: '#0c0c1d',
+  accentSurface: '#0b0b0b',
 } as const

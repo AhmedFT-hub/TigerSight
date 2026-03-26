@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { useChromeMode } from '../../shared/chromeMode'
+import { getChromeBorderColor, getChromeSurfaceClass, getChromeSurfaceStyle } from '../../shared/chromeSurface'
 
 /**
  * RightPanelShell — Structural right column with header (title + close) + scrollable content.
@@ -9,16 +11,22 @@ export default function RightPanelShell({ title, onClose, children }: {
   onClose: () => void
   children: ReactNode
 }) {
+  const { chromeMode } = useChromeMode()
+  const dividerColor = getChromeBorderColor(chromeMode)
+
   return (
-    <div style={{
+    <div
+      className={getChromeSurfaceClass(chromeMode, 'primary')}
+      style={{
       gridRow: '2 / -1',
       gridColumn: 3,
-      borderLeft: '1px solid var(--border-primary)',
-      background: 'var(--bg-primary)',
+      borderLeft: `1px solid ${dividerColor}`,
+      ...getChromeSurfaceStyle(chromeMode, 'primary'),
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column',
-    }}>
+    }}
+    >
       {/* Header */}
       <div style={{
         display: 'flex',

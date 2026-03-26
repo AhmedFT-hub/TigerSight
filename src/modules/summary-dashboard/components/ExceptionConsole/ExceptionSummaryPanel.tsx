@@ -20,6 +20,8 @@ import MetricCard from './shared/MetricCard'
 import DoughnutLegendChart from './shared/DoughnutLegendChart'
 import SliceDimensionTabs from './shared/SliceDimensionTabs'
 import { type ExceptionDelayMode, EXCEPTION_DELAY_MODE_LABELS } from './delayMode'
+import { useChromeMode } from '../shared/chromeMode'
+import { getChromeInsetClass, getChromeInsetStyle } from '../shared/chromeSurface'
 ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, ChartTooltip)
 
 export type LeftPanelView = 'exceptions' | 'vehicles'
@@ -321,6 +323,7 @@ function BreakdownBar({ title, data, bucketColors }: {
   data: DimensionCount[]
   bucketColors: Record<'0-6' | '6-12' | '12+', string>
 }) {
+  const { chromeMode } = useChromeMode()
   if (!data || data.length === 0) return null
   const sorted = [...data].sort((a, b) => b.count - a.count).slice(0, 8)
   const gridColor = resolveTokenColor('--border-secondary', 'rgba(255,255,255,0.12)')
@@ -330,7 +333,7 @@ function BreakdownBar({ title, data, bucketColors }: {
   const labels = sorted.map(d => d.name.length > 12 ? d.name.slice(0, 11) + '…' : d.name)
 
   return (
-    <div style={{ border: '1px solid var(--border-primary)', borderRadius: 'var(--radius-md)', padding: 'var(--spacing-x3) var(--spacing-x4)', flexShrink: 0 }}>
+    <div className={getChromeInsetClass(chromeMode)} style={{ ...getChromeInsetStyle(chromeMode), borderRadius: 'var(--radius-md)', padding: 'var(--spacing-x3) var(--spacing-x4)', flexShrink: 0 }}>
       <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: FIGMA.secondary, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{title}</span>
       <div style={{ height: 160, marginTop: 'var(--spacing-x2)' }}>
         <Bar
@@ -400,6 +403,7 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
   routeBreakdown?: DimensionCount[] | null
   consigneeBreakdown?: DimensionCount[] | null
 }) {
+  const { chromeMode } = useChromeMode()
   const title = CATEGORY_DISPLAY_LABEL[category]
   const bucketColors = CATEGORY_DRILLDOWN_BUCKET_COLORS[category]
   const buckets: DelayBucketConfig[] = [
@@ -426,13 +430,13 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
 
       {/* Count + delay buckets — matches exceptions view layout */}
       <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
-        <div style={{ background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-sm)', minWidth: 96 }}>
+        <div className={getChromeInsetClass(chromeMode)} style={{ ...getChromeInsetStyle(chromeMode), padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-sm)', minWidth: 96 }}>
           <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
             {categoryCount}
           </div>
           <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Journeys</div>
         </div>
-        <div style={{ flex: 1, background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x2)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
+        <div className={getChromeInsetClass(chromeMode)} style={{ ...getChromeInsetStyle(chromeMode), flex: 1, padding: 'var(--spacing-x2)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
           <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed by</span>
           <div style={{ display: 'flex', gap: 'var(--spacing-x1)' }}>
             {buckets.map(b => (
@@ -475,6 +479,7 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
   /** If provided, called on typing with debounce. Returns results to show instead of filtering options locally. */
   onSearch?: (query: string) => Promise<{ value: string; label: string }[]>
 }) {
+  const { chromeMode } = useChromeMode()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState<{ value: string; label: string }[] | null>(null)
@@ -585,7 +590,7 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
           left: 0,
           right: 0,
           zIndex: 100,
-          background: 'var(--bg-secondary)',
+          ...getChromeInsetStyle(chromeMode),
           border: `1px solid ${FIGMA.borderPrimary}`,
           borderRadius: '6px',
           boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
@@ -682,6 +687,7 @@ function BucketEditor({ config, onChange, onClose }: {
   onChange: (cfg: DelayBucketConfig[]) => void
   onClose: () => void
 }) {
+  const { chromeMode } = useChromeMode()
   // Parse existing config into editable rows
   const [rows, setRows] = useState<DraftRow[]>(() =>
     config.map(b => {
@@ -735,8 +741,8 @@ function BucketEditor({ config, onChange, onClose }: {
   }
 
   return (
-    <div style={{
-      background: 'var(--bg-secondary)', border: `1px solid ${FIGMA.borderPrimary}`, borderRadius: 'var(--radius-md)',
+    <div className={getChromeInsetClass(chromeMode)} style={{
+      ...getChromeInsetStyle(chromeMode), borderRadius: 'var(--radius-md)',
       padding: 'var(--spacing-x3)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)',
     }}>
       <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.secondary }}>
@@ -841,6 +847,7 @@ export default function ExceptionSummaryPanel({
   selectedVehicleStatus,
   onVehicleStatusClick,
 }: ExceptionSummaryPanelProps) {
+  const { chromeMode } = useChromeMode()
   // Build available slice tabs based on login type (hide Branches for branch login)
   const sliceTabs = useMemo(() =>
     isGroupLogin ? ALL_SLICE_TABS : ALL_SLICE_TABS.filter(t => t !== 'Branches'),
@@ -960,13 +967,14 @@ export default function ExceptionSummaryPanel({
               return (
                 <button
                   key={mode}
+                  className={isActive ? getChromeInsetClass(chromeMode) : undefined}
                   type="button"
                   onClick={() => onDelayModeChange(mode)}
                   style={{
                     padding: 'var(--spacing-x2) var(--spacing-x4)',
                     borderRadius: '999px',
                     border: `1px solid ${isActive ? FIGMA.borderPrimary : FIGMA.borderSecondary}`,
-                    background: isActive ? FIGMA.surfaceSecondary : 'transparent',
+                    ...(isActive ? getChromeInsetStyle(chromeMode) : { background: 'transparent' }),
                     color: FIGMA.primary,
                     fontSize: 'var(--font-size-sm-rem)',
                     fontWeight: isActive ? 600 : 500,
@@ -983,8 +991,9 @@ export default function ExceptionSummaryPanel({
           {/* Delay status row */}
           <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
             <div
+              className={getChromeInsetClass(chromeMode)}
               style={{
-                background: FIGMA.surfaceSecondary,
+                ...getChromeInsetStyle(chromeMode),
                 padding: 'var(--spacing-x2) var(--spacing-x3)',
                 borderRadius: 'var(--radius-sm)',
                 minWidth: '96px',
@@ -996,9 +1005,10 @@ export default function ExceptionSummaryPanel({
               <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{journeyCardLabel}</div>
             </div>
             <div
+              className={getChromeInsetClass(chromeMode)}
               style={{
                 flex: 1,
-                background: FIGMA.surfaceSecondary,
+                ...getChromeInsetStyle(chromeMode),
                 padding: 'var(--spacing-x2)',
                 borderRadius: 'var(--radius-sm)',
                 display: 'flex',

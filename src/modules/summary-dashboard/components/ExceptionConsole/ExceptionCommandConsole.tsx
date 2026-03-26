@@ -1066,6 +1066,7 @@ export default function ExceptionCommandConsole() {
       `}</style>
 
       <MapShell
+        panelMode="auto"
         leftPanelWidth="25%"
         rightPanelWidth="25%"
         leftPanel={{
