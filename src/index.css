@@ -216,6 +216,10 @@ body {
 
 .summary-app-header-solid {
   background-color: var(--bg-secondary) !important;
+  border-bottom-width: 1px !important;
+  border-bottom-style: solid !important;
+  border-bottom-color: var(--border-primary) !important;
+  border-image: none !important;
 }
 
 .summary-app-header-glass {

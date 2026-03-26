@@ -45,6 +45,7 @@ export default function DoughnutLegendChart({ items, selectedKey, onItemClick }:
       className={getChromeInsetClass(chromeMode)}
       style={{
       ...getChromeInsetStyle(chromeMode),
+      background: 'unset',
       borderRadius: 'var(--radius-md)',
       padding: 'var(--spacing-x3)',
       display: 'flex',

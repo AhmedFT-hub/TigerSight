@@ -136,10 +136,7 @@ export default function AppHeader() {
   return (
     <div
       className={getChromeSurfaceClass(chromeMode, 'secondary')}
-      style={{
-        ...getChromeSurfaceStyle(chromeMode, 'secondary'),
-        borderBottom: '1px solid var(--border-primary)',
-      }}
+      style={getChromeSurfaceStyle(chromeMode, 'secondary')}
     >
       <FTAppHeader
         key={`${currentTheme}-${headerCompany.name}`}
