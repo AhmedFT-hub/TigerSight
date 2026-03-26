@@ -29,26 +29,26 @@ interface JourneyDetailOverlayProps {
   onRefresh?: () => void
 }
 
-/* ── Design tokens (theme-aware) ── */
+/* ── Design tokens (ft-ds theme-aware) ── */
 const T = {
-  card: 'var(--bg-primary)',
+  card: 'var(--bg-secondary)',
   cardBorder: 'var(--border-primary)',
-  text: 'var(--text-primary)',
-  textMd: 'var(--text-secondary)',
-  textDim: 'var(--text-secondary)',
-  accent: '#818CF8',
-  accentDim: 'rgba(129,140,248,0.15)',
-  critical: '#EF4444',
-  criticalDim: 'rgba(239,68,68,0.12)',
-  success: '#22C55E',
-  successDim: 'rgba(34,197,94,0.1)',
-  warn: '#F97316',
-  warnDim: 'rgba(249,115,22,0.1)',
-  blue: '#3B82F6',
-  blueDim: 'rgba(59,130,246,0.1)',
+  text: 'var(--primary)',
+  textMd: 'var(--secondary)',
+  textDim: 'var(--tertiary)',
+  critical: 'var(--critical)',
+  criticalDim: 'var(--critical-light)',
+  success: 'var(--positive)',
+  successDim: 'var(--positive-light)',
+  warn: 'var(--warning)',
+  warnDim: 'var(--warning-light)',
+  blue: 'var(--neutral)',
+  blueDim: 'var(--neutral-light)',
+  accent: 'var(--neutral)',
+  accentDim: 'var(--neutral-light)',
   divider: 'var(--border-primary)',
-  r: '12px',
-  rSm: '8px',
+  r: 'var(--radius-lg)',
+  rSm: 'var(--radius-md)',
 } as const
 
 const ALERT_LABELS: Record<string, string> = {
@@ -79,10 +79,10 @@ const ALERT_TO_CATEGORY: Record<string, ExceptionCategory> = {
 }
 
 const SEVERITY_BADGE: Record<Severity, { label: string; color: string; bg: string }> = {
-  critical: { label: 'Critical', color: '#FF3533', bg: 'rgba(255,53,51,0.12)' },
-  high: { label: 'High', color: '#FF6C19', bg: 'rgba(255,108,25,0.12)' },
-  medium: { label: 'Medium', color: '#FBBF24', bg: 'rgba(251,191,36,0.12)' },
-  low: { label: 'Low', color: '#6B7280', bg: 'rgba(107,114,128,0.12)' },
+  critical: { label: 'Critical', color: 'var(--critical)', bg: 'var(--critical-light)' },
+  high: { label: 'High', color: 'var(--warning)', bg: 'var(--warning-light)' },
+  medium: { label: 'Medium', color: 'var(--warning)', bg: 'var(--warning-light)' },
+  low: { label: 'Low', color: 'var(--tertiary)', bg: 'var(--bg-secondary)' },
 }
 
 const JOURNEY_STATUS_LABEL: Record<string, string> = {
@@ -121,12 +121,12 @@ function formatDateTime(iso: string | null | undefined): string {
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div style={{
-      fontSize: 10,
+      fontSize: 'var(--font-size-xs-rem)',
       fontWeight: 700,
       color: 'rgba(255,255,255,0.3)',
       letterSpacing: '0.08em',
       textTransform: 'uppercase',
-      marginBottom: 10,
+      marginBottom: 'var(--spacing-x2)',
       paddingLeft: 2,
     }}>
       {children}
@@ -296,131 +296,55 @@ export default function JourneyDetailOverlay({
 
   return (
     <div style={{
-      position: 'absolute',
-      top: '16px',
-      right: '16px',
-      bottom: '16px',
-      width: '440px',
-      maxWidth: 'calc(100% - 40px)',
-      zIndex: 20,
-      borderRadius: '14px',
-      background: 'rgba(8,8,12,0.75)',
-      backdropFilter: 'blur(24px)',
-      WebkitBackdropFilter: 'blur(24px)',
-      border: '1px solid rgba(255,255,255,0.06)',
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
-      transform: isOpen ? 'translateX(0)' : 'translateX(calc(100% + 24px))',
-      opacity: isOpen ? 1 : 0,
-      transition: 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease',
-      pointerEvents: isOpen ? 'auto' : 'none',
-      boxShadow: '0 12px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.02) inset',
+      height: '100%',
+      background: 'var(--bg-primary)',
+      borderLeft: '1px solid var(--border-primary)',
     }}>
-      {/* ── Header ── */}
+      {/* ── Header — vehicle number + View details + close ── */}
       <div style={{
-        padding: '20px 22px 16px',
+        padding: 'var(--spacing-x4) var(--spacing-x5)',
         flexShrink: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 'var(--spacing-x3)',
       }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h3 style={{
-              margin: 0, fontSize: '16px', fontWeight: 700,
-              color: headerColor, lineHeight: 1.3,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              {displayVehicle}
-            </h3>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginLeft: 12 }}>
-            {onRefresh && (
-              <button type="button" onClick={onRefresh} title="Refresh" style={{
-                width: 32, height: 32, borderRadius: '10px',
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.04)',
-                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: 'rgba(255,255,255,0.4)', transition: 'all 0.15s',
-              }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)' }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.04)' }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                </svg>
-              </button>
-            )}
-            <button type="button" onClick={() => { onClose(); resetCallState() }} style={{
-              width: 32, height: 32, borderRadius: '10px',
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: 'rgba(255,255,255,0.04)',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'rgba(255,255,255,0.4)', transition: 'all 0.15s',
-            }}
-              onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)' }}
-              onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.04)' }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {/* Tags row */}
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: 10 }}>
-          {alertSeverity && (
-            <span style={{
-              fontSize: '10px', fontWeight: 600, padding: '3px 10px', borderRadius: '8px',
-              backgroundColor: `${SEVERITY_BADGE[alertSeverity]?.color || T.accent}15`,
-              color: SEVERITY_BADGE[alertSeverity]?.color || T.accent,
-              border: `1px solid ${SEVERITY_BADGE[alertSeverity]?.color || T.accent}25`,
-              textTransform: 'capitalize', letterSpacing: '0.02em',
-            }}>
-              {SEVERITY_BADGE[alertSeverity]?.label || alertSeverity}
-            </span>
-          )}
-          {tracking?.journeyStatus && (
-            <span style={{
-              fontSize: '10px', fontWeight: 600, padding: '3px 10px', borderRadius: '8px',
-              backgroundColor: `${T.accent}15`,
-              color: T.accent,
-              border: `1px solid ${T.accent}25`,
-              textTransform: 'capitalize', letterSpacing: '0.02em',
-            }}>
-              {JOURNEY_STATUS_LABEL[tracking.journeyStatus] ?? tracking.journeyStatus}
-            </span>
-          )}
-          {aiAssigned && (
-            <span style={{
-              fontSize: '10px', fontWeight: 600, padding: '3px 10px', borderRadius: '8px',
-              backgroundColor: 'rgba(96,165,250,0.08)',
-              color: '#60A5FA',
-              border: '1px solid rgba(96,165,250,0.15)',
-              letterSpacing: '0.02em',
-            }}>
-              AI Assigned
-            </span>
-          )}
-          {alertDurationMins != null && alertDurationMins > 0 && (
-            <span style={{
-              fontSize: '10px', fontWeight: 600, padding: '3px 10px', borderRadius: '8px',
-              backgroundColor: `${T.critical}15`,
-              color: T.critical,
-              border: `1px solid ${T.critical}25`,
-              letterSpacing: '0.02em',
-            }}>
-              Since {formatDuration(alertDurationMins)}
-            </span>
-          )}
+        <h3 style={{
+          margin: 0, fontSize: 'var(--font-size-md-rem)', fontWeight: 700,
+          color: T.text, lineHeight: 1.3, flex: 1, minWidth: 0,
+          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        }}>
+          {displayVehicle}
+        </h3>
+        <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0, alignItems: 'center' }}>
+          <button type="button" style={{
+            padding: 'var(--spacing-x1) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-primary)', background: 'transparent',
+            color: T.text, fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, cursor: 'pointer',
+          }}>
+            View details
+          </button>
+          <button type="button" onClick={() => { onClose(); resetCallState() }} style={{
+            width: 32, height: 32, borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-primary)', background: 'transparent',
+            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: T.textMd,
+          }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
       </div>
 
+
       {/* ── Tab Bar ── */}
       <div style={{
-        display: 'flex', gap: 0, padding: '0 22px',
-        borderBottom: '1px solid rgba(255,255,255,0.06)',
+        display: 'flex', gap: 0, padding: '0 var(--spacing-x6)',
+        borderBottom: '1px solid var(--border-secondary)',
         flexShrink: 0,
       }}>
         {/* AI Agent Tab */}
@@ -428,17 +352,17 @@ export default function JourneyDetailOverlay({
           type="button"
           onClick={() => setActiveTab('agent')}
           style={{
-            flex: 1, padding: '10px 0', border: 'none', cursor: 'pointer',
+            flex: 1, padding: 'var(--spacing-x2) 0', border: 'none', cursor: 'pointer',
             background: 'transparent',
             borderBottom: activeTab === 'agent' ? `2px solid #FE8E11` : '2px solid transparent',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x1)',
             transition: 'all 0.2s',
           }}
         >
-          <span style={{ fontSize: 11, color: '#FE8E11' }}>✦</span>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: '#FE8E11' }}>✦</span>
           <span style={{
-            fontSize: 12, fontWeight: 600,
-            color: activeTab === 'agent' ? '#FE8E11' : 'rgba(255,255,255,0.4)',
+            fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
+            color: activeTab === 'agent' ? '#FE8E11' : 'var(--tertiary)',
           }}>
             Sentry
           </span>
@@ -457,28 +381,28 @@ export default function JourneyDetailOverlay({
           type="button"
           onClick={() => setActiveTab('alerts')}
           style={{
-            flex: 1, padding: '10px 0', border: 'none', cursor: 'pointer',
+            flex: 1, padding: 'var(--spacing-x2) 0', border: 'none', cursor: 'pointer',
             background: 'transparent',
             borderBottom: activeTab === 'alerts' ? `2px solid ${T.critical}` : '2px solid transparent',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x1)',
             transition: 'all 0.2s',
           }}
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'alerts' ? T.critical : 'rgba(255,255,255,0.4)'} strokeWidth="2" strokeLinecap="round">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'alerts' ? T.critical : 'var(--tertiary)'} strokeWidth="2" strokeLinecap="round">
             <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
             <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
           <span style={{
-            fontSize: 12, fontWeight: 600,
-            color: activeTab === 'alerts' ? T.critical : 'rgba(255,255,255,0.4)',
+            fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
+            color: activeTab === 'alerts' ? T.critical : 'var(--tertiary)',
           }}>
             Alerts
           </span>
           {alerts.length > 0 && (
             <span style={{
-              fontSize: 9, fontWeight: 700, padding: '1px 6px', borderRadius: '6px',
-              background: activeTab === 'alerts' ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.06)',
-              color: activeTab === 'alerts' ? T.critical : 'rgba(255,255,255,0.4)',
+              fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '1px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
+              background: activeTab === 'alerts' ? 'rgba(239,68,68,0.15)' : 'var(--border-secondary)',
+              color: activeTab === 'alerts' ? T.critical : 'var(--tertiary)',
             }}>
               {alerts.length}
             </span>
@@ -490,19 +414,19 @@ export default function JourneyDetailOverlay({
           type="button"
           onClick={() => setActiveTab('journey')}
           style={{
-            flex: 1, padding: '10px 0', border: 'none', cursor: 'pointer',
+            flex: 1, padding: 'var(--spacing-x2) 0', border: 'none', cursor: 'pointer',
             background: 'transparent',
             borderBottom: activeTab === 'journey' ? `2px solid ${T.accent}` : '2px solid transparent',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x1)',
             transition: 'all 0.2s',
           }}
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'journey' ? T.accent : 'rgba(255,255,255,0.4)'} strokeWidth="2" strokeLinecap="round">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'journey' ? T.accent : 'var(--tertiary)'} strokeWidth="2" strokeLinecap="round">
             <circle cx="12" cy="12" r="10" /><polyline points="12,6 12,12 16,14" />
           </svg>
           <span style={{
-            fontSize: 12, fontWeight: 600,
-            color: activeTab === 'journey' ? T.accent : 'rgba(255,255,255,0.4)',
+            fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
+            color: activeTab === 'journey' ? T.accent : 'var(--tertiary)',
           }}>
             Journey
           </span>
@@ -511,7 +435,7 @@ export default function JourneyDetailOverlay({
 
       {/* ── Scrollable content ── */}
       <div className="exc-scrollbar" style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-        <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ padding: 'var(--spacing-x4) var(--spacing-x6)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x4)' }}>
 
         {/* ══════════ AI AGENT TAB ══════════ */}
         {activeTab === 'agent' && (
@@ -523,12 +447,12 @@ export default function JourneyDetailOverlay({
             if (wfAlerts.length === 0) return null
             return (
               <div style={{
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-lg)',
                 background: 'linear-gradient(135deg, rgba(254,142,17,0.08), rgba(254,142,17,0.03))',
                 border: `1px solid ${AI.accentBorder}`,
-                padding: '12px 14px',
+                padding: 'var(--spacing-x3) var(--spacing-x3)',
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
                   <div style={{
                     width: 7, height: 7, borderRadius: '50%',
                     background: wfActive.length > 0 ? AI.accent : T.success,
@@ -536,26 +460,26 @@ export default function JourneyDetailOverlay({
                     animation: wfActive.length > 0 ? 'exc-call-pulse 2s ease-in-out infinite' : 'none',
                     flexShrink: 0,
                   }} />
-                  <span style={{ fontSize: 12, fontWeight: 700, color: wfActive.length > 0 ? AI.accent : T.success, letterSpacing: '0.02em' }}>
+                  <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, color: wfActive.length > 0 ? AI.accent : T.success, letterSpacing: '0.02em' }}>
                     {wfActive.length > 0
                       ? `${wfActive.length} Active`
                       : 'All Resolved'}
                   </span>
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginLeft: 'auto' }}>
+                  <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.35)', marginLeft: 'auto' }}>
                     {wfAlerts.length} alert{wfAlerts.length !== 1 ? 's' : ''} tracked
                   </span>
                 </div>
 
                 {/* Compact pill list of active alerts with workflows */}
                 {wfActive.length > 0 && (
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 10 }}>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 'var(--spacing-x2)' }}>
                     {wfActive.map((alert) => {
                       const wf = agentData[alert.alert_id]?.workflow
                       const currentStage = wf?.in_progress_stages?.[0]
                       const stepLabel = currentStage?.display_name || wf?.status_message || ''
                       return (
                         <span key={alert.alert_id} style={{
-                          fontSize: 10, fontWeight: 600, padding: '3px 8px', borderRadius: '6px',
+                          fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '3px var(--spacing-x2)', borderRadius: 'var(--radius-sm)',
                           background: 'rgba(254,142,17,0.08)',
                           border: '1px solid rgba(254,142,17,0.15)',
                           color: 'rgba(255,255,255,0.75)',
@@ -563,7 +487,7 @@ export default function JourneyDetailOverlay({
                         }}>
                           {formatAlertName(alert.alert_name)}
                           {stepLabel && (
-                            <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 400, marginLeft: 4 }}>
+                            <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 400, marginLeft: 'var(--spacing-x1)' }}>
                               · {stepLabel}
                             </span>
                           )}
@@ -589,31 +513,31 @@ export default function JourneyDetailOverlay({
 
             return (
               <div key={alert.alert_id} style={{
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-lg)',
                 background: 'rgba(254,142,17,0.04)',
-                border: `1px solid ${isActive ? AI.accentBorder : 'rgba(255,255,255,0.06)'}`,
+                border: `1px solid ${isActive ? AI.accentBorder : 'var(--border-secondary)'}`,
                 overflow: 'hidden',
               }}>
                 {/* Alert context header */}
                 <div style={{
-                  padding: '10px 14px',
-                  display: 'flex', alignItems: 'center', gap: 8,
-                  borderBottom: `1px solid ${isActive ? 'rgba(254,142,17,0.12)' : 'rgba(255,255,255,0.06)'}`,
+                  padding: 'var(--spacing-x2) var(--spacing-x3)',
+                  display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)',
+                  borderBottom: `1px solid ${isActive ? 'rgba(254,142,17,0.12)' : 'var(--border-secondary)'}`,
                 }}>
-                  <span style={{ fontSize: 11, color: AI.accent }}>✦</span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.85)', flex: 1 }}>
+                  <span style={{ fontSize: 'var(--font-size-xs-rem)', color: AI.accent }}>✦</span>
+                  <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.85)', flex: 1 }}>
                     {wf?.workflow_name || formatAlertName(alert.alert_name)}
                   </span>
                   {wf && (
                     <span style={{
-                      fontSize: 9, fontWeight: 500, color: 'rgba(255,255,255,0.4)', marginRight: 4,
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: 'var(--tertiary)', marginRight: 'var(--spacing-x1)',
                     }}>
                       {wf.summary.completed_steps}/{wf.summary.total_steps}
                     </span>
                   )}
                   {isActive ? (
                     <span style={{
-                      fontSize: 9, fontWeight: 700, padding: '2px 7px', borderRadius: '6px',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                       background: AI.accentDim, color: AI.accent,
                       textTransform: 'uppercase', letterSpacing: '0.04em',
                     }}>
@@ -621,7 +545,7 @@ export default function JourneyDetailOverlay({
                     </span>
                   ) : (
                     <span style={{
-                      fontSize: 9, fontWeight: 700, padding: '2px 7px', borderRadius: '6px',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                       background: 'rgba(34,197,94,0.12)', color: T.success,
                       textTransform: 'uppercase', letterSpacing: '0.04em',
                     }}>
@@ -632,14 +556,14 @@ export default function JourneyDetailOverlay({
 
                 {/* Workflow timeline or transaction summary */}
                 {isLoadingTxn ? (
-                  <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ padding: 'var(--spacing-x4)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
                     <div style={{
                       width: 14, height: 14, borderRadius: '50%',
                       border: `2px solid ${AI.accent}`,
                       borderTopColor: 'transparent',
                       animation: 'exc-spin 0.8s linear infinite',
                     }} />
-                    <span style={{ fontSize: 12, color: AI.accent, fontWeight: 500 }}>Loading...</span>
+                    <span style={{ fontSize: 'var(--font-size-xs-rem)', color: AI.accent, fontWeight: 500 }}>Loading...</span>
                   </div>
                 ) : wf ? (
                   <WorkflowPanel workflow={wf} />
@@ -671,14 +595,14 @@ export default function JourneyDetailOverlay({
           {/* Empty state when no alerts */}
           {alerts.length === 0 && !agentActions?.length && (
             <div style={{
-              padding: '32px 16px',
+              padding: '32px var(--spacing-x4)',
               textAlign: 'center',
             }}>
-              <div style={{ fontSize: 28, marginBottom: 10, opacity: 0.3 }}>✦</div>
-              <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', fontWeight: 500 }}>
+              <div style={{ fontSize: 28, marginBottom: 'var(--spacing-x2)', opacity: 0.3 }}>✦</div>
+              <div style={{ fontSize: 'var(--font-size-sm-rem)', color: 'var(--tertiary)', fontWeight: 500 }}>
                 No active agents on this journey
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', marginTop: 4 }}>
+              <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.25)', marginTop: 'var(--spacing-x1)' }}>
                 AI agents will activate when alerts are triggered
               </div>
             </div>
@@ -693,7 +617,7 @@ export default function JourneyDetailOverlay({
           {activeAlerts.length > 0 && (
             <>
               <SectionLabel>Active Alerts ({activeAlerts.length})</SectionLabel>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
                 {activeAlerts.map((alert) => (
                   <AlertCard
                     key={alert.alert_id}
@@ -715,7 +639,7 @@ export default function JourneyDetailOverlay({
           {alerts.filter(a => a.alert_status !== 'IN_PROGRESS').length > 0 && (
             <>
               <SectionLabel>Resolved ({alerts.filter(a => a.alert_status !== 'IN_PROGRESS').length})</SectionLabel>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
                 {alerts.filter(a => a.alert_status !== 'IN_PROGRESS').map((alert) => (
                   <AlertCard
                     key={alert.alert_id}
@@ -735,11 +659,11 @@ export default function JourneyDetailOverlay({
 
           {/* Empty state */}
           {alerts.length === 0 && (
-            <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="1.5" strokeLinecap="round" style={{ marginBottom: 10 }}>
+            <div style={{ padding: '32px var(--spacing-x4)', textAlign: 'center' }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--border-primary)" strokeWidth="1.5" strokeLinecap="round" style={{ marginBottom: 'var(--spacing-x2)' }}>
                 <path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
               </svg>
-              <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', fontWeight: 500 }}>
+              <div style={{ fontSize: 'var(--font-size-sm-rem)', color: 'var(--tertiary)', fontWeight: 500 }}>
                 No alerts on this journey
               </div>
             </div>
@@ -753,7 +677,7 @@ export default function JourneyDetailOverlay({
           {/* ── Key Metrics Grid ── */}
           {tracking && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--spacing-x2)' }}>
                 <MetricCard
                   icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.accent} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10" /><polyline points="12,6 12,12 16,14" /></svg>}
                   label="ETA"
@@ -797,7 +721,7 @@ export default function JourneyDetailOverlay({
           {/* ── Vehicle & Driver Info ── */}
           <SectionLabel>Vehicle & Driver</SectionLabel>
           <div style={{
-            borderRadius: '12px',
+            borderRadius: 'var(--radius-lg)',
             background: T.card,
             border: `1px solid ${T.cardBorder}`,
             overflow: 'hidden',
@@ -843,10 +767,10 @@ export default function JourneyDetailOverlay({
             <>
               <SectionLabel>Route Timeline</SectionLabel>
               <div style={{
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-lg)',
                 background: T.card,
                 border: `1px solid ${T.cardBorder}`,
-                padding: '16px 18px',
+                padding: 'var(--spacing-x4) var(--spacing-x4)',
               }}>
                 {tracking.stops.map((stop, idx) => (
                   <StopTimelineItem
@@ -863,13 +787,13 @@ export default function JourneyDetailOverlay({
           {/* ── Replay Controls ── */}
           {(isReplaying || onReplayPlayPause) && (
             <div style={{
-              padding: '12px 16px',
-              borderRadius: '12px',
+              padding: 'var(--spacing-x3) var(--spacing-x4)',
+              borderRadius: 'var(--radius-lg)',
               background: T.card,
               border: `1px solid ${T.cardBorder}`,
               display: 'flex',
               alignItems: 'center',
-              gap: 10,
+              gap: 'var(--spacing-x2)',
             }}>
               {onReplayPlayPause && (
                 <button type="button" onClick={onReplayPlayPause} style={{
@@ -893,12 +817,12 @@ export default function JourneyDetailOverlay({
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2" /></svg>
                 </button>
               )}
-              <span style={{ fontSize: 13, color: T.textMd, flex: 1, fontWeight: 500 }}>
+              <span style={{ fontSize: 'var(--font-size-sm-rem)', color: T.textMd, flex: 1, fontWeight: 500 }}>
                 {isReplaying ? (isReplayPaused ? 'Paused' : 'Replaying journey...') : 'Replay path'}
               </span>
               {onFollowToggle && isReplaying && (
                 <button type="button" onClick={onFollowToggle} style={{
-                  fontSize: 10, fontWeight: 600, padding: '4px 12px', borderRadius: '8px',
+                  fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: 'var(--spacing-x1) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
                   border: `1px solid ${isFollowingReplay ? 'rgba(129,140,248,0.3)' : T.cardBorder}`,
                   background: isFollowingReplay ? T.accentDim : 'transparent',
                   color: isFollowingReplay ? T.accent : T.textDim,
@@ -912,11 +836,11 @@ export default function JourneyDetailOverlay({
 
           {/* ── Loading shimmer when no data yet ── */}
           {!tracking && !agentActions?.length && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
               {[1, 2, 3, 4].map(i => (
                 <div key={i} style={{
-                  height: i === 1 ? 80 : 48, borderRadius: '12px',
-                  background: 'linear-gradient(90deg, rgba(255,255,255,0.02) 25%, rgba(255,255,255,0.05) 50%, rgba(255,255,255,0.02) 75%)',
+                  height: i === 1 ? 80 : 48, borderRadius: 'var(--radius-lg)',
+                  background: 'linear-gradient(90deg, var(--border-secondary) 25%, rgba(255,255,255,0.05) 50%, var(--border-secondary) 75%)',
                   backgroundSize: '200% 100%',
                   animation: 'exc-shimmer 1.5s ease-in-out infinite',
                 }} />
@@ -975,17 +899,17 @@ function AlertCard({
   const cardColor = isActive ? T.critical : T.textDim
   const cardBg = isActive
     ? (isHovered ? 'rgba(239,68,68,0.18)' : T.criticalDim)
-    : (isHovered ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)')
+    : (isHovered ? 'var(--border-secondary)' : 'rgba(255,255,255,0.03)')
   const cardBorder = isActive
     ? (isHovered ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(239,68,68,0.12)')
-    : (isHovered ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(255,255,255,0.06)')
+    : (isHovered ? '1px solid var(--border-primary)' : '1px solid var(--border-secondary)')
 
   return (
     <div
       onMouseEnter={() => onHover?.(alert.alert_id)}
       onMouseLeave={() => onHover?.(null)}
       style={{
-        borderRadius: '12px',
+        borderRadius: 'var(--radius-lg)',
         background: cardBg,
         border: cardBorder,
         transition: 'all 0.15s ease-out',
@@ -997,9 +921,9 @@ function AlertCard({
       {/* Alert header — clickable to expand transaction */}
       <div
         onClick={() => onToggleExpand(alert.alert_id)}
-        style={{ padding: '12px 16px', cursor: 'pointer' }}
+        style={{ padding: 'var(--spacing-x3) var(--spacing-x4)', cursor: 'pointer' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x1)' }}>
           {isActive ? (
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.critical} strokeWidth="2" strokeLinecap="round">
               <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
@@ -1010,12 +934,12 @@ function AlertCard({
               <path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
             </svg>
           )}
-          <span style={{ fontSize: 13, fontWeight: 600, color: isActive ? T.critical : 'rgba(255,255,255,0.7)' }}>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: isActive ? T.critical : 'rgba(255,255,255,0.7)' }}>
             {formatAlertName(alert.alert_name)}
           </span>
           {!isActive && (
             <span style={{
-              fontSize: 9, fontWeight: 600, padding: '2px 7px', borderRadius: '6px',
+              fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
               background: 'rgba(34,197,94,0.12)', color: T.success, textTransform: 'uppercase',
               letterSpacing: '0.04em',
             }}>
@@ -1024,9 +948,9 @@ function AlertCard({
           )}
           {alert.alert_duration > 0 && (
             <span style={{
-              fontSize: 10, fontWeight: 600,
-              padding: '2px 8px', borderRadius: '8px',
-              background: isActive ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.06)',
+              fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
+              padding: '2px var(--spacing-x2)', borderRadius: 'var(--radius-md)',
+              background: isActive ? 'rgba(239,68,68,0.15)' : 'var(--border-secondary)',
               color: cardColor,
               marginLeft: 'auto',
             }}>
@@ -1036,7 +960,7 @@ function AlertCard({
           {/* Expand chevron */}
           <svg
             width="10" height="10" viewBox="0 0 24 24" fill="none"
-            stroke="rgba(255,255,255,0.4)" strokeWidth="2.5" strokeLinecap="round"
+            stroke="var(--tertiary)" strokeWidth="2.5" strokeLinecap="round"
             style={{
               marginLeft: alert.alert_duration > 0 ? 0 : 'auto',
               transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
@@ -1048,24 +972,24 @@ function AlertCard({
           </svg>
         </div>
         {alert.alert_display_text && (
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', margin: '4px 0 0', lineHeight: 1.5 }}>
+          <p style={{ fontSize: 'var(--font-size-sm-rem)', color: 'rgba(255,255,255,0.8)', margin: 'var(--spacing-x1) 0 0', lineHeight: 1.5 }}>
             {alert.alert_display_text}
           </p>
         )}
-        <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-x3)', marginTop: 'var(--spacing-x2)' }}>
           {alert.alert_start_location && (
-            <span style={{ fontSize: 11, color: T.textDim }}>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               Started at: {alert.alert_start_location}
             </span>
           )}
           {alert.alert_start_time && (
-            <span style={{ fontSize: 11, color: T.textDim }}>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               {formatDateTime(alert.alert_start_time)}
             </span>
           )}
         </div>
         {alert.alert_current_location && alert.alert_current_location !== alert.alert_start_location && (
-          <div style={{ fontSize: 11, color: T.textDim, marginTop: 3 }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginTop: 3 }}>
             Current: {alert.alert_current_location}
           </div>
         )}
@@ -1074,25 +998,25 @@ function AlertCard({
       {/* Expanded transaction panel */}
       {isExpanded && (
         <div style={{
-          borderTop: `1px solid ${isActive ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.06)'}`,
+          borderTop: `1px solid ${isActive ? 'rgba(239,68,68,0.15)' : 'var(--border-secondary)'}`,
           background: 'rgba(254,142,17,0.04)',
         }}>
           {isLoadingTxn ? (
-            <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ padding: 'var(--spacing-x4)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
               <div style={{
                 width: 14, height: 14, borderRadius: '50%',
                 border: `2px solid ${AI.accent}`,
                 borderTopColor: 'transparent',
                 animation: 'exc-spin 0.8s linear infinite',
               }} />
-              <span style={{ fontSize: 12, color: AI.accent, fontWeight: 500 }}>Loading agent activity...</span>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: AI.accent, fontWeight: 500 }}>Loading agent activity...</span>
             </div>
           ) : data?.workflow ? (
             <WorkflowPanel workflow={data.workflow} />
           ) : data?.transaction ? (
             <TransactionSummary transaction={data.transaction} />
           ) : (
-            <div style={{ padding: '14px 16px', fontSize: 12, color: T.textDim }}>
+            <div style={{ padding: 'var(--spacing-x3) var(--spacing-x4)', fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               No agent activity recorded yet.
             </div>
           )}
@@ -1260,11 +1184,11 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
   }, [workflow.escalations, workflow.summary])
 
   return (
-    <div style={{ padding: '14px 16px' }}>
+    <div style={{ padding: 'var(--spacing-x3) var(--spacing-x4)' }}>
       {/* ── Agent Intelligence Summary ── */}
       {agentSummary && (
         <div style={{
-          marginBottom: 16, borderRadius: '10px', padding: '14px 16px',
+          marginBottom: 'var(--spacing-x4)', borderRadius: 'var(--radius-md)', padding: 'var(--spacing-x3) var(--spacing-x4)',
           background: 'linear-gradient(135deg, rgba(254,142,17,0.10) 0%, rgba(254,142,17,0.04) 100%)',
           border: '1px solid rgba(254,142,17,0.20)',
           position: 'relative', overflow: 'hidden',
@@ -1276,40 +1200,40 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
             pointerEvents: 'none',
           }} />
           {/* Header row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, position: 'relative' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x2)', position: 'relative' }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={AI.accent} strokeWidth="2" strokeLinecap="round">
               <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
             </svg>
             <span style={{
-              fontSize: 11, fontWeight: 700, color: AI.accent,
+              fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, color: AI.accent,
               textTransform: 'uppercase', letterSpacing: '0.06em',
             }}>
               Agent Summary
             </span>
             {agentSummary.severity && agentSummary.severity !== 'UNKNOWN' && (
               <span style={{
-                fontSize: 9, fontWeight: 600, padding: '2px 6px', borderRadius: '4px',
+                fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                 background: agentSummary.severity === 'HIGH' || agentSummary.severity === 'CRITICAL' ? 'rgba(239,68,68,0.12)' : 'rgba(251,191,36,0.12)',
                 color: agentSummary.severity === 'HIGH' || agentSummary.severity === 'CRITICAL' ? T.critical : T.warn,
               }}>{agentSummary.severity}</span>
             )}
             {agentSummary.isResolved && (
               <span style={{
-                fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+                fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                 background: 'rgba(34,197,94,0.15)', color: T.success,
               }}>RESOLVED</span>
             )}
             {agentSummary.confidence != null && (
-              <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.4)', marginLeft: 'auto' }}>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'var(--tertiary)', marginLeft: 'auto' }}>
                 {Math.round(agentSummary.confidence * 100)}% confidence
               </span>
             )}
           </div>
           {/* Summary lines */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, position: 'relative' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', position: 'relative' }}>
             {agentSummary.lines.map((line, i) => (
               <div key={i} style={{
-                fontSize: 12, lineHeight: 1.6,
+                fontSize: 'var(--font-size-xs-rem)', lineHeight: 1.6,
                 color: i === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.6)',
                 fontWeight: i === 0 ? 500 : 400,
               }}>
@@ -1323,14 +1247,14 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
       {/* Progress summary bar */}
       {workflow.summary.total_steps > 0 && (
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14,
-          padding: '8px 10px', borderRadius: '8px',
+          display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x3)',
+          padding: 'var(--spacing-x2) var(--spacing-x2)', borderRadius: 'var(--radius-md)',
           background: 'rgba(254,142,17,0.06)',
           border: '1px solid rgba(254,142,17,0.12)',
         }}>
           <div style={{
             flex: 1, height: 4, borderRadius: 2,
-            background: 'rgba(255,255,255,0.08)',
+            background: 'var(--border-primary)',
             overflow: 'hidden',
           }}>
             <div style={{
@@ -1340,7 +1264,7 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
               transition: 'width 0.3s ease',
             }} />
           </div>
-          <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>
             {workflow.summary.completed_steps}/{workflow.summary.total_steps}
           </span>
         </div>
@@ -1354,7 +1278,7 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
         const hasAnalysis = !!step.analysis?.reason || !!step.analysis?.llm_analysis
 
         return (
-          <div key={step.id} style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+          <div key={step.id} style={{ display: 'flex', gap: 'var(--spacing-x4)', alignItems: 'flex-start' }}>
             {/* ── Timeline rail ── */}
             <div style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center',
@@ -1366,7 +1290,7 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                 background: step.isCurrent ? 'transparent'
                   : step.isFailed ? T.critical
                   : step.isCompleted ? AI.accent
-                  : 'rgba(255,255,255,0.08)',
+                  : 'var(--border-primary)',
                 border: step.isCurrent ? `2px solid ${AI.accent}` : 'none',
                 boxShadow: step.isCurrent ? `0 0 12px ${AI.accent}40`
                   : step.isCompleted ? `0 0 8px ${AI.accent}30` : 'none',
@@ -1393,42 +1317,42 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
               {!isLast && (
                 <div style={{
                   width: 2, flex: '1 0 0', minHeight: 16,
-                  background: step.isCompleted ? AI.accent : step.isFailed ? T.critical : 'rgba(255,255,255,0.08)',
+                  background: step.isCompleted ? AI.accent : step.isFailed ? T.critical : 'var(--border-primary)',
                 }} />
               )}
             </div>
 
             {/* ── Step content ── */}
-            <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 20 }}>
+            <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 'var(--spacing-x5)' }}>
               {/* Header row: title + badges + timestamp */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
                   <span style={{
-                    fontSize: 13, fontWeight: 600,
+                    fontSize: 'var(--font-size-sm-rem)', fontWeight: 600,
                     color: step.isCurrent ? 'rgba(255,255,255,0.95)' : step.isFailed ? T.critical : 'rgba(255,255,255,0.85)',
                   }}>
                     {step.title}
                   </span>
                   {step.isAi ? (
                     <span style={{
-                      fontSize: 9, fontWeight: 700, padding: '1px 6px', borderRadius: '4px',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '1px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                       background: 'rgba(254,142,17,0.15)', color: AI.accent,
                     }}>AI</span>
                   ) : (
                     <span style={{
-                      fontSize: 9, fontWeight: 700, padding: '1px 6px', borderRadius: '4px',
-                      background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '1px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
+                      background: 'var(--border-secondary)', color: 'var(--tertiary)',
                     }}>MANUAL</span>
                   )}
                   {step.severity && step.severity !== 'UNKNOWN' && (
                     <span style={{
-                      fontSize: 9, fontWeight: 600, padding: '1px 5px', borderRadius: '4px',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '1px 5px', borderRadius: 'var(--radius-sm)',
                       background: step.severity === 'HIGH' || step.severity === 'CRITICAL' ? 'rgba(239,68,68,0.12)' : 'rgba(251,191,36,0.12)',
                       color: step.severity === 'HIGH' || step.severity === 'CRITICAL' ? T.critical : T.warn,
                     }}>{step.severity}</span>
                   )}
                 </div>
-                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', flexShrink: 0 }}>
+                <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.35)', flexShrink: 0 }}>
                   {formatTimestamp(step.timestamp)}
                 </span>
               </div>
@@ -1436,48 +1360,48 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
               {/* ── Analysis card ── */}
               {hasAnalysis && (
                 <div style={{
-                  marginTop: 8, borderRadius: '8px',
+                  marginTop: 'var(--spacing-x2)', borderRadius: 'var(--radius-md)',
                   background: step.analysis?.auto_resolved ? 'rgba(34,197,94,0.06)' : 'rgba(254,142,17,0.06)',
                   border: `1px solid ${step.analysis?.auto_resolved ? 'rgba(34,197,94,0.15)' : 'rgba(254,142,17,0.12)'}`,
-                  padding: '10px 12px',
+                  padding: 'var(--spacing-x2) var(--spacing-x3)',
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', marginBottom: 'var(--spacing-x2)' }}>
                     {step.analysis?.auto_resolved && (
                       <span style={{
-                        fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+                        fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                         background: 'rgba(34,197,94,0.15)', color: T.success,
                         textTransform: 'uppercase', letterSpacing: '0.04em',
                       }}>Auto-Resolved</span>
                     )}
                     {step.analysis?.status && !step.analysis?.auto_resolved && (
                       <span style={{
-                        fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+                        fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
                         background: 'rgba(254,142,17,0.12)', color: AI.accent,
                         textTransform: 'uppercase', letterSpacing: '0.04em',
                       }}>{step.analysis.status.replace(/_/g, ' ')}</span>
                     )}
                     {step.analysis?.severity && step.analysis.severity !== 'UNKNOWN' && (
                       <span style={{
-                        fontSize: 9, fontWeight: 600, padding: '2px 5px', borderRadius: '4px',
+                        fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px 5px', borderRadius: 'var(--radius-sm)',
                         background: step.analysis.severity === 'HIGH' || step.analysis.severity === 'CRITICAL' ? 'rgba(239,68,68,0.12)' : step.analysis.severity === 'LOW' ? 'rgba(107,114,128,0.12)' : 'rgba(251,191,36,0.12)',
                         color: step.analysis.severity === 'HIGH' || step.analysis.severity === 'CRITICAL' ? T.critical : step.analysis.severity === 'LOW' ? 'rgba(107,114,128,0.9)' : T.warn,
                       }}>{step.analysis.severity}</span>
                     )}
                     {step.analysis?.confidence_score != null && (
-                      <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.4)', marginLeft: 'auto' }}>
+                      <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'var(--tertiary)', marginLeft: 'auto' }}>
                         {Math.round(step.analysis.confidence_score * 100)}% confidence
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
                     {step.analysis?.llm_analysis || step.analysis?.reason}
                   </div>
                   {step.analysis?.risk_score != null && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', fontWeight: 500 }}>Risk</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginTop: 'var(--spacing-x2)' }}>
+                      <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--tertiary)', fontWeight: 500 }}>Risk</span>
                       <div style={{
                         flex: 1, height: 4, borderRadius: 2, maxWidth: 120,
-                        background: 'rgba(255,255,255,0.08)', overflow: 'hidden',
+                        background: 'var(--border-primary)', overflow: 'hidden',
                       }}>
                         <div style={{
                           height: '100%', borderRadius: 2,
@@ -1485,7 +1409,7 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                           background: step.analysis.risk_score > 0.7 ? T.critical : step.analysis.risk_score > 0.4 ? T.warn : T.success,
                         }} />
                       </div>
-                      <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
+                      <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
                         {(step.analysis.risk_score * 100).toFixed(0)}%
                       </span>
                     </div>
@@ -1502,7 +1426,7 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                   isExpanded={expandedSections.has(`${step.id}-transcript`)}
                   onToggle={toggle}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)' }}>
                     {step.transcript!.map((msg, mi) => {
                       const isBot = !!msg.bot
                       const text = msg.bot || msg.user || ''
@@ -1514,23 +1438,23 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                           alignItems: isBot ? 'flex-start' : 'flex-end',
                         }}>
                           <div style={{
-                            maxWidth: '85%', padding: '6px 10px', borderRadius: '8px',
-                            background: isBot ? 'rgba(254,142,17,0.08)' : 'rgba(255,255,255,0.06)',
-                            border: `1px solid ${isBot ? 'rgba(254,142,17,0.15)' : 'rgba(255,255,255,0.08)'}`,
+                            maxWidth: '85%', padding: 'var(--spacing-x1) var(--spacing-x2)', borderRadius: 'var(--radius-md)',
+                            background: isBot ? 'rgba(254,142,17,0.08)' : 'var(--border-secondary)',
+                            border: `1px solid ${isBot ? 'rgba(254,142,17,0.15)' : 'var(--border-primary)'}`,
                           }}>
                             <div style={{
-                              fontSize: 9, fontWeight: 700, marginBottom: 2,
+                              fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, marginBottom: 2,
                               color: isBot ? AI.accent : 'rgba(255,255,255,0.5)',
                               textTransform: 'uppercase', letterSpacing: '0.04em',
                             }}>
                               {isBot ? 'Agent' : 'Driver'}
                             </div>
-                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>
+                            <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>
                               {text}
                             </div>
                           </div>
                           {time && (
-                            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', padding: '0 4px' }}>{time}</span>
+                            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.25)', padding: '0 var(--spacing-x1)' }}>{time}</span>
                           )}
                         </div>
                       )
@@ -1548,7 +1472,7 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                   isExpanded={expandedSections.has(`${step.id}-form`)}
                   onToggle={toggle}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)' }}>
                     {Object.entries(step.formResponse!).map(([key, value]) => {
                       // Get field label from schema if available
                       const fields = (step.formSchema as any)?.fields ?? {}
@@ -1559,12 +1483,12 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                       return (
                         <div key={key} style={{
                           display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-                          padding: '4px 0',
-                          borderBottom: '1px solid rgba(255,255,255,0.04)',
+                          padding: 'var(--spacing-x1) 0',
+                          borderBottom: '1px solid var(--bg-secondary)',
                         }}>
-                          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>{label}</span>
+                          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>{label}</span>
                           <span style={{
-                            fontSize: 11, color: 'rgba(255,255,255,0.85)', fontWeight: 600,
+                            fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.85)', fontWeight: 600,
                             textAlign: 'right', maxWidth: '60%',
                           }}>{displayValue}</span>
                         </div>
@@ -1583,44 +1507,44 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                   isExpanded={expandedSections.has(`${step.id}-ticket`)}
                   onToggle={toggle}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)' }}>
                     {step.ticketResponse?.sub_status_name && (
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Status</span>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{step.ticketResponse.sub_status_name}</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.5)' }}>Status</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{step.ticketResponse.sub_status_name}</span>
                       </div>
                     )}
                     {step.ticketResponse?.closed_by && (
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Closed By</span>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{step.ticketResponse.closed_by}</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.5)' }}>Closed By</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{step.ticketResponse.closed_by}</span>
                       </div>
                     )}
                     {step.ticketResponse?.closed_at && (
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Closed At</span>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{formatTimestamp(step.ticketResponse.closed_at)}</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.5)' }}>Closed At</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{formatTimestamp(step.ticketResponse.closed_at)}</span>
                       </div>
                     )}
                     {step.ticketResponse?.remarks?.remarks && (
                       <div style={{
-                        marginTop: 4, padding: '6px 8px', borderRadius: '6px',
-                        background: 'rgba(255,255,255,0.04)',
-                        fontSize: 11, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5, fontStyle: 'italic',
+                        marginTop: 'var(--spacing-x1)', padding: 'var(--spacing-x1) var(--spacing-x2)', borderRadius: 'var(--radius-sm)',
+                        background: 'var(--bg-secondary)',
+                        fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.7)', lineHeight: 1.5, fontStyle: 'italic',
                       }}>
                         {step.ticketResponse.remarks.remarks}
                       </div>
                     )}
                     {step.ticketResponse?.trip_id && (
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Trip ID</span>
-                        <span style={{ fontSize: 10, fontWeight: 500, color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace' }}>{step.ticketResponse.trip_id}</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.5)' }}>Trip ID</span>
+                        <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace' }}>{step.ticketResponse.trip_id}</span>
                       </div>
                     )}
                     {step.ticketResponse?.ticket_url && (
-                      <div style={{ marginTop: 4 }}>
+                      <div style={{ marginTop: 'var(--spacing-x1)' }}>
                         <span style={{
-                          fontSize: 11, color: AI.accent, wordBreak: 'break-all',
+                          fontSize: 'var(--font-size-xs-rem)', color: AI.accent, wordBreak: 'break-all',
                           cursor: 'pointer', textDecoration: 'underline',
                         }}
                           onClick={() => window.open(step.ticketResponse!.ticket_url!, '_blank')}
@@ -1640,10 +1564,10 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
       {/* Current status message */}
       {workflow.status_message && workflow.status === 'IN_PROGRESS' && (
         <div style={{
-          marginTop: 12, padding: '8px 10px', borderRadius: '8px',
+          marginTop: 'var(--spacing-x3)', padding: 'var(--spacing-x2) var(--spacing-x2)', borderRadius: 'var(--radius-md)',
           background: 'rgba(254,142,17,0.06)',
           border: '1px solid rgba(254,142,17,0.12)',
-          fontSize: 11, color: AI.accent, fontWeight: 500,
+          fontSize: 'var(--font-size-xs-rem)', color: AI.accent, fontWeight: 500,
         }}>
           {workflow.status_message}
         </div>
@@ -1661,33 +1585,33 @@ function AccordionSection({
 }) {
   return (
     <div style={{
-      marginTop: 8, borderRadius: '8px',
+      marginTop: 'var(--spacing-x2)', borderRadius: 'var(--radius-md)',
       background: 'rgba(255,255,255,0.03)',
-      border: '1px solid rgba(255,255,255,0.08)',
+      border: '1px solid var(--border-primary)',
       overflow: 'hidden',
     }}>
       <div
         onClick={() => onToggle(id)}
         style={{
-          padding: '8px 10px', cursor: 'pointer',
+          padding: 'var(--spacing-x2) var(--spacing-x2)', cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          borderBottom: isExpanded ? '1px solid rgba(255,255,255,0.06)' : 'none',
+          borderBottom: isExpanded ? '1px solid var(--border-secondary)' : 'none',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
           {icon}
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>{label}</span>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>{label}</span>
         </div>
         <svg
           width="10" height="10" viewBox="0 0 24 24" fill="none"
-          stroke="rgba(255,255,255,0.4)" strokeWidth="2.5" strokeLinecap="round"
+          stroke="var(--tertiary)" strokeWidth="2.5" strokeLinecap="round"
           style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
         >
           <polyline points="6,9 12,15 18,9" />
         </svg>
       </div>
       {isExpanded && (
-        <div style={{ padding: '10px', maxHeight: 400, overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+        <div style={{ padding: 'var(--spacing-x2)', maxHeight: 400, overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
           {children}
         </div>
       )}
@@ -1702,11 +1626,11 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
     : txn.severity === 'MEDIUM' ? T.warn : 'rgba(255,255,255,0.5)'
 
   return (
-    <div style={{ padding: '14px 16px' }}>
+    <div style={{ padding: 'var(--spacing-x3) var(--spacing-x4)' }}>
       {/* Transaction info */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x2)' }}>
         <span style={{
-          fontSize: 9, fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+          fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
           background: txn.status === 'AUTO_RESOLVED' ? 'rgba(34,197,94,0.12)' : AI.accentDim,
           color: txn.status === 'AUTO_RESOLVED' ? T.success : AI.accent,
           textTransform: 'uppercase',
@@ -1714,13 +1638,13 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
           {txn.status.replace(/_/g, ' ')}
         </span>
         <span style={{
-          fontSize: 9, fontWeight: 600, padding: '2px 6px', borderRadius: '4px',
+          fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
           background: `${severityColor}20`, color: severityColor,
         }}>
           {txn.severity}
         </span>
         {txn.alert_text && (
-          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', flex: 1 }}>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.6)', flex: 1 }}>
             {txn.alert_text}
           </span>
         )}
@@ -1728,10 +1652,10 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
 
       {/* Procedural memory — escalation ladder */}
       {txn.procedural_memory.length > 0 && (
-        <div style={{ marginTop: 4 }}>
+        <div style={{ marginTop: 'var(--spacing-x1)' }}>
           <div style={{
-            fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.35)',
-            textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8,
+            fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.35)',
+            textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 'var(--spacing-x2)',
           }}>
             Escalation Ladder
           </div>
@@ -1739,7 +1663,7 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
             const isLast = idx === txn.procedural_memory.length - 1
             const isAi = state.owner.some(o => o.toLowerCase().includes('ai'))
             return (
-              <div key={state.state_id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <div key={state.state_id} style={{ display: 'flex', gap: 'var(--spacing-x3)', alignItems: 'flex-start' }}>
                 {/* Rail */}
                 <div style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center',
@@ -1748,31 +1672,31 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
                   <div style={{
                     width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: 'rgba(255,255,255,0.06)',
-                    border: `1.5px solid rgba(255,255,255,0.15)`,
-                    fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.5)',
+                    background: 'var(--border-secondary)',
+                    border: `1.5px solid var(--border-primary)`,
+                    fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, color: 'rgba(255,255,255,0.5)',
                   }}>
                     {state.state_id.replace('L', '')}
                   </div>
                   {!isLast && (
-                    <div style={{ width: 1.5, flex: '1 0 0', minHeight: 12, background: 'rgba(255,255,255,0.08)' }} />
+                    <div style={{ width: 1.5, flex: '1 0 0', minHeight: 12, background: 'var(--border-primary)' }} />
                   )}
                 </div>
                 {/* Content */}
-                <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.75)' }}>
+                <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 'var(--spacing-x3)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
+                    <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'rgba(255,255,255,0.75)' }}>
                       {state.state_id}
                     </span>
                     <span style={{
-                      fontSize: 9, fontWeight: 600, padding: '1px 5px', borderRadius: '4px',
-                      background: isAi ? 'rgba(254,142,17,0.15)' : 'rgba(255,255,255,0.06)',
-                      color: isAi ? AI.accent : 'rgba(255,255,255,0.4)',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '1px 5px', borderRadius: 'var(--radius-sm)',
+                      background: isAi ? 'rgba(254,142,17,0.15)' : 'var(--border-secondary)',
+                      color: isAi ? AI.accent : 'var(--tertiary)',
                     }}>
                       {isAi ? 'AI' : state.owner[0] || 'Manual'}
                     </span>
                     <span style={{
-                      fontSize: 9, fontWeight: 500, padding: '1px 5px', borderRadius: '4px',
+                      fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, padding: '1px 5px', borderRadius: 'var(--radius-sm)',
                       background: state.priority === 'critical' ? 'rgba(239,68,68,0.12)'
                         : state.priority === 'high' ? 'rgba(255,108,25,0.12)'
                         : 'rgba(251,191,36,0.12)',
@@ -1784,7 +1708,7 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
                       {state.priority}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                  <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
                     Trigger: {state.trigger_field.replace(/_/g, ' ')} ≥ {state.trigger_value} min
                     {state.actions.length > 0 && ` · ${state.actions.join(', ')}`}
                   </div>
@@ -1797,13 +1721,13 @@ function TransactionSummary({ transaction: txn }: { transaction: import('../../d
 
       {/* Risk/Confidence */}
       {(txn.risk_score > 0 || txn.confidence_score > 0) && (
-        <div style={{ display: 'flex', gap: 12, marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-x3)', marginTop: 'var(--spacing-x2)', paddingTop: 'var(--spacing-x2)', borderTop: '1px solid var(--border-secondary)' }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--tertiary)' }}>
             Risk: <span style={{ color: txn.risk_score > 0.7 ? T.critical : txn.risk_score > 0.4 ? T.warn : T.success, fontWeight: 600 }}>
               {(txn.risk_score * 100).toFixed(0)}%
             </span>
           </div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--tertiary)' }}>
             Confidence: <span style={{ color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>
               {(txn.confidence_score * 100).toFixed(0)}%
             </span>
@@ -1829,18 +1753,18 @@ function MetricCard({ icon, label, value, color }: { icon: React.ReactNode; labe
   return (
     <div style={{
       flex: 1,
-      padding: '12px 14px',
-      borderRadius: '12px',
+      padding: 'var(--spacing-x3) var(--spacing-x3)',
+      borderRadius: 'var(--radius-lg)',
       background: T.card,
       border: `1px solid ${T.cardBorder}`,
       position: 'relative',
       overflow: 'hidden',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x1)' }}>
         {icon}
-        <span style={{ fontSize: '10px', color: T.textDim, fontWeight: 500 }}>{label}</span>
+        <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, fontWeight: 500 }}>{label}</span>
       </div>
-      <div style={{ fontSize: '18px', fontWeight: 800, color, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
+      <div style={{ fontSize: 'var(--font-size-lg-rem)', fontWeight: 800, color, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
     </div>
   )
 }
@@ -1851,16 +1775,16 @@ function InfoRow({ label, value, valueColor, trailing }: { label: string; value:
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '10px 16px',
+      padding: 'var(--spacing-x2) var(--spacing-x4)',
       borderBottom: `1px solid ${T.divider}`,
-      gap: 12,
+      gap: 'var(--spacing-x3)',
     }}>
-      <span style={{ fontSize: 12, color: T.textDim, fontWeight: 500, flexShrink: 0 }}>{label}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, fontWeight: 500, flexShrink: 0 }}>{label}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', minWidth: 0 }}>
         <span style={{
-          fontSize: 12,
+          fontSize: 'var(--font-size-xs-rem)',
           fontWeight: 600,
-          color: valueColor || (value ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.15)'),
+          color: valueColor || (value ? 'rgba(255,255,255,0.8)' : 'var(--border-primary)'),
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -1881,10 +1805,10 @@ function StopTimelineItem({ stop, isFirst, isLast }: { stop: JourneyStop; isFirs
   const displayName = stop.branch_address_label || stop.display_name || stop.branch_name || stop.company_name || (isOrigin ? 'Origin' : isDestination ? 'Destination' : 'Via Stop')
 
   return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', position: 'relative' }}>
+    <div style={{ display: 'flex', gap: 'var(--spacing-x3)', alignItems: 'flex-start', position: 'relative' }}>
       {/* Timeline rail */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', alignSelf: 'stretch', flexShrink: 0, width: 14 }}>
-        {!isFirst && <div style={{ width: 2, height: 6, background: 'rgba(255,255,255,0.08)' }} />}
+        {!isFirst && <div style={{ width: 2, height: 6, background: 'var(--border-primary)' }} />}
         <div style={{
           width: isOrigin || isDestination ? 10 : 8,
           height: isOrigin || isDestination ? 10 : 8,
@@ -1895,18 +1819,18 @@ function StopTimelineItem({ stop, isFirst, isLast }: { stop: JourneyStop; isFirs
           boxShadow: stop.is_active_stop ? `0 0 8px ${dotColor}60` : 'none',
           boxSizing: 'border-box',
         }} />
-        {!isLast && <div style={{ width: 2, flex: '1 0 0', minHeight: 8, background: 'linear-gradient(180deg, rgba(129,140,248,0.3), rgba(255,255,255,0.04))' }} />}
+        {!isLast && <div style={{ width: 2, flex: '1 0 0', minHeight: 8, background: 'linear-gradient(180deg, rgba(129,140,248,0.3), var(--bg-secondary))' }} />}
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+      <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 'var(--spacing-x3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
             {displayName}
           </span>
           <span style={{
-            fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: '8px',
-            background: isOrigin ? T.successDim : isDestination ? T.accentDim : 'rgba(255,255,255,0.04)',
+            fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px var(--spacing-x2)', borderRadius: 'var(--radius-md)',
+            background: isOrigin ? T.successDim : isDestination ? T.accentDim : 'var(--bg-secondary)',
             color: isOrigin ? T.success : isDestination ? T.accent : T.textDim,
             border: `1px solid ${isOrigin ? 'rgba(34,197,94,0.15)' : isDestination ? 'rgba(129,140,248,0.15)' : T.cardBorder}`,
             flexShrink: 0,
@@ -1916,31 +1840,31 @@ function StopTimelineItem({ stop, isFirst, isLast }: { stop: JourneyStop; isFirs
         </div>
 
         {/* Gate in/out times */}
-        <div style={{ display: 'flex', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 'var(--spacing-x3)', marginTop: 'var(--spacing-x1)', flexWrap: 'wrap' }}>
           {stop.gate_in && (
-            <span style={{ fontSize: 11, color: T.textDim }}>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               Gate in: <span style={{ color: T.textMd, fontWeight: 500 }}>{formatDateTime(stop.gate_in)}</span>
             </span>
           )}
           {stop.gate_out && (
-            <span style={{ fontSize: 11, color: T.textDim }}>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               Gate out: <span style={{ color: T.textMd, fontWeight: 500 }}>{formatDateTime(stop.gate_out)}</span>
             </span>
           )}
           {stop.ETA && !stop.is_achieved && (
-            <span style={{ fontSize: 11, color: T.textDim }}>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               ETA: <span style={{ color: T.warn, fontWeight: 500 }}>{formatDateTime(stop.ETA)}</span>
             </span>
           )}
           {stop.sta && !stop.is_achieved && (
-            <span style={{ fontSize: 11, color: T.textDim }}>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
               STA: <span style={{ color: T.textMd, fontWeight: 500 }}>{formatDateTime(stop.sta)}</span>
             </span>
           )}
         </div>
 
         {stop.branch_address && (
-          <div style={{ fontSize: 11, color: T.textDim, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginTop: 'var(--spacing-x1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {stop.branch_address}
           </div>
         )}
@@ -1979,16 +1903,16 @@ function AiCallSection({
         type="button"
         onClick={() => { setShowCallPanel(true); setCallPhoneNumber(driverPhone) }}
         style={{
-          width: '100%', padding: '12px 16px', borderRadius: '12px',
+          width: '100%', padding: 'var(--spacing-x3) var(--spacing-x4)', borderRadius: 'var(--radius-lg)',
           border: `1px solid ${T.cardBorder}`,
           backgroundColor: T.card, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: 10, transition: 'all 0.15s',
+          display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', transition: 'all 0.15s',
         }}
         onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; e.currentTarget.style.borderColor = 'rgba(59,130,246,0.2)' }}
         onMouseLeave={e => { e.currentTarget.style.backgroundColor = T.card; e.currentTarget.style.borderColor = T.cardBorder }}
       >
         <div style={{
-          width: 32, height: 32, borderRadius: 10,
+          width: 32, height: 32, borderRadius: 'var(--radius-md)',
           backgroundColor: T.blueDim,
           display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
         }}>
@@ -1997,8 +1921,8 @@ function AiCallSection({
           </svg>
         </div>
         <div style={{ flex: 1, textAlign: 'left' }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: T.blue }}>Trigger AI Call</div>
-          <div style={{ fontSize: 10, color: T.textDim }}>{getAgentLabel(alertCategory)}</div>
+          <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: T.blue }}>Trigger AI Call</div>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>{getAgentLabel(alertCategory)}</div>
         </div>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.textDim} strokeWidth="2" strokeLinecap="round">
           <polyline points="9,18 15,12 9,6" />
@@ -2009,20 +1933,20 @@ function AiCallSection({
 
   return (
     <div style={{
-      padding: '16px',
-      borderRadius: '12px',
+      padding: 'var(--spacing-x4)',
+      borderRadius: 'var(--radius-lg)',
       border: `1px solid rgba(59,130,246,0.12)`,
       background: 'rgba(59,130,246,0.03)',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--spacing-x3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
           </svg>
-          <span style={{ fontSize: 13, fontWeight: 700, color: T.blue }}>AI Agent Call</span>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 700, color: T.blue }}>AI Agent Call</span>
         </div>
         <button type="button" onClick={resetCallState} style={{
-          border: 'none', background: 'none', cursor: 'pointer', color: T.textDim, padding: 4,
+          border: 'none', background: 'none', cursor: 'pointer', color: T.textDim, padding: 'var(--spacing-x1)',
         }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -2031,21 +1955,21 @@ function AiCallSection({
       </div>
 
       <div style={{
-        padding: '8px 12px', borderRadius: 10, background: T.card,
-        border: `1px solid ${T.cardBorder}`, marginBottom: 12,
+        padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-md)', background: T.card,
+        border: `1px solid ${T.cardBorder}`, marginBottom: 'var(--spacing-x3)',
       }}>
-        <div style={{ fontSize: 10, color: T.textDim, marginBottom: 3 }}>Agent</div>
-        <div style={{ fontSize: 13, fontWeight: 600, color: T.textMd }}>{getAgentLabel(alertCategory)}</div>
+        <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginBottom: 3 }}>Agent</div>
+        <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: T.textMd }}>{getAgentLabel(alertCategory)}</div>
       </div>
 
-      <div style={{ marginBottom: 10 }}>
-        <label style={{ display: 'block', fontSize: 10, color: T.textDim, marginBottom: 4, fontWeight: 500 }}>Name</label>
+      <div style={{ marginBottom: 'var(--spacing-x2)' }}>
+        <label style={{ display: 'block', fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginBottom: 'var(--spacing-x1)', fontWeight: 500 }}>Name</label>
         <input type="text" value={callName} onChange={e => setCallName(e.target.value)}
           placeholder="Enter name" disabled={callStatus === 'calling'}
           style={{
-            width: '100%', padding: '8px 12px', borderRadius: 10,
+            width: '100%', padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
             border: `1px solid ${T.cardBorder}`, background: T.card,
-            color: '#fff', fontSize: 13, fontFamily: 'inherit', outline: 'none',
+            color: 'var(--primary)', fontSize: 'var(--font-size-sm-rem)', fontFamily: 'inherit', outline: 'none',
             transition: 'border-color 0.15s', boxSizing: 'border-box',
           }}
           onFocus={e => { e.currentTarget.style.borderColor = 'rgba(59,130,246,0.3)' }}
@@ -2053,21 +1977,21 @@ function AiCallSection({
         />
       </div>
 
-      <div style={{ marginBottom: 12 }}>
-        <label style={{ display: 'block', fontSize: 10, color: T.textDim, marginBottom: 4, fontWeight: 500 }}>Phone Number</label>
+      <div style={{ marginBottom: 'var(--spacing-x3)' }}>
+        <label style={{ display: 'block', fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginBottom: 'var(--spacing-x1)', fontWeight: 500 }}>Phone Number</label>
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 8,
-          padding: '0 12px', borderRadius: 10,
+          display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)',
+          padding: '0 var(--spacing-x3)', borderRadius: 'var(--radius-md)',
           border: `1px solid ${T.cardBorder}`, background: T.card,
           transition: 'border-color 0.15s',
         }}>
-          <span style={{ fontSize: 13, color: T.textDim, flexShrink: 0 }}>+91</span>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', color: T.textDim, flexShrink: 0 }}>+91</span>
           <input type="tel" value={callPhoneNumber}
             onChange={e => setCallPhoneNumber(e.target.value.replace(/[^\d+]/g, ''))}
             placeholder="Phone number" disabled={callStatus === 'calling'}
             style={{
-              flex: 1, padding: '8px 0', border: 'none', outline: 'none',
-              backgroundColor: 'transparent', color: '#fff', fontSize: 13,
+              flex: 1, padding: 'var(--spacing-x2) 0', border: 'none', outline: 'none',
+              backgroundColor: 'transparent', color: 'var(--primary)', fontSize: 'var(--font-size-sm-rem)',
               fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums',
             }}
             onFocus={e => { (e.target.parentElement as HTMLElement).style.borderColor = 'rgba(59,130,246,0.3)' }}
@@ -2079,12 +2003,12 @@ function AiCallSection({
       <button type="button" onClick={handleTriggerCall}
         disabled={callStatus === 'calling' || !callPhoneNumber.trim()}
         style={{
-          width: '100%', padding: '10px 16px', borderRadius: 10, border: 'none',
-          backgroundColor: callStatus === 'calling' ? 'rgba(255,255,255,0.04)' : callStatus === 'success' ? T.successDim : T.blueDim,
+          width: '100%', padding: 'var(--spacing-x2) var(--spacing-x4)', borderRadius: 'var(--radius-md)', border: 'none',
+          backgroundColor: callStatus === 'calling' ? 'var(--bg-secondary)' : callStatus === 'success' ? T.successDim : T.blueDim,
           color: callStatus === 'success' ? T.success : T.blue,
-          fontSize: 13, fontWeight: 600,
+          fontSize: 'var(--font-size-sm-rem)', fontWeight: 600,
           cursor: callStatus === 'calling' || !callPhoneNumber.trim() ? 'not-allowed' : 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x2)',
           opacity: !callPhoneNumber.trim() ? 0.4 : 1, transition: 'all 0.15s',
         }}
       >
@@ -2101,15 +2025,15 @@ function AiCallSection({
 
       {callResult && (
         <div style={{
-          marginTop: 10, padding: '8px 12px', borderRadius: 10,
+          marginTop: 'var(--spacing-x2)', padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
           background: callResult.success ? T.successDim : T.criticalDim,
           border: `1px solid ${callResult.success ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}`,
         }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: callResult.success ? T.success : '#FCA5A5' }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: callResult.success ? T.success : '#FCA5A5' }}>
             {callResult.success ? callResult.message : callResult.error}
           </div>
           {callResult.callId && (
-            <div style={{ fontSize: 10, color: T.textDim, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
               Call ID: {callResult.callId}
             </div>
           )}
@@ -2118,12 +2042,12 @@ function AiCallSection({
 
       {isPolling && !callWebhookResult && (
         <div style={{
-          marginTop: 10, padding: '10px 12px', borderRadius: 10,
+          marginTop: 'var(--spacing-x2)', padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
           background: T.card, border: `1px solid ${T.cardBorder}`,
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
             <div style={{ width: 6, height: 6, borderRadius: '50%', background: T.blue, animation: 'exc-call-dot 1.5s ease-in-out infinite' }} />
-            <span style={{ fontSize: 12, color: T.textDim }}>AI agent speaking with driver...</span>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>AI agent speaking with driver...</span>
           </div>
         </div>
       )}
@@ -2138,10 +2062,10 @@ function AiCallSection({
 function CallResultCard({ data }: { data: unknown }) {
   if (!data || typeof data !== 'object') {
     return (
-      <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: T.successDim, border: '1px solid rgba(34,197,94,0.15)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ marginTop: 'var(--spacing-x2)', padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-md)', background: T.successDim, border: '1px solid rgba(34,197,94,0.15)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.success} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20,6 9,17 4,12" /></svg>
-          <span style={{ fontSize: 13, fontWeight: 600, color: T.success }}>Call Completed</span>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: T.success }}>Call Completed</span>
         </div>
       </div>
     )
@@ -2158,50 +2082,50 @@ function CallResultCard({ data }: { data: unknown }) {
   const headerBorder = isAccepted ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)'
 
   return (
-    <div style={{ marginTop: 10, borderRadius: 12, border: `1px solid ${headerBorder}`, overflow: 'hidden' }}>
-      <div style={{ padding: '10px 14px', background: isAccepted ? T.successDim : T.criticalDim }}>
+    <div style={{ marginTop: 'var(--spacing-x2)', borderRadius: 'var(--radius-lg)', border: `1px solid ${headerBorder}`, overflow: 'hidden' }}>
+      <div style={{ padding: 'var(--spacing-x2) var(--spacing-x3)', background: isAccepted ? T.successDim : T.criticalDim }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={headerColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20,6 9,17 4,12" /></svg>
-            <span style={{ fontSize: 13, fontWeight: 700, color: headerColor }}>Call Completed</span>
+            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 700, color: headerColor }}>Call Completed</span>
           </div>
-          {subStatus && <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: '8px', background: `${headerColor}15`, color: headerColor, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{subStatus}</span>}
+          {subStatus && <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px var(--spacing-x2)', borderRadius: 'var(--radius-md)', background: `${headerColor}15`, color: headerColor, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{subStatus}</span>}
         </div>
         {callDuration != null && (
-          <div style={{ fontSize: 10, color: T.textDim, marginTop: 4 }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginTop: 'var(--spacing-x1)' }}>
             Duration: {Math.floor(callDuration / 60)}m {Math.round(callDuration % 60)}s
           </div>
         )}
       </div>
       {analysisData && Object.keys(analysisData).length > 0 && (
-        <div style={{ padding: '8px 14px', borderTop: `1px solid ${headerBorder}` }}>
+        <div style={{ padding: 'var(--spacing-x2) var(--spacing-x3)', borderTop: `1px solid ${headerBorder}` }}>
           {Object.entries(analysisData).map(([key, value]) => (
-            <div key={key} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-              <span style={{ fontSize: 12, color: T.textDim, textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</span>
-              <span style={{ fontSize: 12, fontWeight: 600, color: key === 'reason' ? '#FBBF24' : T.textMd }}>{value}</span>
+            <div key={key} style={{ display: 'flex', justifyContent: 'space-between', padding: 'var(--spacing-x1) 0' }}>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</span>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: key === 'reason' ? '#FBBF24' : T.textMd }}>{value}</span>
             </div>
           ))}
         </div>
       )}
       {transcript && transcript.length > 0 && (
-        <div style={{ padding: '8px 14px', borderTop: `1px solid ${headerBorder}` }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Conversation</div>
-          <div className="exc-scrollbar" style={{ maxHeight: 140, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ padding: 'var(--spacing-x2) var(--spacing-x3)', borderTop: `1px solid ${headerBorder}` }}>
+          <div style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginBottom: 'var(--spacing-x2)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Conversation</div>
+          <div className="exc-scrollbar" style={{ maxHeight: 140, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)' }}>
             {transcript.map((msg, i) => {
               const isBot = 'bot' in msg
               const text = isBot ? msg.bot : msg.user
               return (
                 <div key={msg.message_id || i} style={{ display: 'flex', flexDirection: 'column', alignItems: isBot ? 'flex-start' : 'flex-end' }}>
-                  <span style={{ fontSize: 9, fontWeight: 500, marginBottom: 2, color: isBot ? 'rgba(167,139,250,0.5)' : 'rgba(96,165,250,0.5)' }}>
+                  <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, marginBottom: 2, color: isBot ? 'rgba(167,139,250,0.5)' : 'rgba(96,165,250,0.5)' }}>
                     {isBot ? 'AI' : 'Driver'}
                   </span>
                   <div style={{
-                    padding: '6px 10px', borderRadius: isBot ? '2px 10px 10px 10px' : '10px 2px 10px 10px',
+                    padding: 'var(--spacing-x1) var(--spacing-x2)', borderRadius: isBot ? '2px 10px 10px 10px' : '10px 2px 10px 10px',
                     background: isBot ? 'rgba(167,139,250,0.06)' : 'rgba(96,165,250,0.06)',
                     border: `1px solid ${isBot ? 'rgba(167,139,250,0.1)' : 'rgba(96,165,250,0.1)'}`,
                     maxWidth: '90%',
                   }}>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', lineHeight: 1.4 }}>{text}</span>
+                    <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.75)', lineHeight: 1.4 }}>{text}</span>
                   </div>
                 </div>
               )
@@ -2210,9 +2134,9 @@ function CallResultCard({ data }: { data: unknown }) {
         </div>
       )}
       {recordingUrl && recordingUrl !== 'undefined' && (
-        <div style={{ padding: '8px 14px', borderTop: `1px solid ${headerBorder}` }}>
+        <div style={{ padding: 'var(--spacing-x2) var(--spacing-x3)', borderTop: `1px solid ${headerBorder}` }}>
           <a href={recordingUrl} target="_blank" rel="noopener noreferrer"
-            style={{ fontSize: 12, color: '#93C5FD', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
+            style={{ fontSize: 'var(--font-size-xs-rem)', color: '#93C5FD', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polygon points="5,3 19,12 5,21 5,3" />
             </svg>

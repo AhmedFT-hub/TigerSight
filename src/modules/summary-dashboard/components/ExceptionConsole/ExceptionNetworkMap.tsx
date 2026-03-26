@@ -66,6 +66,7 @@ const INITIAL_VIEW = {
 }
 
 function buildMapStyle(isDark: boolean, show3dBuildings: boolean, isNight?: boolean) {
+  // dark = bluish dark theme, night = near-black theme
   const variant = (isDark || isNight) ? 'dark_all' : 'light_all'
   const sources: Record<string, any> = {
     'raster-tiles': {
@@ -2231,11 +2232,21 @@ export default function ExceptionNetworkMap({
   }
 
   return (
-    <div style={{ position: 'absolute', inset: 0 }}>
+    <div className="enm-map-canvas" style={{ position: 'absolute', inset: 0 }}>
       <style>{`
         .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo,
         .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { display: none !important; }
         .enm-bottom-bar::-webkit-scrollbar { display: none; }
+        /* Tint gray Carto dark tiles to match bluish dark theme panels.
+           Uses color overlay on the map container background. */
+        html.dark .enm-map-tint {
+          position: absolute;
+          inset: 0;
+          background: rgba(20, 30, 50, 0.35);
+          pointer-events: none;
+          z-index: 1;
+          mix-blend-mode: multiply;
+        }
       `}</style>
 
       <DeckGL
@@ -2253,6 +2264,9 @@ export default function ExceptionNetworkMap({
       >
         <MapLibreMap mapStyle={MAP_STYLE as any} attributionControl={false} />
       </DeckGL>
+
+      {/* Blue tint overlay for dark theme — makes gray Carto tiles match bluish panels */}
+      {isDark && !isNight && <div className="enm-map-tint" />}
 
       {/* Map controls — bottom-center: replay player when journey selected, else default bar */}
       <div className="enm-bottom-bar" style={{

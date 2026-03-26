@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
-import { Icon, Button } from 'ft-design-system'
+import { Icon } from 'ft-design-system'
 import ModuleNavigationTabs from './ModuleNavigationTabs'
 
 interface PageHeaderProps {
@@ -45,7 +45,7 @@ export default function PageHeader({ sticky = true }: PageHeaderProps) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
         <Icon name="dashboard" size={18} color="var(--text-secondary)" />
         <span style={{
-          fontSize: 15,
+          fontSize: 20,
           fontWeight: 600,
           color: 'var(--text-primary)',
           fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
@@ -61,18 +61,6 @@ export default function PageHeader({ sticky = true }: PageHeaderProps) {
 
       {/* Right — Actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
-        <Button
-          variant="ghost"
-          icon="search"
-          iconPosition="only"
-          size="sm"
-        />
-        <Button
-          variant="ghost"
-          icon="filter"
-          iconPosition="only"
-          size="sm"
-        />
         <button
           type="button"
           onClick={toggleFullscreen}

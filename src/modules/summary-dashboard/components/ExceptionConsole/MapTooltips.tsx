@@ -64,7 +64,7 @@ export function TooltipShell({ x, y, accentColor, glowColor, maxWidth = 280, min
       minWidth,
     }}>
       <div style={{
-        padding: '10px 14px',
+        padding: 'var(--spacing-x2) var(--spacing-x3)',
         background: TK.bg,
         backdropFilter: TK.blur,
         WebkitBackdropFilter: TK.blur,
@@ -109,7 +109,7 @@ export function StemTooltip({ screenX, screenY, stemHeight = 44, accentColor, gl
     }}>
       {/* Card */}
       <div style={{
-        padding: '9px 12px',
+        padding: 'var(--spacing-x2) var(--spacing-x3)',
         borderRadius: TK.radius,
         background: TK.bg,
         backdropFilter: TK.blur,
@@ -192,8 +192,8 @@ export function MetricPill({ icon, value, color, muted }: MetricPillProps) {
     <span style={{
       display: 'inline-flex',
       alignItems: 'center',
-      gap: 4,
-      fontSize: 10,
+      gap: 'var(--spacing-x1)',
+      fontSize: 'var(--font-size-xs-rem)',
       fontWeight: 600,
       padding: '2px 7px',
       borderRadius: '5px',
@@ -212,7 +212,7 @@ export function MetricPill({ icon, value, color, muted }: MetricPillProps) {
 export function TTitle({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
     <div style={{
-      fontSize: 13,
+      fontSize: 'var(--font-size-sm-rem)',
       fontWeight: 600,
       color: TK.text,
       lineHeight: 1.35,
@@ -228,7 +228,7 @@ export function TTitle({ children, style }: { children: ReactNode; style?: CSSPr
 export function TSub({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
     <div style={{
-      fontSize: 11,
+      fontSize: 'var(--font-size-xs-rem)',
       color: TK.textMuted,
       lineHeight: 1.4,
       ...style,
@@ -258,7 +258,7 @@ export function TRow({ children, gap = 6, style }: { children: ReactNode; gap?: 
 
 /* ── Divider ── */
 export function TDivider() {
-  return <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '6px 0' }} />
+  return <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: 'var(--spacing-x1) 0' }} />
 }
 
 /* ── Status Dot (animated) ── */

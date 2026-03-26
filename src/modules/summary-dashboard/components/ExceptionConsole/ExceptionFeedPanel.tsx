@@ -128,13 +128,13 @@ function BreakdownBarChart({
   return (
     <div style={{
       border: `1px solid ${activeName ? color + '40' : 'var(--border-primary)'}`,
-      borderRadius: '8px',
-      padding: '14px 16px',
+      borderRadius: 'var(--radius-md)',
+      padding: 'var(--spacing-x3) var(--spacing-x4)',
       flexShrink: 0,
       transition: 'border-color 0.15s',
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--spacing-x2)' }}>
+        <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
           {title}
         </span>
         {activeName && (
@@ -142,8 +142,8 @@ function BreakdownBarChart({
             type="button"
             onClick={() => onBarClick(null)}
             style={{
-              fontSize: '11px', color: color, background: `${color}18`, border: `1px solid ${color}40`,
-              borderRadius: '4px', padding: '2px 8px', cursor: 'pointer', fontWeight: 600,
+              fontSize: 'var(--font-size-xs-rem)', color: color, background: `${color}18`, border: `1px solid ${color}40`,
+              borderRadius: 'var(--radius-sm)', padding: 'var(--spacing-x1) var(--spacing-x2)', cursor: 'pointer', fontWeight: 600,
             }}
           >
             {activeName} ✕
@@ -246,10 +246,10 @@ export default function ExceptionFeedPanel({
 
   if (isLoading) {
     return (
-      <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div style={{ padding: 'var(--spacing-x5)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} style={{
-            height: '52px', borderRadius: '8px',
+            height: '52px', borderRadius: 'var(--radius-md)',
             background: 'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.03) 75%)',
             backgroundSize: '200% 100%', animation: `exc-shimmer 1.8s ease-in-out ${i * 0.1}s infinite`,
           }} />
@@ -259,9 +259,9 @@ export default function ExceptionFeedPanel({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, overflow: 'hidden', background: 'var(--bg-primary)', paddingTop: '14px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, overflow: 'hidden', background: 'var(--bg-primary)', paddingTop: 'var(--spacing-x3)' }}>
       {/* Header */}
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '0 20px 20px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 'var(--spacing-x3)', alignItems: 'center', padding: '0 var(--spacing-x5) var(--spacing-x5)', flexShrink: 0 }}>
         <button
           type="button"
           onClick={onBack}
@@ -276,32 +276,32 @@ export default function ExceptionFeedPanel({
             <polyline points="15,18 9,12 15,6" />
           </svg>
         </button>
-        <span style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.4 }}>
+        <span style={{ fontSize: 'var(--font-size-xl-rem)', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.4 }}>
           {panelTitle}
         </span>
       </div>
 
       {/* Delayed journeys count */}
-      <div style={{ padding: '0 20px 20px', flexShrink: 0 }}>
+      <div style={{ padding: '0 var(--spacing-x5) var(--spacing-x5)', flexShrink: 0 }}>
         <div style={{
           background: 'var(--border-primary)',
-          padding: '12px 16px',
-          borderRadius: '8px',
+          padding: 'var(--spacing-x3) var(--spacing-x4)',
+          borderRadius: 'var(--radius-md)',
           display: 'flex',
           alignItems: 'baseline',
-          gap: '10px',
+          gap: 'var(--spacing-x2)',
         }}>
-          <span style={{ fontSize: '40px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
             {total}
           </span>
-          <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-secondary)' }}>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: 'var(--text-secondary)' }}>
             Delayed Journeys
           </span>
         </div>
       </div>
 
       {/* Stacked bar charts: Branch → Transporter → Consignee */}
-      <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div className="exc-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '0 var(--spacing-x5) var(--spacing-x5)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x4)' }}>
         {branchCounts.length > 0 && (
           <BreakdownBarChart
             title="Branch"
@@ -336,12 +336,12 @@ export default function ExceptionFeedPanel({
         {/* Journey list */}
         <div style={{ minWidth: 0 }}>
           <div style={{
-            display: 'flex', alignItems: 'center', gap: '8px',
-            marginBottom: '18px', fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)',
+            display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)',
+            marginBottom: 'var(--spacing-x4)', fontSize: 'var(--font-size-sm-rem)', fontWeight: 700, color: 'var(--text-primary)',
           }}>
             {activeCategoryFilter ? `${CATEGORY_TITLE[activeCategoryFilter].toUpperCase()} JOURNEYS` : 'CRITICAL JOURNEYS'}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
             {(criticalJourneys.length > 0 ? criticalJourneys : exceptions.slice(0, 8)).map(exc => {
               const isSelected = selectedExceptionId === exc.id
               const sevColor = SEVERITY_COLOR[exc.severity]
@@ -353,23 +353,23 @@ export default function ExceptionFeedPanel({
                     onExceptionSelect(exc)
                   }}
                   style={{
-                    padding: '14px 16px', borderRadius: '8px',
+                    padding: 'var(--spacing-x3) var(--spacing-x4)', borderRadius: 'var(--radius-md)',
                     border: `1px solid ${isSelected ? 'var(--border-primary)' : 'var(--border-secondary)'}`,
                     background: isSelected ? 'var(--border-primary)' : 'var(--bg-secondary)',
-                    cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative',
+                    cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)', position: 'relative',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
-                    <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-x2)', minWidth: 0 }}>
+                    <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {exc.vehicle.vehicleNo}
                     </span>
                   </div>
-                  <div style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: 'var(--font-size-sm-rem)', color: 'var(--text-secondary)', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {exc.transporterName}
                   </div>
                   <span style={{
                     display: 'inline-block', alignSelf: 'flex-start',
-                    fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '4px',
+                    fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: 'var(--spacing-x1) var(--spacing-x2)', borderRadius: 'var(--radius-sm)',
                     backgroundColor: `${sevColor}20`, color: sevColor, border: `1px solid ${sevColor}40`,
                   }}>
                     Delayed by {formatDelayHrs(exc.durationMins)}

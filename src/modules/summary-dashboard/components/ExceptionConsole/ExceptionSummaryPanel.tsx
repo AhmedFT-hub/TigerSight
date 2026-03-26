@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
-import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip } from 'chart.js'
-import { Doughnut } from 'react-chartjs-2'
+import { Chart as ChartJS, ArcElement, CategoryScale, LinearScale, BarElement, Tooltip as ChartTooltip } from 'chart.js'
+import { Doughnut, Bar } from 'react-chartjs-2'
 import type {
   Severity,
   ExceptionCategory,
@@ -14,13 +14,14 @@ import type {
 import type { DelayBucketConfig } from './ExceptionCommandConsole'
 import type { LiveVehicleLocation } from '../../data/liveVehicleService'
 import { fetchBranchChildren } from '../../data/branchApiService'
-ChartJS.register(ArcElement, ChartTooltip)
+ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, ChartTooltip)
 
 export type LeftPanelView = 'exceptions' | 'vehicles'
 
 // Theme-aware tokens for exceptions panel (resolved via CSS variables)
 const FIGMA = {
   bgPrimary: 'var(--bg-primary)',
+  surfaceSecondary: 'var(--bg-secondary)',
   bgSecondary: 'var(--border-primary)',
   borderPrimary: 'var(--border-primary)',
   borderSecondary: 'var(--border-secondary)',
@@ -79,6 +80,8 @@ interface ExceptionSummaryPanelProps {
   routeBreakdown?: DimensionCount[] | null
   /** True when desk is a group login (show Branches tab); false for branch login (hide Branches) */
   isGroupLogin?: boolean
+  /** Callback when a journey is clicked in the category drill-down */
+  onExceptionClick?: (exception: ExceptionItem) => void
 }
 
 const STATUS_TABS = ['All', 'En route to loading', 'At Plant', 'In-Transit', 'At Destination', 'Last Mile'] as const
@@ -91,12 +94,32 @@ const SLICE_DIMENSION: Record<SliceTab, 'branch' | 'transporter' | 'route' | 'co
   Consignees: 'consignee',
 }
 
-const CATEGORY_COLORS: Record<ExceptionCategory, string> = {
-  long_stoppages: '#17B8BE',
-  reporting_delays: '#E91E63',
-  route_deviations: '#1890FF',
-  diversions: '#1890FF',
-  detention: '#9C27B0',
+/** FT DS chart palette (see `index @theme` / `--color-chart-*`) — resolved at runtime for Chart.js canvas. */
+const FT_CHART_TOKENS = [
+  '--color-chart-1',
+  '--color-chart-2',
+  '--color-chart-3',
+  '--color-chart-4',
+  '--color-chart-5',
+] as const
+
+function resolveTokenColor(varName: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(varName).trim()
+  return value || fallback
+}
+
+const CATEGORY_CHART_TOKENS: Record<ExceptionCategory, string> = {
+  long_stoppages: FT_CHART_TOKENS[0],
+  reporting_delays: FT_CHART_TOKENS[1],
+  route_deviations: FT_CHART_TOKENS[2],
+  diversions: FT_CHART_TOKENS[3],
+  detention: FT_CHART_TOKENS[4],
+}
+
+function categoryAccentColor(category: ExceptionCategory): string {
+  const token = CATEGORY_CHART_TOKENS[category] ?? FT_CHART_TOKENS[0]
+  return resolveTokenColor(token, resolveTokenColor('--color-secondary', '#71717a'))
 }
 
 const CATEGORY_DISPLAY_LABEL: Record<ExceptionCategory, string> = {
@@ -109,10 +132,10 @@ const CATEGORY_DISPLAY_LABEL: Record<ExceptionCategory, string> = {
 
 /* ── Vehicle status doughnut chart for Live View ── */
 const STATUS_CHART_CONFIG = [
-  { status: 'BEFORE_ORIGIN', label: 'En route to loading', color: '#F59E0B' },
-  { status: 'AT_ORIGIN', label: 'At Plant', color: '#10B981' },
-  { status: 'IN_TRANSIT', label: 'In-Transit', color: '#1890FF' },
-  { status: 'AT_DESTINATION', label: 'At Destination', color: '#A78BFA' },
+  { status: 'BEFORE_ORIGIN', label: 'En route to loading', token: FT_CHART_TOKENS[0] },
+  { status: 'AT_ORIGIN', label: 'At Plant', token: FT_CHART_TOKENS[1] },
+  { status: 'IN_TRANSIT', label: 'In-Transit', token: FT_CHART_TOKENS[2] },
+  { status: 'AT_DESTINATION', label: 'At Destination', token: FT_CHART_TOKENS[3] },
 ] as const
 
 function VehicleStatusChart({ allVehicles, activeStatusTab }: {
@@ -120,11 +143,12 @@ function VehicleStatusChart({ allVehicles, activeStatusTab }: {
   activeStatusTab: string
 }) {
   const chartData = useMemo(() => {
-    const counts = STATUS_CHART_CONFIG.map(s => ({
+    const fallback = resolveTokenColor('--color-secondary', '#71717a')
+    return STATUS_CHART_CONFIG.map(s => ({
       ...s,
+      color: resolveTokenColor(s.token, fallback),
       count: allVehicles.filter(v => v.journeyStatus === s.status).length,
     }))
-    return counts
   }, [allVehicles])
 
   const total = allVehicles.length
@@ -147,7 +171,7 @@ function VehicleStatusChart({ allVehicles, activeStatusTab }: {
   }), [])
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)', flexShrink: 0 }}>
       {/* Doughnut + center label */}
       <div style={{ position: 'relative', width: 180, height: 180, margin: '0 auto' }}>
         <Doughnut data={doughnutData} options={doughnutOpts} />
@@ -155,14 +179,14 @@ function VehicleStatusChart({ allVehicles, activeStatusTab }: {
           position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
         }}>
-          <span style={{ fontSize: 28, fontWeight: 700, color: FIGMA.primary }}>{total}</span>
-          <span style={{ fontSize: 12, color: FIGMA.secondary }}>Active</span>
+          <span style={{ fontSize: 'var(--font-size-xxl-rem)', fontWeight: 700, color: FIGMA.primary }}>{total}</span>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: FIGMA.secondary }}>Active</span>
         </div>
       </div>
       {/* Legend */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', justifyContent: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-x2) var(--spacing-x4)', justifyContent: 'center' }}>
         {chartData.map(c => (
-          <div key={c.status} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <div key={c.status} style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', fontSize: 'var(--font-size-sm-rem)' }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.color, flexShrink: 0 }} />
             <span style={{ color: FIGMA.secondary }}>{c.label}</span>
             <span style={{ fontWeight: 600, color: FIGMA.primary }}>{c.count}</span>
@@ -173,15 +197,40 @@ function VehicleStatusChart({ allVehicles, activeStatusTab }: {
   )
 }
 
-/** Stacked milestone bars for each slice dimension item */
+/** Generic stacked-bar row renderer */
+function StackedBarList({ rows }: {
+  rows: { name: string; total: number; fillPercent: number; segments: { key: string; count: number; color: string }[] }[]
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
+      {rows.map((row) => (
+        <div key={row.name} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--font-size-sm-rem)' }}>
+            <span style={{ color: FIGMA.primary, fontWeight: 400 }}>
+              {row.name} <span style={{ fontWeight: 600 }}>{row.total}</span>
+            </span>
+            <span style={{ color: FIGMA.secondary, fontSize: 'var(--font-size-xs-rem)' }}>
+              {row.segments.map(s => String(s.count).padStart(2, '0')).join('/')}
+            </span>
+          </div>
+          <div style={{ display: 'flex', height: '14px', borderRadius: 'var(--radius-sm)', overflow: 'hidden', width: `${row.fillPercent}%`, minWidth: 4 }}>
+            {row.segments.map(s => s.count > 0 ? (
+              <div key={s.key} style={{ flex: s.count, background: s.color, minWidth: 2 }} />
+            ) : null)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Stacked milestone bars — used in Live View */
 function VehicleSliceBars({ allVehicles, sliceTab }: {
   allVehicles: LiveVehicleLocation[]
   sliceTab: SliceTab
 }) {
   const rows = useMemo(() => {
     if (allVehicles.length === 0) return []
-
-    // Group vehicles by dimension key
     const groups = new Map<string, LiveVehicleLocation[]>()
     for (const v of allVehicles) {
       let key: string
@@ -192,55 +241,180 @@ function VehicleSliceBars({ allVehicles, sliceTab }: {
         else key = `${v.origin || '?'} → ${v.destination || '?'}`
       }
       else key = v.destination || ''
-      if (!key) continue // skip vehicles with no data for this dimension
+      if (!key) continue
       const arr = groups.get(key)
       if (arr) arr.push(v)
       else groups.set(key, [v])
     }
-
-    // Sort by total count desc — show all
-    const sorted = Array.from(groups.entries())
-      .sort((a, b) => b[1].length - a[1].length)
-
+    const sorted = Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length)
     const maxCount = Math.max(...sorted.map(([, vs]) => vs.length), 1)
-
-    return sorted.map(([name, vs]) => {
-      const total = vs.length
-      const milestones = STATUS_CHART_CONFIG.map(s => ({
-        ...s,
+    const fallback = resolveTokenColor('--color-secondary', '#71717a')
+    return sorted.map(([name, vs]) => ({
+      name,
+      total: vs.length,
+      fillPercent: Math.round((vs.length / maxCount) * 100),
+      segments: STATUS_CHART_CONFIG.map((s) => ({
+        key: s.status,
         count: vs.filter(v => v.journeyStatus === s.status).length,
-      }))
-      return { name, total, milestones, fillPercent: Math.round((total / maxCount) * 100) }
-    })
+        color: resolveTokenColor(s.token, fallback),
+      })),
+    }))
   }, [allVehicles, sliceTab])
+  return <StackedBarList rows={rows} />
+}
+
+/** Category order for exception stacked bars (colors from FT chart tokens) */
+const EXCEPTION_BAR_CATEGORY_ORDER: ExceptionCategory[] = [
+  'long_stoppages',
+  'reporting_delays',
+  'route_deviations',
+  'diversions',
+  'detention',
+]
+
+/** Stacked alert-category bars — used in Exceptions View */
+function ExceptionSliceBars({ exceptions, sliceTab }: {
+  exceptions: ExceptionItem[]
+  sliceTab: SliceTab
+}) {
+  const rows = useMemo(() => {
+    if (exceptions.length === 0) return []
+    const groups = new Map<string, ExceptionItem[]>()
+    for (const e of exceptions) {
+      let key: string
+      if (sliceTab === 'Branches') key = e.originName || ''
+      else if (sliceTab === 'Transporters') key = e.transporterName || ''
+      else if (sliceTab === 'Routes') {
+        if (!e.originName && !e.destinationName) { key = '' }
+        else key = `${e.originName || '?'} → ${e.destinationName || '?'}`
+      }
+      else key = e.destinationName || ''
+      if (!key) continue
+      const arr = groups.get(key)
+      if (arr) arr.push(e)
+      else groups.set(key, [e])
+    }
+    const sorted = Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length)
+    const maxCount = Math.max(...sorted.map(([, es]) => es.length), 1)
+    return sorted.map(([name, es]) => ({
+      name,
+      total: es.length,
+      fillPercent: Math.round((es.length / maxCount) * 100),
+      segments: EXCEPTION_BAR_CATEGORY_ORDER.map((key) => ({
+        key,
+        count: es.filter(e => e.category === key).length,
+        color: categoryAccentColor(key),
+      })),
+    }))
+  }, [exceptions, sliceTab])
+  return <StackedBarList rows={rows} />
+}
+
+const SEVERITY_COLOR: Record<string, string> = { critical: '#EF4444', high: '#F97316', medium: '#EAB308', low: '#3B82F6' }
+
+
+/** Bar chart from DimensionCount[] breakdown data */
+function BreakdownBar({ title, data }: { title: string; data: DimensionCount[] }) {
+  if (!data || data.length === 0) return null
+  const sorted = [...data].sort((a, b) => b.count - a.count).slice(0, 8)
+  const maxVal = sorted[0].count
+  return (
+    <div style={{ border: '1px solid var(--border-primary)', borderRadius: 'var(--radius-md)', padding: 'var(--spacing-x3) var(--spacing-x4)', flexShrink: 0 }}>
+      <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: FIGMA.secondary, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{title}</span>
+      <div style={{ height: 140, marginTop: 'var(--spacing-x2)' }}>
+        <Bar
+          data={{
+            labels: sorted.map(d => d.name.length > 12 ? d.name.slice(0, 11) + '…' : d.name),
+            datasets: [{ data: sorted.map(d => d.count), backgroundColor: sorted.map(d => d.count === maxVal ? '#FE8E11' : '#FE8E1166'), borderRadius: 4, barThickness: 20, maxBarThickness: 28 }],
+          }}
+          options={{
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { display: false, beginAtZero: true },
+              x: { grid: { display: false }, ticks: { color: 'var(--secondary)', font: { size: 10 }, maxRotation: 45 }, border: { display: false } },
+            },
+            layout: { padding: { top: 16 } },
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Category drill-down left panel: back arrow, count + delay buckets, bar charts */
+function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketConfig, delayBuckets,
+  branchBreakdown, transporterBreakdown, routeBreakdown, consigneeBreakdown,
+}: {
+  category: ExceptionCategory
+  categoryCount: number
+  onBack: () => void
+  delayBucketConfig?: DelayBucketConfig[]
+  delayBuckets?: DelayBuckets | null
+  branchBreakdown?: DimensionCount[] | null
+  transporterBreakdown?: DimensionCount[] | null
+  routeBreakdown?: DimensionCount[] | null
+  consigneeBreakdown?: DimensionCount[] | null
+}) {
+  const title = CATEGORY_DISPLAY_LABEL[category]
+  const defaultBuckets: DelayBucketConfig[] = [
+    { key: '0-6', label: '0-6 hrs', color: '#F59E0B', apiValue: '0-6h' },
+    { key: '6-12', label: '6-12 hrs', color: '#FF6B00', apiValue: '6-12h' },
+    { key: '12+', label: '12+ hrs', color: '#EF4444', apiValue: '12h+' },
+  ]
+  const buckets = delayBucketConfig ?? defaultBuckets
+  const bucketCounts = useMemo(() => {
+    if (!delayBuckets) return {} as Record<string, number>
+    const map: Record<string, number> = {}
+    for (const b of buckets) map[b.key] = (delayBuckets as any)[b.apiValue] ?? 0
+    return map
+  }, [delayBuckets, buckets])
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {rows.map((row) => (
-        <div key={row.name} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '14px' }}>
-            <span style={{ color: FIGMA.primary, fontWeight: 400 }}>
-              {row.name} <span style={{ fontWeight: 600 }}>{row.total}</span>
-            </span>
-            <span style={{ color: FIGMA.secondary, fontSize: 12 }}>
-              {row.milestones.map(m => String(m.count).padStart(2, '0')).join('/')}
-            </span>
+    <div className="exc-scrollbar" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: 'var(--spacing-x5)', gap: 'var(--spacing-x4)' }}>
+      {/* Header: back + title */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
+        <button type="button" onClick={onBack} aria-label="Back" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 'var(--spacing-x1)', color: FIGMA.primary, display: 'flex' }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15,18 9,12 15,6" /></svg>
+        </button>
+        <span style={{ fontSize: 'var(--font-size-lg-rem)', fontWeight: 600, color: FIGMA.primary }}>{title}</span>
+      </div>
+
+      {/* Count + delay buckets — matches exceptions view layout */}
+      <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
+        <div style={{ background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-sm)', minWidth: 96 }}>
+          <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
+            {categoryCount}
           </div>
-          {/* Stacked bar */}
-          <div style={{ display: 'flex', height: '14px', borderRadius: '4px', overflow: 'hidden', width: `${row.fillPercent}%`, minWidth: 4 }}>
-            {row.milestones.map(m => m.count > 0 ? (
-              <div
-                key={m.status}
-                style={{
-                  flex: m.count,
-                  background: m.color,
-                  minWidth: 2,
-                }}
-              />
-            ) : null)}
+          <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed journeys</div>
+        </div>
+        <div style={{ flex: 1, background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x2)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed by</span>
+          <div style={{ display: 'flex', gap: 'var(--spacing-x1)' }}>
+            {buckets.map(b => (
+              <button key={b.key} type="button" style={{
+                flex: 1, border: `1px solid ${FIGMA.borderSecondary}`, borderRadius: 'var(--radius-sm)', padding: 'var(--spacing-x2)',
+                display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)', justifyContent: 'center',
+                background: 'transparent', cursor: 'default', textAlign: 'left',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: b.color, flexShrink: 0 }} />
+                  <span style={{ fontSize: 'var(--font-size-sm-rem)', color: FIGMA.secondary, fontWeight: 400 }}>{b.label}</span>
+                </div>
+                <div style={{ fontSize: 'var(--font-size-lg-rem)', fontWeight: 600, color: FIGMA.primary, fontVariantNumeric: 'tabular-nums' }}>
+                  {String(bucketCounts[b.key] ?? 0).padStart(2, '0')}
+                </div>
+              </button>
+            ))}
           </div>
         </div>
-      ))}
+      </div>
+
+      {/* Bar charts */}
+      <BreakdownBar title="Branches" data={branchBreakdown ?? []} />
+      <BreakdownBar title="Transporters" data={transporterBreakdown ?? []} />
+      <BreakdownBar title="Routes" data={routeBreakdown ?? []} />
+      <BreakdownBar title="Consignees" data={consigneeBreakdown ?? []} />
     </div>
   )
 }
@@ -326,12 +500,12 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
         onClick={() => setOpen(o => !o)}
         style={{
           width: '100%',
-          padding: '8px 28px 8px 10px',
+          padding: 'var(--spacing-x2) 28px var(--spacing-x2) var(--spacing-x2)',
           borderRadius: '6px',
           border: `1px solid ${value ? '#A78BFA' : FIGMA.borderPrimary}`,
           background: value ? 'rgba(167,139,250,0.08)' : FIGMA.bgSecondary,
           color: selectedLabel ? FIGMA.primary : FIGMA.tertiary,
-          fontSize: '13px',
+          fontSize: 'var(--font-size-sm-rem)',
           fontWeight: 500,
           cursor: 'pointer',
           textAlign: 'left',
@@ -340,7 +514,7 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
           whiteSpace: 'nowrap',
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
+          gap: 'var(--spacing-x1)',
         }}
       >
         {isLoading ? (
@@ -375,7 +549,7 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
           display: 'flex',
           flexDirection: 'column',
         }}>
-          <div style={{ padding: '6px', borderBottom: `1px solid ${FIGMA.borderSecondary}` }}>
+          <div style={{ padding: 'var(--spacing-x1)', borderBottom: `1px solid ${FIGMA.borderSecondary}` }}>
             <input
               ref={inputRef}
               type="text"
@@ -384,12 +558,12 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
               placeholder="Type to search..."
               style={{
                 width: '100%',
-                padding: '6px 8px',
-                borderRadius: '4px',
+                padding: 'var(--spacing-x1) var(--spacing-x2)',
+                borderRadius: 'var(--radius-sm)',
                 border: `1px solid ${FIGMA.borderPrimary}`,
                 background: 'var(--bg-primary)',
                 color: FIGMA.primary,
-                fontSize: '13px',
+                fontSize: 'var(--font-size-sm-rem)',
                 outline: 'none',
                 boxSizing: 'border-box',
               }}
@@ -401,16 +575,16 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
                 type="button"
                 onClick={() => { onChange(''); setOpen(false) }}
                 style={{
-                  width: '100%', padding: '8px 10px', border: 'none',
+                  width: '100%', padding: 'var(--spacing-x2) var(--spacing-x2)', border: 'none',
                   background: !value ? 'rgba(167,139,250,0.1)' : 'transparent',
-                  color: FIGMA.tertiary, fontSize: '13px', textAlign: 'left', cursor: 'pointer', fontStyle: 'italic',
+                  color: FIGMA.tertiary, fontSize: 'var(--font-size-sm-rem)', textAlign: 'left', cursor: 'pointer', fontStyle: 'italic',
                 }}
               >
                 {placeholder}
               </button>
             )}
             {searching ? (
-              <div style={{ padding: '16px 10px', color: FIGMA.tertiary, fontSize: '12px', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <div style={{ padding: 'var(--spacing-x4) var(--spacing-x2)', color: FIGMA.tertiary, fontSize: 'var(--font-size-xs-rem)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x2)' }}>
                 <span style={{ width: 12, height: 12, border: '2px solid #A78BFA', borderTopColor: 'transparent', borderRadius: '50%', animation: 'exc-shimmer 0.6s linear infinite', display: 'inline-block' }} />
                 Searching...
               </div>
@@ -422,10 +596,10 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
                     type="button"
                     onClick={() => { onChange(o.value); setSelectedLabel(o.label); setOpen(false) }}
                     style={{
-                      width: '100%', padding: '8px 10px', border: 'none',
+                      width: '100%', padding: 'var(--spacing-x2) var(--spacing-x2)', border: 'none',
                       background: o.value === value ? 'rgba(167,139,250,0.15)' : 'transparent',
                       color: o.value === value ? '#A78BFA' : FIGMA.primary,
-                      fontSize: '13px', fontWeight: o.value === value ? 600 : 400,
+                      fontSize: 'var(--font-size-sm-rem)', fontWeight: o.value === value ? 600 : 400,
                       textAlign: 'left', cursor: 'pointer',
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}
@@ -434,7 +608,7 @@ function SearchableDropdown({ options, value, onChange, placeholder, isLoading, 
                   </button>
                 ))}
                 {displayItems.length === 0 && (
-                  <div style={{ padding: '12px 10px', color: FIGMA.tertiary, fontSize: '12px', textAlign: 'center' }}>
+                  <div style={{ padding: 'var(--spacing-x3) var(--spacing-x2)', color: FIGMA.tertiary, fontSize: 'var(--font-size-xs-rem)', textAlign: 'center' }}>
                     No matches
                   </div>
                 )}
@@ -511,67 +685,67 @@ function BucketEditor({ config, onChange, onClose }: {
   }
 
   const inputStyle: React.CSSProperties = {
-    width: '52px', padding: '5px 8px', borderRadius: '4px', fontSize: '13px', fontWeight: 500,
+    width: '52px', padding: 'var(--spacing-x1) var(--spacing-x2)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--font-size-sm-rem)', fontWeight: 500,
     border: `1px solid ${FIGMA.borderPrimary}`, background: 'var(--bg-primary)', color: FIGMA.primary,
     textAlign: 'center', outline: 'none',
   }
 
   return (
     <div style={{
-      background: 'var(--bg-secondary)', border: `1px solid ${FIGMA.borderPrimary}`, borderRadius: '8px',
-      padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px',
+      background: 'var(--bg-secondary)', border: `1px solid ${FIGMA.borderPrimary}`, borderRadius: 'var(--radius-md)',
+      padding: 'var(--spacing-x3)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)',
     }}>
-      <div style={{ fontSize: '13px', fontWeight: 500, color: FIGMA.secondary }}>
+      <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.secondary }}>
         Customize delay ranges (hours):
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
         {rows.map((row, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: BUCKET_COLORS[i % BUCKET_COLORS.length], flexShrink: 0 }} />
             <input
               type="number" min="0" value={row.from} style={inputStyle}
               onChange={e => updateRow(i, 'from', e.target.value)}
             />
-            <span style={{ color: FIGMA.tertiary, fontSize: '13px' }}>to</span>
+            <span style={{ color: FIGMA.tertiary, fontSize: 'var(--font-size-sm-rem)' }}>to</span>
             {row.open ? (
-              <span style={{ fontSize: '13px', color: '#A78BFA', fontWeight: 600, width: '52px', textAlign: 'center' }}>+</span>
+              <span style={{ fontSize: 'var(--font-size-sm-rem)', color: '#A78BFA', fontWeight: 600, width: '52px', textAlign: 'center' }}>+</span>
             ) : (
               <input
                 type="number" min="0" value={row.to} style={inputStyle}
                 onChange={e => updateRow(i, 'to', e.target.value)}
               />
             )}
-            <span style={{ color: FIGMA.tertiary, fontSize: '12px' }}>hrs</span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', marginLeft: '4px' }}>
+            <span style={{ color: FIGMA.tertiary, fontSize: 'var(--font-size-xs-rem)' }}>hrs</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', cursor: 'pointer', marginLeft: 'var(--spacing-x1)' }}>
               <input
                 type="checkbox" checked={row.open}
                 onChange={e => updateRow(i, 'open', e.target.checked)}
                 style={{ accentColor: '#A78BFA', width: 14, height: 14 }}
               />
-              <span style={{ fontSize: '11px', color: FIGMA.tertiary }}>open</span>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: FIGMA.tertiary }}>open</span>
             </label>
             <button type="button" onClick={() => removeRow(i)} disabled={rows.length <= 1} style={{
-              marginLeft: 'auto', width: 22, height: 22, borderRadius: '4px', border: 'none',
+              marginLeft: 'auto', width: 22, height: 22, borderRadius: 'var(--radius-sm)', border: 'none',
               background: rows.length <= 1 ? 'transparent' : 'rgba(239,68,68,0.15)', color: rows.length <= 1 ? FIGMA.borderPrimary : '#EF4444',
-              cursor: rows.length <= 1 ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px',
+              cursor: rows.length <= 1 ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--font-size-sm-rem)',
             }}>×</button>
           </div>
         ))}
       </div>
       {rows.length < 6 && (
         <button type="button" onClick={addRow} style={{
-          padding: '5px 0', borderRadius: '6px', border: `1px dashed ${FIGMA.borderPrimary}`,
-          background: 'transparent', color: FIGMA.tertiary, fontSize: '12px', cursor: 'pointer',
+          padding: 'var(--spacing-x1) 0', borderRadius: '6px', border: `1px dashed ${FIGMA.borderPrimary}`,
+          background: 'transparent', color: FIGMA.tertiary, fontSize: 'var(--font-size-xs-rem)', cursor: 'pointer',
         }}>+ Add range</button>
       )}
-      <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '2px' }}>
+      <div style={{ display: 'flex', gap: 'var(--spacing-x2)', justifyContent: 'flex-end', marginTop: '2px' }}>
         <button type="button" onClick={onClose} style={{
-          padding: '6px 14px', borderRadius: '6px', border: `1px solid ${FIGMA.borderPrimary}`,
-          background: 'transparent', color: FIGMA.tertiary, fontSize: '12px', cursor: 'pointer',
+          padding: 'var(--spacing-x1) var(--spacing-x3)', borderRadius: '6px', border: `1px solid ${FIGMA.borderPrimary}`,
+          background: 'transparent', color: FIGMA.tertiary, fontSize: 'var(--font-size-xs-rem)', cursor: 'pointer',
         }}>Cancel</button>
         <button type="button" onClick={handleSave} style={{
-          padding: '6px 14px', borderRadius: '6px', border: 'none',
-          background: '#A78BFA', color: '#000', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+          padding: 'var(--spacing-x1) var(--spacing-x3)', borderRadius: '6px', border: 'none',
+          background: '#A78BFA', color: '#000', fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, cursor: 'pointer',
         }}>Apply</button>
       </div>
     </div>
@@ -579,7 +753,7 @@ function BucketEditor({ config, onChange, onClose }: {
 }
 
 export default function ExceptionSummaryPanel({
-  severitySummary,
+  severitySummary: _severitySummary,
   categorySummary,
   trends,
   isLoading,
@@ -605,7 +779,7 @@ export default function ExceptionSummaryPanel({
   onLeftPanelViewChange,
   exceptions = [],
   exceptionsForSlice = [],
-  liveLiteJourneyCount = null,
+  liveLiteJourneyCount: _liveLiteJourneyCount = null,
   totalDelayed: realTotalDelayed,
   delayBuckets: realDelayBuckets,
   delayBucketConfig,
@@ -617,35 +791,15 @@ export default function ExceptionSummaryPanel({
   consigneeBreakdown: realConsigneeBreakdown,
   routeBreakdown: realRouteBreakdown,
   isGroupLogin = true,
+  onExceptionClick,
 }: ExceptionSummaryPanelProps) {
   // Build available slice tabs based on login type (hide Branches for branch login)
   const sliceTabs = useMemo(() =>
     isGroupLogin ? ALL_SLICE_TABS : ALL_SLICE_TABS.filter(t => t !== 'Branches'),
   [isGroupLogin])
   const [sliceTab, setSliceTab] = useState<SliceTab>('Transporters')
-  const [sliceOn, setSliceOn] = useState(false)
   const [showBucketEditor, setShowBucketEditor] = useState(false)
   const statusTab = activeStatusTab
-
-  const total = useMemo(
-    () =>
-      severitySummary
-        ? severitySummary.critical + severitySummary.high + severitySummary.medium + severitySummary.low
-        : exceptions.length || 0,
-    [severitySummary, exceptions.length]
-  )
-
-  /** Journeys at risk = sum of all exception category counts (transit delay is already included as reporting_delays) */
-  const journeysAtRiskTotal = useMemo(
-    () => categorySummary.reduce((sum, c) => sum + c.count, 0),
-    [categorySummary]
-  )
-
-  /** First card: in "All Vehicles" = live-lite count (Active journeys); in "Exceptions" = sum of exception counts (Journeys at risk) */
-  const firstCardValue = leftPanelView === 'vehicles'
-    ? (liveLiteJourneyCount ?? 0)
-    : (journeysAtRiskTotal > 0 ? journeysAtRiskTotal : total)
-  const firstCardLabel = leftPanelView === 'vehicles' ? 'Active journeys' : 'Journeys at risk'
 
   /** Parse bucket apiValue (e.g. '24-48h', '72h+') into minute thresholds */
   const bucketThresholds = useMemo(() => {
@@ -700,7 +854,9 @@ export default function ExceptionSummaryPanel({
     datasets: [
       {
         data: categorySummary.map((c) => c.count),
-        backgroundColor: categorySummary.map((c) => CATEGORY_COLORS[c.category] ?? FIGMA.secondary),
+        backgroundColor: categorySummary.map((c) =>
+          categoryAccentColor(c.category),
+        ),
         borderColor: FIGMA.bgSecondary,
         borderWidth: 2,
         hoverOffset: 4,
@@ -724,46 +880,17 @@ export default function ExceptionSummaryPanel({
     },
   }), [categorySummary, activeCategoryFilter, onCategoryFilter])
 
-  const sliceListItems = useMemo(() => {
-    const dim = SLICE_DIMENSION[sliceTab]
 
-    // Prefer real API breakdown data when available
-    const realData = dim === 'branch' ? realBranchBreakdown
-      : dim === 'transporter' ? realTransporterBreakdown
-      : dim === 'route' ? realRouteBreakdown
-      : realConsigneeBreakdown
-    if (realData && realData.length > 0) {
-      const top = realData.slice(0, 6)
-      const max = Math.max(...top.map(d => d.count), 1)
-      return top.map(d => ({ name: d.name, count: d.count, fillPercent: Math.round((d.count / max) * 100), dimensionValue: d.name, fteid: d.fteid }))
-    }
-
-    // Fallback: client-side aggregation from mock exceptions
-    const list = exceptionsForSlice
-    if (list.length === 0) return MOCK_BRANCHES.map(b => ({ name: b.name, count: b.count, fillPercent: b.fillPercent, dimensionValue: b.name }))
-    const map = new Map<string, number>()
-    list.forEach((e) => {
-      let key: string
-      if (dim === 'branch') key = e.originName || e.location || 'Unknown'
-      else if (dim === 'transporter') key = e.transporterName || 'Others'
-      else if (dim === 'route') key = `${e.originName || '?'} → ${e.destinationName || '?'}`
-      else key = e.destinationName || 'Unknown'
-      map.set(key, (map.get(key) || 0) + 1)
-    })
-    const entries = Array.from(map.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6)
-    const max = Math.max(...entries.map(([, c]) => c), 1)
-    return entries.map(([name, count]) => ({ name, count, fillPercent: Math.round((count / max) * 100), dimensionValue: name }))
-  }, [exceptionsForSlice, sliceTab, realBranchBreakdown, realTransporterBreakdown, realConsigneeBreakdown, realRouteBreakdown])
 
   if (isLoading) {
     return (
-      <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ padding: 'var(--spacing-x5)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x4)' }}>
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <div
             key={i}
             style={{
               height: i <= 2 ? '48px' : '18px',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               background:
                 'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.03) 75%)',
               backgroundSize: '200% 100%',
@@ -772,6 +899,23 @@ export default function ExceptionSummaryPanel({
           />
         ))}
       </div>
+    )
+  }
+
+  // Category drill-down: when a category is clicked in exceptions view
+  if (leftPanelView === 'exceptions' && activeCategoryFilter) {
+    return (
+      <CategoryDrilldownPanel
+        category={activeCategoryFilter}
+        categoryCount={categorySummary.find(c => c.category === activeCategoryFilter)?.count ?? 0}
+        onBack={() => onCategoryFilter(null)}
+        delayBucketConfig={delayBucketConfig}
+        delayBuckets={realDelayBuckets}
+        branchBreakdown={realBranchBreakdown}
+        transporterBreakdown={realTransporterBreakdown}
+        routeBreakdown={realRouteBreakdown}
+        consigneeBreakdown={realConsigneeBreakdown}
+      />
     )
   }
 
@@ -785,57 +929,42 @@ export default function ExceptionSummaryPanel({
         minHeight: 0,
         overflowX: 'hidden',
         overflowY: 'auto',
-        padding: '20px',
-        gap: '20px',
+        padding: 'var(--spacing-x5)',
+        gap: 'var(--spacing-x5)',
       }}
     >
-      {/* Big number: vehicles count (All Vehicles) or exception total (Exceptions) */}
-      <div
-        style={{
-          background: FIGMA.bgSecondary,
-          padding: '12px',
-          borderRadius: '4px',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ fontSize: '44px', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
-          {firstCardValue}
-        </div>
-        <div style={{ fontSize: '14px', fontWeight: 500, color: FIGMA.tertiary }}>{firstCardLabel}</div>
-      </div>
-
       {/* Exceptions-only: Delay status + Exception types (doughnut + list) + SLICE */}
       {leftPanelView === 'exceptions' && (
         <>
           {/* Delay status row */}
-          <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
             <div
               style={{
-                background: FIGMA.bgSecondary,
-                padding: '8px 12px',
-                borderRadius: '4px',
+                background: FIGMA.surfaceSecondary,
+                padding: 'var(--spacing-x2) var(--spacing-x3)',
+                borderRadius: 'var(--radius-sm)',
                 minWidth: '96px',
               }}
             >
-              <div style={{ fontSize: '44px', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
                 {realTotalDelayed != null ? realTotalDelayed : (delayedBuckets['0-6'] + delayedBuckets['6-12'] + delayedBuckets['12+'])}
               </div>
-              <div style={{ fontSize: '14px', fontWeight: 500, color: FIGMA.tertiary }}>Delayed journeys</div>
+              <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed journeys</div>
             </div>
             <div
               style={{
                 flex: 1,
-                background: FIGMA.bgSecondary,
-                padding: '8px',
-                borderRadius: '4px',
+                background: FIGMA.surfaceSecondary,
+                padding: 'var(--spacing-x2)',
+                borderRadius: 'var(--radius-sm)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '8px',
+                gap: 'var(--spacing-x2)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '14px', fontWeight: 500, color: FIGMA.tertiary }}>Delayed by</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed by</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
                   {isDelayFiltering && (
                     <span style={{ width: 14, height: 14, border: '2px solid #A78BFA', borderTopColor: 'transparent', borderRadius: '50%', animation: 'exc-shimmer 0.6s linear infinite', display: 'inline-block' }} />
                   )}
@@ -844,7 +973,7 @@ export default function ExceptionSummaryPanel({
                     onClick={() => setShowBucketEditor(v => !v)}
                     title="Customize delay buckets"
                     style={{
-                      width: 24, height: 24, borderRadius: '4px', border: 'none',
+                      width: 24, height: 24, borderRadius: 'var(--radius-sm)', border: 'none',
                       background: showBucketEditor ? 'rgba(167,139,250,0.2)' : 'transparent',
                       color: FIGMA.tertiary, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
@@ -867,7 +996,7 @@ export default function ExceptionSummaryPanel({
                   onClose={() => setShowBucketEditor(false)}
                 />
               )}
-              <div style={{ display: 'flex', gap: '8px', flex: 1 }}>
+              <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flex: 1 }}>
                 {(delayBucketConfig ?? [
                   { key: '0-6', label: '0-6 hrs', color: '#F59E0B', apiValue: '0-6h' },
                   { key: '6-12', label: '6-12 hrs', color: '#FF6B00', apiValue: '6-12h' },
@@ -882,11 +1011,11 @@ export default function ExceptionSummaryPanel({
                       style={{
                         flex: 1,
                         border: `1px solid ${isActive ? color : FIGMA.borderSecondary}`,
-                        borderRadius: '4px',
-                        padding: '8px',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: 'var(--spacing-x2)',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '8px',
+                        gap: 'var(--spacing-x2)',
                         justifyContent: 'center',
                         background: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
                         cursor: 'pointer',
@@ -895,11 +1024,11 @@ export default function ExceptionSummaryPanel({
                         transition: 'opacity 0.2s',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)' }}>
                         <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
-                        <span style={{ fontSize: '13px', color: FIGMA.secondary, fontWeight: 400 }}>{label}</span>
+                        <span style={{ fontSize: 'var(--font-size-sm-rem)', color: FIGMA.secondary, fontWeight: 400 }}>{label}</span>
                       </div>
-                      <div style={{ fontSize: '20px', fontWeight: 600, color: FIGMA.primary, fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontSize: 'var(--font-size-lg-rem)', fontWeight: 600, color: FIGMA.primary, fontVariantNumeric: 'tabular-nums' }}>
                         {String(delayedBuckets[key] ?? 0).padStart(2, '0')}
                       </div>
                     </button>
@@ -913,11 +1042,11 @@ export default function ExceptionSummaryPanel({
           <div
             style={{
               border: `1px solid ${FIGMA.borderPrimary}`,
-              borderRadius: '8px',
-              padding: '12px',
+              borderRadius: 'var(--radius-md)',
+              padding: 'var(--spacing-x3)',
               boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
               display: 'flex',
-              gap: '16px',
+              gap: 'var(--spacing-x4)',
               alignItems: 'center',
               flexShrink: 0,
             }}
@@ -928,10 +1057,10 @@ export default function ExceptionSummaryPanel({
                 options={doughnutOptions}
               />
             </div>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
               {categorySummary.map((cat) => {
                 const isActive = activeCategoryFilter === cat.category
-                const color = CATEGORY_COLORS[cat.category] || FIGMA.secondary
+                const color = categoryAccentColor(cat.category)
                 return (
                   <button
                     key={cat.category}
@@ -940,9 +1069,9 @@ export default function ExceptionSummaryPanel({
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
-                      padding: '8px 12px',
-                      borderRadius: '4px',
+                      gap: 'var(--spacing-x2)',
+                      padding: 'var(--spacing-x2) var(--spacing-x3)',
+                      borderRadius: 'var(--radius-sm)',
                       border: `1px solid ${FIGMA.borderSecondary}`,
                       background: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
                       cursor: 'pointer',
@@ -950,10 +1079,10 @@ export default function ExceptionSummaryPanel({
                     }}
                   >
                     <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
-                    <span style={{ fontSize: '16px', fontWeight: 600, color: FIGMA.secondary, fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: FIGMA.secondary, fontVariantNumeric: 'tabular-nums' }}>
                       {String(cat.count).padStart(2, '0')}
                     </span>
-                    <span style={{ fontSize: '14px', fontWeight: 500, color: FIGMA.tertiary }}>{CATEGORY_DISPLAY_LABEL[cat.category]}</span>
+                    <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{CATEGORY_DISPLAY_LABEL[cat.category]}</span>
                   </button>
                 )
               })}
@@ -961,7 +1090,7 @@ export default function ExceptionSummaryPanel({
           </div>
 
           {/* Slice dimension tabs */}
-          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', flexShrink: 0 }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-x1)', flexWrap: 'wrap', flexShrink: 0 }}>
             {sliceTabs.map((tab) => {
               const isActive = sliceTab === tab
               return (
@@ -970,12 +1099,12 @@ export default function ExceptionSummaryPanel({
                   type="button"
                   onClick={() => setSliceTab(tab)}
                   style={{
-                    padding: '6px 14px',
-                    borderRadius: '8px',
+                    padding: 'var(--spacing-x1) var(--spacing-x3)',
+                    borderRadius: 'var(--radius-md)',
                     border: `1px solid ${FIGMA.tertiary}`,
                     background: isActive ? FIGMA.borderSecondary : 'transparent',
                     color: FIGMA.primary,
-                    fontSize: '14px',
+                    fontSize: 'var(--font-size-sm-rem)',
                     fontWeight: isActive ? 600 : 400,
                     cursor: 'pointer',
                   }}
@@ -986,19 +1115,27 @@ export default function ExceptionSummaryPanel({
             })}
           </div>
 
-          {/* Stacked milestone bars */}
-          <VehicleSliceBars allVehicles={allVehicles} sliceTab={sliceTab} />
+          {/* Stacked alert-category bars */}
+          <ExceptionSliceBars exceptions={exceptions} sliceTab={sliceTab} />
         </>
       )}
 
       {/* All Vehicles view: pie chart + slice tabs + bar charts */}
       {leftPanelView === 'vehicles' && (
         <>
+          {/* Active journeys count */}
+          <div style={{ background: FIGMA.surfaceSecondary, padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-sm)', flexShrink: 0 }}>
+            <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
+              {allVehicles.length}
+            </div>
+            <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Active journeys</div>
+          </div>
+
           {/* Status distribution doughnut */}
           <VehicleStatusChart allVehicles={allVehicles} activeStatusTab={statusTab} />
 
           {/* Slice dimension tabs */}
-          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', flexShrink: 0 }}>
+          <div style={{ display: 'flex', gap: 'var(--spacing-x1)', flexWrap: 'wrap', flexShrink: 0 }}>
             {sliceTabs.map((tab) => {
               const isActive = sliceTab === tab
               return (
@@ -1007,12 +1144,12 @@ export default function ExceptionSummaryPanel({
                   type="button"
                   onClick={() => setSliceTab(tab)}
                   style={{
-                    padding: '6px 14px',
-                    borderRadius: '8px',
+                    padding: 'var(--spacing-x1) var(--spacing-x3)',
+                    borderRadius: 'var(--radius-md)',
                     border: `1px solid ${FIGMA.tertiary}`,
                     background: isActive ? FIGMA.borderSecondary : 'transparent',
                     color: FIGMA.primary,
-                    fontSize: '14px',
+                    fontSize: 'var(--font-size-sm-rem)',
                     fontWeight: isActive ? 600 : 400,
                     cursor: 'pointer',
                   }}

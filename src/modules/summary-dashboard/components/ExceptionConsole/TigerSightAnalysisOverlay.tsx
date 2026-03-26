@@ -33,9 +33,9 @@ function bullets(text: string, color: string) {
     const isBullet = /^[-*\d]+[.)]\s/.test(t)
     const clean = isBullet ? t.replace(/^[-*\d]+[.)]\s*/, '') : t
     return (
-      <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 4 }}>
-        {isBullet && <span style={{ color, fontSize: 16, lineHeight: '18px', flexShrink: 0 }}>›</span>}
-        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', lineHeight: 1.6 }}>{bold(clean)}</span>
+      <div key={i} style={{ display: 'flex', gap: 'var(--spacing-x2)', alignItems: 'flex-start', marginBottom: 'var(--spacing-x1)' }}>
+        {isBullet && <span style={{ color, fontSize: 'var(--font-size-md-rem)', lineHeight: '18px', flexShrink: 0 }}>›</span>}
+        <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.78)', lineHeight: 1.6 }}>{bold(clean)}</span>
       </div>
     )
   }).filter(Boolean)
@@ -186,23 +186,23 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
 
         {/* ════════ HEADER: vehicle + close ════════ */}
         <div style={{
-          padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: 'var(--spacing-x3) var(--spacing-x5)', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           borderBottom: '1px solid rgba(255,255,255,0.05)',
           animation: 'tsa-up 0.4s ease-out both',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FE8E11" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
             </svg>
             <div>
-              <span style={{ fontSize: 14, fontWeight: 800, color: '#FE8E11' }}>Trip Intelligence</span>
-              <span style={{ fontSize: 11, color: 'var(--text-tertiary, rgba(255,255,255,0.3))', marginLeft: 8 }}>
+              <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 800, color: '#FE8E11' }}>Trip Intelligence</span>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-tertiary, rgba(255,255,255,0.3))', marginLeft: 'var(--spacing-x2)' }}>
                 {tracking?.vehicleNumber} &middot; TigerSight AI
               </span>
             </div>
           </div>
           <button type="button" onClick={handleClose} style={{
-            width: 28, height: 28, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)',
+            width: 28, height: 28, borderRadius: 'var(--radius-md)', border: '1px solid rgba(255,255,255,0.08)',
             background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
             color: 'var(--text-tertiary, rgba(255,255,255,0.4))', transition: 'all 0.15s',
           }}
@@ -217,18 +217,18 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
 
         {/* ════════ METRICS STRIP ════════ */}
         <div style={{
-          padding: '12px 20px', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center',
+          padding: 'var(--spacing-x3) var(--spacing-x5)', display: 'flex', gap: 'var(--spacing-x2)', flexWrap: 'wrap', alignItems: 'center',
           borderBottom: '1px solid rgba(255,255,255,0.05)',
           animation: 'tsa-up 0.4s ease-out 0.05s both',
         }}>
           {/* Risk badge — the most important signal */}
           <div style={{
-            padding: '6px 14px', borderRadius: 8,
+            padding: 'var(--spacing-x1) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
             background: risk.bg, border: `1px solid ${risk.border}`,
-            display: 'flex', alignItems: 'center', gap: 6,
+            display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)',
           }}>
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: risk.color, boxShadow: `0 0 8px ${risk.color}60` }} />
-            <span style={{ fontSize: 11, fontWeight: 800, color: risk.color, letterSpacing: '0.06em' }}>{risk.level} RISK</span>
+            <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 800, color: risk.color, letterSpacing: '0.06em' }}>{risk.level} RISK</span>
           </div>
 
           <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.06)' }} />
@@ -248,21 +248,21 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
         </div>
 
         {/* ════════ CONTENT ════════ */}
-        <div style={{ padding: '16px 20px 20px' }}>
+        <div style={{ padding: 'var(--spacing-x4) var(--spacing-x5) var(--spacing-x5)' }}>
           {error && (
-            <div style={{ padding: 14, borderRadius: 10, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.1)', color: '#F87171', fontSize: 13, textAlign: 'center' }}>
+            <div style={{ padding: 'var(--spacing-x3)', borderRadius: 'var(--radius-md)', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.1)', color: '#F87171', fontSize: 'var(--font-size-sm-rem)', textAlign: 'center' }}>
               {error}
             </div>
           )}
 
           {intelligence && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
 
               {/* ── OVERVIEW: the headline ── */}
               <div style={{ animation: 'tsa-up 0.4s ease-out 0.1s both' }}>
                 <p style={{
-                  fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.7, margin: 0,
-                  borderLeft: '3px solid #FE8E11', paddingLeft: 14,
+                  fontSize: 'var(--font-size-sm-rem)', color: 'var(--text-primary)', lineHeight: 1.7, margin: 0,
+                  borderLeft: '3px solid #FE8E11', paddingLeft: 'var(--spacing-x3)',
                 }}>
                   {bold(intelligence.overview)}
                 </p>
@@ -272,7 +272,7 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
               {findings.length > 0 && (
                 <div style={{ animation: 'tsa-up 0.4s ease-out 0.15s both' }}>
                   <Label text="Key Findings" color="#FBBF24" />
-                  <div style={{ display: 'grid', gridTemplateColumns: findings.length > 3 ? '1fr 1fr' : '1fr', gap: 6 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: findings.length > 3 ? '1fr 1fr' : '1fr', gap: 'var(--spacing-x1)' }}>
                     {findings.map((item, i) => {
                       const crit = item.startsWith('\u{1F534}')
                       const warn = item.startsWith('\u{1F7E1}')
@@ -281,12 +281,12 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
                       const bg = crit ? 'rgba(239,68,68,0.06)' : warn ? 'rgba(251,191,36,0.05)' : ok ? 'rgba(52,211,153,0.05)' : 'rgba(96,165,250,0.05)'
                       return (
                         <div key={i} style={{
-                          padding: '8px 12px', borderRadius: 10,
+                          padding: 'var(--spacing-x2) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
                           background: bg,
                           borderLeft: `3px solid ${accent}`,
                           animation: `tsa-up 0.3s ease-out ${0.18 + i * 0.04}s both`,
                         }}>
-                          <span style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.6 }}>
+                          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-primary)', lineHeight: 1.6 }}>
                             {bold(item)}
                           </span>
                         </div>
@@ -300,29 +300,29 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
               <div style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr 1fr',
-                gap: 10,
+                gap: 'var(--spacing-x2)',
                 animation: 'tsa-up 0.4s ease-out 0.28s both',
               }}>
                 {/* Diagnosis */}
                 <div style={{
-                  padding: '14px 16px', borderRadius: 14,
+                  padding: 'var(--spacing-x3) var(--spacing-x4)', borderRadius: 'var(--radius-lg)',
                   background: 'linear-gradient(160deg, rgba(248,113,113,0.06) 0%, rgba(248,113,113,0.02) 100%)',
                   border: '1px solid rgba(248,113,113,0.08)',
                 }}>
                   <Label text="What's Happening" color="#F87171" />
                   {intelligence.diagnosis ? (
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
                       {bullets(intelligence.diagnosis, '#F87171')}
                     </div>
                   ) : <EmptyNote />}
                   {/* Risk note inline */}
                   {riskBody && (
                     <div style={{
-                      marginTop: 10, padding: '8px 10px', borderRadius: 8,
+                      marginTop: 'var(--spacing-x2)', padding: 'var(--spacing-x2) var(--spacing-x2)', borderRadius: 'var(--radius-md)',
                       background: risk.bg, border: `1px solid ${risk.border}`,
                     }}>
-                      <span style={{ fontSize: 11, color: risk.color, fontWeight: 700 }}>Risk: </span>
-                      <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
+                      <span style={{ fontSize: 'var(--font-size-xs-rem)', color: risk.color, fontWeight: 700 }}>Risk: </span>
+                      <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
                         {bold(riskBody.split('\n')[0])}
                       </span>
                     </div>
@@ -331,13 +331,13 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
 
                 {/* What's Next */}
                 <div style={{
-                  padding: '14px 16px', borderRadius: 14,
+                  padding: 'var(--spacing-x3) var(--spacing-x4)', borderRadius: 'var(--radius-lg)',
                   background: 'linear-gradient(160deg, rgba(129,140,248,0.06) 0%, rgba(129,140,248,0.02) 100%)',
                   border: '1px solid rgba(129,140,248,0.08)',
                 }}>
                   <Label text="What's Next" color="#818CF8" />
                   {intelligence.nextMovement ? (
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
                       {bullets(intelligence.nextMovement, '#818CF8')}
                     </div>
                   ) : <EmptyNote />}
@@ -345,35 +345,35 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
 
                 {/* Actions */}
                 <div style={{
-                  padding: '14px 16px', borderRadius: 14,
+                  padding: 'var(--spacing-x3) var(--spacing-x4)', borderRadius: 'var(--radius-lg)',
                   background: 'linear-gradient(160deg, rgba(52,211,153,0.06) 0%, rgba(52,211,153,0.02) 100%)',
                   border: '1px solid rgba(52,211,153,0.08)',
                 }}>
                   <Label text="Actions Required" color="#34D399" />
                   {intelligence.recommendation ? (
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    <div style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
                       {intelligence.recommendation.split('\n').map((l, i) => {
                         const t = l.trim()
                         if (!t) return null
                         const numMatch = t.match(/^(\d+)[.)]\s*(.*)/)
                         if (numMatch) {
                           return (
-                            <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
+                            <div key={i} style={{ display: 'flex', gap: 'var(--spacing-x2)', alignItems: 'flex-start', marginBottom: 'var(--spacing-x1)' }}>
                               <span style={{
-                                width: 20, height: 20, borderRadius: 6, flexShrink: 0,
+                                width: 20, height: 20, borderRadius: 'var(--radius-sm)', flexShrink: 0,
                                 background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.2)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: 10, fontWeight: 800, color: '#34D399',
+                                fontSize: 'var(--font-size-xs-rem)', fontWeight: 800, color: '#34D399',
                               }}>{numMatch[1]}</span>
-                              <span style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.55 }}>
+                              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-primary)', lineHeight: 1.55 }}>
                                 {bold(numMatch[2])}
                               </span>
                             </div>
                           )
                         }
                         return (
-                          <div key={i} style={{ marginBottom: 4 }}>
-                            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', lineHeight: 1.55 }}>{bold(t)}</span>
+                          <div key={i} style={{ marginBottom: 'var(--spacing-x1)' }}>
+                            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.78)', lineHeight: 1.55 }}>{bold(t)}</span>
                           </div>
                         )
                       }).filter(Boolean)}
@@ -383,7 +383,7 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
               </div>
 
               {/* ── FOOTER ── */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 2, animation: 'tsa-up 0.4s ease-out 0.36s both' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x1)', paddingTop: 2, animation: 'tsa-up 0.4s ease-out 0.36s both' }}>
                 <div style={{ width: 20, height: 1, background: 'rgba(254,142,17,0.12)' }} />
                 <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.15)', fontWeight: 600, letterSpacing: '0.06em' }}>
                   TIGERSIGHT AI
@@ -403,8 +403,8 @@ export default function TigerSightAnalysisOverlay({ isOpen, onClose, tracking, a
 function Label({ text, color }: { text: string; color: string }) {
   return (
     <div style={{
-      fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
-      color, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6,
+      fontSize: 'var(--font-size-xs-rem)', fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
+      color, marginBottom: 'var(--spacing-x2)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)',
     }}>
       <div style={{ width: 4, height: 4, borderRadius: 1, background: color, opacity: 0.6 }} />
       {text}
@@ -414,14 +414,14 @@ function Label({ text, color }: { text: string; color: string }) {
 
 function StatChip({ label, value, sub, color }: { label: string; value: string; sub?: string; color: string }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '2px 0' }}>
-      <span style={{ fontSize: 10, color: 'var(--text-tertiary, rgba(255,255,255,0.35))', fontWeight: 600 }}>{label}</span>
-      <span style={{ fontSize: 14, fontWeight: 800, color, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-      {sub && <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.25)' }}>{sub}</span>}
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--spacing-x1)', padding: '2px 0' }}>
+      <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-tertiary, rgba(255,255,255,0.35))', fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 800, color, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+      {sub && <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.25)' }}>{sub}</span>}
     </div>
   )
 }
 
 function EmptyNote() {
-  return <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontStyle: 'italic' }}>No data available</span>
+  return <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'rgba(255,255,255,0.25)', fontStyle: 'italic' }}>No data available</span>
 }

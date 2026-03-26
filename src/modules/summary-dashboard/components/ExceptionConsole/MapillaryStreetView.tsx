@@ -109,12 +109,12 @@ export default function MapillaryStreetView({ latitude, longitude, onClose }: Ma
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '12px 16px',
+        padding: 'var(--spacing-x3) var(--spacing-x4)',
         borderBottom: '1px solid var(--border-primary)',
         background: 'var(--bg-primary)',
         flexShrink: 0,
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" />
             <circle cx="12" cy="12" r="3" />
@@ -123,10 +123,10 @@ export default function MapillaryStreetView({ latitude, longitude, onClose }: Ma
             <line x1="2" y1="12" x2="5" y2="12" />
             <line x1="19" y1="12" x2="22" y2="12" />
           </svg>
-          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
+          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: 'var(--text-primary)' }}>
             Street View
           </span>
-          <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--text-secondary)' }}>
             {latitude.toFixed(4)}, {longitude.toFixed(4)}
           </span>
         </div>
@@ -136,7 +136,7 @@ export default function MapillaryStreetView({ latitude, longitude, onClose }: Ma
           style={{
             width: '28px',
             height: '28px',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--border-primary)',
             background: 'var(--border-primary)',
             cursor: 'pointer',
@@ -163,9 +163,9 @@ export default function MapillaryStreetView({ latitude, longitude, onClose }: Ma
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '12px',
+            gap: 'var(--spacing-x3)',
             color: 'var(--text-secondary)',
-            fontSize: '14px',
+            fontSize: 'var(--font-size-sm-rem)',
           }}>
             <div style={{
               width: '32px',
@@ -187,18 +187,18 @@ export default function MapillaryStreetView({ latitude, longitude, onClose }: Ma
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '12px',
-            padding: '24px',
+            gap: 'var(--spacing-x3)',
+            padding: 'var(--spacing-x6)',
             textAlign: 'center',
           }}>
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.5">
               <circle cx="12" cy="12" r="10" />
               <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
             </svg>
-            <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
+            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: 'var(--text-primary)' }}>
               No street imagery available
             </span>
-            <span style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '280px' }}>
+            <span style={{ fontSize: 'var(--font-size-sm-rem)', color: 'var(--text-secondary)', maxWidth: '280px' }}>
               Mapillary doesn't have coverage at this location. Try clicking on a road or a more urban area.
             </span>
           </div>
@@ -207,9 +207,9 @@ export default function MapillaryStreetView({ latitude, longitude, onClose }: Ma
 
       {/* Footer attribution */}
       <div style={{
-        padding: '6px 16px',
+        padding: 'var(--spacing-x1) var(--spacing-x4)',
         borderTop: '1px solid var(--border-primary)',
-        fontSize: '11px',
+        fontSize: 'var(--font-size-xs-rem)',
         color: 'var(--text-secondary)',
         textAlign: 'right',
         flexShrink: 0,

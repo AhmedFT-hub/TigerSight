@@ -59,20 +59,20 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
   const currentLabel = VIEW_OPTIONS.find(v => v.id === currentView)?.label || 'Live view'
 
   return (
-    <div ref={ref} style={{ position: 'relative', padding: '16px 20px 0' }}>
+    <div ref={ref} style={{ position: 'relative', padding: 'var(--spacing-x4) var(--spacing-x5) 0' }}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
+          gap: 'var(--spacing-x2)',
           background: 'none',
           border: 'none',
           cursor: 'pointer',
           padding: 0,
           color: 'var(--color-primary)',
-          fontSize: 20,
+          fontSize: 'var(--font-size-lg-rem)',
           fontWeight: 600,
           fontFamily: 'var(--font-family-primary, Inter, sans-serif)',
         }}
@@ -87,12 +87,12 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
         <div style={{
           position: 'absolute',
           top: '100%',
-          left: 20,
-          marginTop: 4,
+          left: 'var(--spacing-x5)',
+          marginTop: 'var(--spacing-x1)',
           minWidth: 200,
           background: 'var(--color-bg-primary)',
           border: '1px solid var(--color-border-primary)',
-          borderRadius: 8,
+          borderRadius: 'var(--radius-md)',
           boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
           zIndex: 100,
           overflow: 'hidden',
@@ -109,11 +109,11 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
               }}
               style={{
                 width: '100%',
-                padding: '10px 16px',
+                padding: 'var(--spacing-x2) var(--spacing-x4)',
                 border: 'none',
                 background: currentView === opt.id ? 'var(--color-bg-secondary)' : 'transparent',
                 color: 'var(--color-primary)',
-                fontSize: 14,
+                fontSize: 'var(--font-size-sm-rem)',
                 fontWeight: currentView === opt.id ? 600 : 400,
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -989,10 +989,17 @@ export default function ExceptionCommandConsole() {
       height: '100%',
       minHeight: '500px',
       display: 'grid',
-      gridTemplateColumns: '452px 1fr',
+      gridTemplateColumns: (() => {
+        const hasRightPanel = viewMode === 'exceptions' && activeCategoryFilter
+        const hasDetail = isDetailOpen && selectedVehicleId
+        if (hasRightPanel && hasDetail) return '452px 1fr 420px' // detail replaces journey list
+        if (hasRightPanel) return '452px 1fr 380px'
+        if (hasDetail) return '452px 1fr 420px'
+        return '452px 1fr'
+      })(),
       gridTemplateRows: 'auto 1fr',
       overflow: 'hidden',
-      backgroundColor: 'var(--color-bg-primary)',
+      backgroundColor: 'var(--bg-primary)',
     }}>
       <style>{`
         @keyframes exc-shimmer {
@@ -1017,12 +1024,87 @@ export default function ExceptionCommandConsole() {
         }
         .exc-scrollbar::-webkit-scrollbar { width: 4px; }
         .exc-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .exc-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+        .exc-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: var(--radius-sm); }
         .exc-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
       `}</style>
 
-      {/* Map + globe wrapper (grid column 2, row 1-2) */}
-      <div ref={containerRef} style={{ gridColumn: '2', gridRow: '1 / -1', position: 'relative', overflow: 'hidden' }}>
+      {/* TOP BAR — Status filter bar (grid column 2+, row 1) */}
+      {introComplete && !selectedVehicleId && !selectedExceptionId && (
+        <div style={{
+          gridColumn: (viewMode === 'exceptions' && activeCategoryFilter) ? '2 / -1' : '2',
+          gridRow: '1',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 'var(--spacing-x3)',
+          padding: 'var(--spacing-x2) var(--spacing-x4)',
+          background: 'var(--color-bg-primary)',
+          borderBottom: '1px solid var(--color-border-primary)',
+          overflow: 'hidden',
+          zIndex: 12,
+        }}>
+          {/* Status tabs — ft-ds Tabs tertiary variant */}
+          <Tabs
+            type="tertiary"
+            activeTab={STATUS_TABS.indexOf(activeStatusTab as typeof STATUS_TABS[number])}
+            onTabChange={(idx) => handleStatusTabFilter(STATUS_TABS[idx] as typeof activeStatusTab)}
+            style={{ flex: 1, minWidth: 0, overflow: 'auto' }}
+          >
+            <TabsList>
+              {STATUS_TABS.map((tab) => {
+                let badgeCount: number | undefined
+                if (tab === 'All') {
+                  badgeCount = countResult?.total ?? undefined
+                } else if (tab === 'Last Mile') {
+                  badgeCount = lastMileCount ?? undefined
+                } else {
+                  const mk = STATUS_TO_MILESTONE[tab]
+                  const mb = mk ? countResult?.milestoneBreakdown.find(m => m.milestone === mk) : null
+                  badgeCount = mb?.count ?? undefined
+                }
+                let trackableCount: number | undefined
+                if (tab === 'All') {
+                  trackableCount = allVehiclesCache.length > 0 ? allVehiclesCache.length : undefined
+                } else if (tab !== 'Last Mile') {
+                  const js = STATUS_TO_JOURNEY_STATUS[tab]
+                  if (js && allVehiclesCache.length > 0) {
+                    trackableCount = allVehiclesCache.filter(v => v.journeyStatus === js).length
+                  }
+                }
+                const displayCount = trackableCount != null && badgeCount != null && trackableCount !== badgeCount
+                  ? trackableCount : badgeCount
+                return (
+                  <TabsTrigger key={tab} value={tab} badge={displayCount != null} badgeCount={displayCount}>
+                    {tab}
+                  </TabsTrigger>
+                )
+              })}
+            </TabsList>
+          </Tabs>
+
+          {/* Search & filter icons — right side of filter bar */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', flexShrink: 0, marginLeft: 'auto' }}>
+            <button type="button" style={{
+              width: 36, height: 36, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-primary)',
+              background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--secondary)',
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+            <button type="button" style={{
+              width: 36, height: 36, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-primary)',
+              background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--secondary)',
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Map + globe wrapper (grid column 2, row 2) */}
+      <div ref={containerRef} style={{ gridColumn: '2', gridRow: '2 / -1', position: 'relative', overflow: 'hidden' }}>
       {/* Full-bleed Map */}
       <ExceptionNetworkMap
         viewMode={viewMode}
@@ -1064,129 +1146,6 @@ export default function ExceptionCommandConsole() {
 
       {/* Globe intro: spin → fly to India → hold until data ready → fade to map */}
       <NetworkGlobeLoader visible={!introComplete} canComplete={realDataReady} onComplete={() => setIntroComplete(true)} />
-
-      {/* TOP BAR — Status filter pills only (inside map cell) */}
-      {introComplete && !selectedVehicleId && !selectedExceptionId && (
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 12,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '8px 16px',
-          background: 'var(--color-bg-primary)',
-          borderBottom: '1px solid var(--color-border-primary)',
-          pointerEvents: 'auto',
-          overflow: 'hidden',
-        }}>
-          {/* Status tabs — ft-ds Tabs tertiary variant */}
-          <Tabs
-            type="tertiary"
-            activeTab={STATUS_TABS.indexOf(activeStatusTab as typeof STATUS_TABS[number])}
-            onTabChange={(idx) => handleStatusTabFilter(STATUS_TABS[idx] as typeof activeStatusTab)}
-            style={{ flex: 1, minWidth: 0, overflow: 'auto' }}
-          >
-            <TabsList>
-              {STATUS_TABS.map((tab) => {
-                // Compute count badge (total from count API)
-                let badgeCount: number | undefined
-                if (tab === 'All') {
-                  badgeCount = countResult?.total ?? undefined
-                } else if (tab === 'Last Mile') {
-                  badgeCount = lastMileCount ?? undefined
-                } else {
-                  const mk = STATUS_TO_MILESTONE[tab]
-                  const mb = mk ? countResult?.milestoneBreakdown.find(m => m.milestone === mk) : null
-                  badgeCount = mb?.count ?? undefined
-                }
-                // Trackable count: vehicles with GPS from allVehiclesCache
-                let trackableCount: number | undefined
-                if (tab === 'All') {
-                  trackableCount = allVehiclesCache.length > 0 ? allVehiclesCache.length : undefined
-                } else if (tab !== 'Last Mile') {
-                  const js = STATUS_TO_JOURNEY_STATUS[tab]
-                  if (js && allVehiclesCache.length > 0) {
-                    trackableCount = allVehiclesCache.filter(v => v.journeyStatus === js).length
-                  }
-                }
-                const displayCount = trackableCount != null && badgeCount != null && trackableCount !== badgeCount
-                  ? trackableCount
-                  : badgeCount
-                return (
-                  <TabsTrigger
-                    key={tab}
-                    value={tab}
-                    badge={displayCount != null}
-                    badgeCount={displayCount}
-                  >
-                    {tab}
-                  </TabsTrigger>
-                )
-              })}
-            </TabsList>
-          </Tabs>
-
-          {/* Search bar — inline after transit chips (vehicles view only) */}
-          {viewMode === 'vehicles' && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flexShrink: 0,
-              pointerEvents: 'auto',
-            }}>
-              <div style={{ position: 'relative', width: 260 }}>
-                <svg
-                  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-secondary)"
-                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                  style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-                >
-                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-                <input
-                  type="text"
-                  value={vehicleSearchQuery}
-                  onChange={(e) => setVehicleSearchQuery(e.target.value)}
-                  placeholder="Search vehicle, FUID, journey..."
-                  style={{
-                    width: '100%',
-                    height: 48,
-                    padding: '0 30px 0 32px',
-                    borderRadius: 8,
-                    border: '1px solid var(--color-border-primary)',
-                    background: 'var(--color-bg-primary)',
-                    color: 'var(--color-primary)',
-                    fontSize: 13,
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-                {vehicleSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setVehicleSearchQuery('')}
-                    style={{
-                      position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)',
-                      background: 'none', border: 'none', color: 'var(--color-secondary)',
-                      cursor: 'pointer', fontSize: '14px', padding: '2px',
-                    }}
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-              {vehicleSearchQuery && (
-                <span style={{ fontSize: 12, color: 'var(--color-secondary)', whiteSpace: 'nowrap' }}>
-                  {statusFilteredVehicles.length}/{liveVehicles.length}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      )}
 
       </div>
       {/* End map wrapper (grid column 2) */}
@@ -1246,98 +1205,91 @@ export default function ExceptionCommandConsole() {
           lastMileRadiusKm={lastMileRadiusKm}
           onLastMileRadiusChange={setLastMileRadiusKm}
           lastMileCount={lastMileCount}
+          onExceptionClick={handleExceptionClick}
         />
       </div>
 
-      {/* RIGHT — Feed / detail panel; only visible when an exception category is filtered */}
-      {viewMode === 'exceptions' && activeCategoryFilter && (<div style={{
-        position: 'absolute',
-        top: '68px',
-        right: '20px',
-        bottom: '20px',
-        width: isFeedCollapsed ? '48px' : '452px',
-        zIndex: 10,
-        borderRadius: '8px',
+      {/* RIGHT — Journey list OR detail panel as structural column */}
+      {viewMode === 'exceptions' && activeCategoryFilter && !(isDetailOpen && selectedVehicleId) && (
+      <div style={{
+        gridRow: '2 / -1',
+        gridColumn: 3,
+        borderLeft: '1px solid var(--color-border-primary)',
         background: 'var(--color-bg-primary)',
-        border: '1px solid var(--color-border-primary)',
         overflow: 'hidden',
-        animation: 'exc-feed-slide-in 0.45s ease-out',
-        transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        display: 'flex',
+        flexDirection: 'column',
       }}>
-        {isFeedCollapsed ? (
-          <button type="button" onClick={() => setIsFeedCollapsed(false)} style={{
-            width: '100%', height: '100%', border: 'none', backgroundColor: 'transparent',
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            flexDirection: 'column', gap: '8px',
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--spacing-x4) var(--spacing-x5)', flexShrink: 0 }}>
+          <span style={{ fontSize: 'var(--font-size-md-rem)', fontWeight: 600, color: 'var(--primary)' }}>Journeys</span>
+          <button type="button" onClick={() => handleCategoryFilter(null)} style={{
+            background: 'none', border: 'none', cursor: 'pointer', color: 'var(--secondary)', padding: 'var(--spacing-x1)', display: 'flex',
           }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-secondary)" strokeWidth="2" strokeLinecap="round">
-              <polyline points="15,18 9,12 15,6" />
-            </svg>
-            <span style={{
-              writingMode: 'vertical-lr', fontSize: '11px', fontWeight: 600,
-              color: 'var(--color-secondary)', letterSpacing: '0.06em',
-            }}>FEED</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
-        ) : (
-          <>
-            <button type="button" onClick={() => setIsFeedCollapsed(true)} style={{
-              position: 'absolute', top: '14px', right: '14px', zIndex: 5,
-              width: '26px', height: '26px', borderRadius: '8px',
-              border: '1px solid var(--color-border-primary)',
-              backgroundColor: 'var(--color-border-primary)', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--color-secondary)',
-            }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <polyline points="9,18 15,12 9,6" />
-              </svg>
-            </button>
-            <ExceptionFeedPanel
-              exceptions={filteredExceptions}
-              isLoading={isLoading}
-              selectedExceptionId={selectedExceptionId}
-              activeCategoryFilter={activeCategoryFilter}
-              activeDelayBucket={activeDelayBucket}
-              onExceptionClick={handleExceptionClick}
-              onExceptionSelect={handleExceptionSelect}
-              onDelayBucketFilter={handleDelayBucketFilter}
-              onBack={() => { handleCategoryFilter(null); setActiveDimensionFilter(null) }}
-              delayBuckets={delayBuckets}
-              transporterBreakdown={transporterBreakdown}
-              branchBreakdown={branchBreakdown}
-              consigneeBreakdown={consigneeBreakdown}
-              activeDimensionFilter={activeDimensionFilter}
-              onDimensionFilter={handleDimensionFilter}
-            />
-          </>
-        )}
+        </div>
+        {/* Journey cards */}
+        <div className="exc-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '0 var(--spacing-x4) var(--spacing-x4)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
+          {allVehiclesCache
+            .filter(v => v.slaStatus === 'DELAYED' || (v.delayMinutes && v.delayMinutes > 0))
+            .sort((a, b) => (b.delayMinutes ?? 0) - (a.delayMinutes ?? 0))
+            .map(v => (
+            <div
+              key={v.journeyId}
+              onClick={() => handleVehicleClick(v)}
+              style={{
+                padding: 'var(--spacing-x3) var(--spacing-x3)', borderRadius: 'var(--radius-md)',
+                border: `1px solid var(--color-border-primary)`,
+                background: selectedVehicleId === v.journeyId ? 'var(--bg-secondary)' : 'transparent',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--spacing-x2)',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x1)', minWidth: 0 }}>
+                <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: 'var(--primary)' }}>{v.vehicleNo}</span>
+                <span style={{ fontSize: 'var(--font-size-xs-rem)', color: 'var(--secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.transporterName || v.origin || '—'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x1)', flexShrink: 0 }}>
+                {v.delayMinutes != null && v.delayMinutes > 0 && (
+                  <span style={{ fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, color: '#EF4444', whiteSpace: 'nowrap' }}>
+                    Delayed by {v.delayMinutes >= 60 ? `${Math.floor(v.delayMinutes / 60)} hr` : `${v.delayMinutes}m`}
+                  </span>
+                )}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" strokeWidth="2" strokeLinecap="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="7,7 17,7 17,17" /></svg>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>)}
 
-      {/* Journey Detail Overlay — real tracking + alerts data */}
-      <JourneyDetailOverlay
-        tracking={vehicleTrackingDetails}
-        alerts={journeyAlerts}
-        isOpen={isDetailOpen}
-        onClose={handleCloseDetail}
-        vehicleNo={detailException?.vehicle?.vehicleNo}
-        journeyId={detailException?.id}
-        isReplaying={isReplaying}
-        isReplayPaused={isReplayPaused}
-        onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
-        onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
-        isFollowingReplay={isFollowingReplay}
-        onFollowToggle={isReplaying ? handleFollowToggle : undefined}
-        alertTitle={detailException?.title}
-        alertSeverity={detailException?.severity}
-        alertDurationMins={detailException?.durationMins}
-        aiAssigned={detailException?.aiAssigned}
-        agentActions={detailException?.agentActions}
-        truckType={detailException?.vehicle?.truckType}
-        hoveredAlertId={hoveredAlertId}
-        onAlertHover={setHoveredAlertId}
-        truePathDistanceKm={truePathDistanceKm}
-        onRefresh={() => setRefreshTick((t) => t + 1)}
-      />
+      {/* Journey Detail — structural panel (col 3), opens from journey list or map click */}
+      {isDetailOpen && selectedVehicleId && (
+      <div style={{ gridRow: '1 / -1', gridColumn: 3, overflow: 'hidden' }}>
+        <JourneyDetailOverlay
+          tracking={vehicleTrackingDetails}
+          alerts={journeyAlerts}
+          isOpen={true}
+          onClose={handleCloseDetail}
+          vehicleNo={detailException?.vehicle?.vehicleNo || selectedVehicleId}
+          journeyId={detailException?.id || selectedVehicleId}
+          isReplaying={isReplaying}
+          isReplayPaused={isReplayPaused}
+          onReplayPlayPause={journeyPath.length >= 2 ? handleReplayPlayPause : undefined}
+          onReplayStop={journeyPath.length >= 2 ? handleReplayStop : undefined}
+          isFollowingReplay={isFollowingReplay}
+          onFollowToggle={isReplaying ? handleFollowToggle : undefined}
+          alertTitle={detailException?.title}
+          alertSeverity={detailException?.severity}
+          alertDurationMins={detailException?.durationMins}
+          aiAssigned={detailException?.aiAssigned}
+          agentActions={detailException?.agentActions}
+          truckType={detailException?.vehicle?.truckType}
+          hoveredAlertId={hoveredAlertId}
+          onAlertHover={setHoveredAlertId}
+          truePathDistanceKm={truePathDistanceKm}
+          onRefresh={() => setRefreshTick((t) => t + 1)}
+        />
+      </div>)}
 
       {/* ── Floating "Analyze with TigerSight" trigger ── */}
       {isDetailOpen && vehicleTrackingDetails && !showAIOverlay && (
@@ -1361,8 +1313,8 @@ export default function ExceptionCommandConsole() {
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 18,
-              display: 'flex', alignItems: 'center', gap: 10,
-              padding: '12px 22px',
+              display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)',
+              padding: 'var(--spacing-x3) var(--spacing-x5)',
               borderRadius: 50,
               border: '1px solid rgba(254,142,17,0.25)',
               background: 'rgba(10,10,14,0.85)',
@@ -1396,7 +1348,7 @@ export default function ExceptionCommandConsole() {
               <path d="M2 17l10 5 10-5" />
               <path d="M2 12l10 5 10-5" />
             </svg>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#FE8E11', letterSpacing: '0.01em', position: 'relative' }}>
+            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 700, color: '#FE8E11', letterSpacing: '0.01em', position: 'relative' }}>
               Analyze with TigerSight
             </span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(254,142,17,0.5)" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, position: 'relative' }}>
@@ -1426,14 +1378,14 @@ export default function ExceptionCommandConsole() {
             zIndex: 15,
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '8px 16px',
+            gap: 'var(--spacing-x1)',
+            padding: 'var(--spacing-x2) var(--spacing-x4)',
             borderRadius: '10px',
             border: '1px solid var(--color-border-primary)',
             background: 'var(--color-bg-primary)',
             backdropFilter: 'blur(12px)',
             color: 'var(--color-primary)',
-            fontSize: '12px',
+            fontSize: 'var(--font-size-xs-rem)',
             fontWeight: 600,
             cursor: 'pointer',
             transition: 'all 0.15s',
@@ -1509,11 +1461,11 @@ export default function ExceptionCommandConsole() {
           left: '50%',
           transform: 'translateX(-50%)',
           zIndex: 25,
-          padding: '8px 20px',
+          padding: 'var(--spacing-x2) var(--spacing-x5)',
           borderRadius: '10px',
           background: 'rgba(59,130,246,0.9)',
           color: '#fff',
-          fontSize: '13px',
+          fontSize: 'var(--font-size-sm-rem)',
           fontWeight: 600,
           boxShadow: '0 4px 16px rgba(59,130,246,0.4)',
           pointerEvents: 'none',
