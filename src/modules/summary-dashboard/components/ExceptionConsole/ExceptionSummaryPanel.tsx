@@ -1044,7 +1044,7 @@ export default function ExceptionSummaryPanel({
               border: `1px solid ${FIGMA.borderPrimary}`,
               borderRadius: 'var(--radius-md)',
               padding: 'var(--spacing-x3)',
-              boxShadow: '0px 6px 12px 0px rgba(0,0,0,0.1)',
+              boxShadow: 'none',
               display: 'flex',
               gap: 'var(--spacing-x4)',
               alignItems: 'center',
