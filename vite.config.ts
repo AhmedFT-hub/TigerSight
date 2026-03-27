@@ -126,6 +126,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
+        'ft-design-system/styles.css': path.resolve(__dirname, './node_modules/ft-design-system/dist/styles.css'),
       },
     },
   }
