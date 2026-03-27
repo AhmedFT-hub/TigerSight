@@ -14,6 +14,7 @@ import OrderDetailsDrawer from '../components/OrderDetailsDrawer'
 import JourneyRiskDashboard from '../components/JourneyRiskDashboard'
 import JourneysMapView from '../components/JourneysMapView'
 import LiveJourneysWarRoom from '../components/WarRoom/LiveJourneysWarRoom'
+import SummaryOverviewDashboard from '../components/SummaryOverviewDashboard'
 import CockpitDashboard from '../components/Cockpit/CockpitDashboard'
 import ExceptionCommandConsole from '../components/ExceptionConsole/ExceptionCommandConsole'
 import NetworkDashboard from '../components/Network/NetworkDashboard'
@@ -52,9 +53,41 @@ export default function SummaryDashboardPage() {
     const isFromInternalRoute = location.state?.from?.startsWith('/')
     return !hasLoadedBefore && !isFromInternalRoute
   }, [location.state])
-  
+
   const [hasInitialLoadCompleted, setHasInitialLoadCompleted] = useState(!isInitialLoad)
 
+  /** Resolve TabId from path segments: /summarydashboard/{module}/{view} */
+  const resolveTabFromPath = useCallback((pathname: string): TabId => {
+    const segments = pathname.replace('/summarydashboard', '').split('/').filter(Boolean)
+    const module = segments[0] || 'execute'
+    const view = segments[1] || ''
+
+    if (module === 'overview') return 'war-room' as TabId
+    if (module === 'plan') {
+      if (view === 'shipments' && canAccessTab('shipments')) return 'shipments' as TabId
+      if (view === 'ptl' && canAccessTab('ptl')) return 'ptl' as TabId
+      return (canAccessTab('orders') ? 'orders' : 'orders') as TabId
+    }
+    if (module === 'audit') return 'audit' as TabId
+    if (module === 'agents') return (view ? `agents-${view}` : 'agents') as TabId
+    // execute module
+    if (view === 'liveview' || view === 'vehicles') return 'exceptions' as TabId
+    if (view === 'exceptions') return 'exceptions' as TabId
+    if (view === 'network') return 'network' as TabId
+    if (view === 'summary') return 'summary' as TabId
+    if (view === 'journeys') return 'journeys' as TabId
+    if (view === 'journeys-at-risk') return 'journeys-at-risk' as TabId
+    if (view === 'cockpit') return 'cockpit' as TabId
+    // default
+    return 'exceptions' as TabId
+  }, [canAccessTab])
+
+  /** Determine the execute sub-view from path (used by ExceptionCommandConsole) */
+  const resolveViewFromPath = useCallback((pathname: string): 'vehicles' | 'exceptions' => {
+    const segments = pathname.replace('/summarydashboard', '').split('/').filter(Boolean)
+    if (segments[0] === 'execute' && segments[1] === 'exceptions') return 'exceptions'
+    return 'vehicles'
+  }, [])
 
   const tabs = useMemo(() => {
     return ALL_TABS.filter((tab) => canAccessTab(tab.id))
@@ -67,63 +100,25 @@ export default function SummaryDashboardPage() {
 
   const defaultTab = tabs[0]?.id || 'journeys'
   const defaultPulseTab = pulseSecondaryTabs[0]?.id || 'orders'
-  
-  // Check if URL indicates tab. Active Journeys defaults to map (journeys); chip filter toggles to journeys-at-risk
+
   const initialTab = useMemo(() => {
-    if (location.pathname === '/journeys-at-risk' || location.pathname.startsWith('/journeys-at-risk')) {
-      return 'journeys-at-risk' as TabId
-    }
-    const searchParams = new URLSearchParams(location.search)
-    const tabParam = searchParams.get('tab')
-    if (tabParam === 'war-room') return 'war-room' as TabId
-    if (tabParam === 'cockpit') return 'cockpit' as TabId
-    if (tabParam === 'exceptions') return 'exceptions' as TabId
-    if (tabParam === 'network') return 'network' as TabId
-    if (tabParam === 'agents' || tabParam?.startsWith('agents-')) return tabParam as TabId
-    if (tabParam === 'journeys') return 'journeys' as TabId
-    if (tabParam === 'journeys-at-risk' && canAccessTab('journeys-at-risk')) return 'journeys-at-risk' as TabId
-    if (tabParam === 'orders' && canAccessTab('orders')) return 'orders' as TabId
-    if (tabParam === 'shipments' && canAccessTab('shipments')) return 'shipments' as TabId
-    if (tabParam === 'ptl' && canAccessTab('ptl')) return 'ptl' as TabId
-    // Default to exceptions tab
-    return 'exceptions' as TabId
-  }, [location.pathname, location.search, defaultTab, defaultPulseTab, pulseSecondaryTabs, canAccessTab])
-  
+    return resolveTabFromPath(location.pathname)
+  }, [location.pathname, resolveTabFromPath])
+
   const [activeTab, setActiveTab] = useState<TabId>(initialTab)
-  
-  // Update active tab when URL changes
+
+  // Update active tab when URL path changes
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.search)
-    
-    if (location.pathname === '/journeys-at-risk' || location.pathname.startsWith('/journeys-at-risk')) {
-      setActiveTab('journeys-at-risk')
-    } else if (location.pathname === '/summarydashboard' || location.pathname.startsWith('/summarydashboard')) {
-      const tabParam = searchParams.get('tab')
-      if (tabParam === 'war-room') {
-        setActiveTab('war-room')
-      } else if (tabParam === 'cockpit') {
-        setActiveTab('cockpit')
-      } else if (tabParam === 'exceptions') {
-        setActiveTab('exceptions')
-      } else if (tabParam === 'network') {
-        setActiveTab('network')
-      } else if (tabParam === 'agents' || tabParam?.startsWith('agents-')) {
-        setActiveTab(tabParam as TabId)
-      } else if (tabParam === 'journeys') {
-        setActiveTab('journeys')
-      } else if (tabParam === 'journeys-at-risk' && canAccessTab('journeys-at-risk')) {
-        setActiveTab('journeys-at-risk')
-      } else if (tabParam === 'orders' && canAccessTab('orders')) {
-        setActiveTab('orders')
-      } else if (tabParam === 'shipments' && canAccessTab('shipments')) {
-        setActiveTab('shipments')
-      } else if (tabParam === 'ptl' && canAccessTab('ptl')) {
-        setActiveTab('ptl')
-      } else if (!tabParam) {
-        setActiveTab('exceptions')
+    if (location.pathname.startsWith('/summarydashboard')) {
+      const segments = location.pathname.replace('/summarydashboard', '').split('/').filter(Boolean)
+      if (segments.length === 0) {
+        // Bare /summarydashboard → redirect to default
+        navigate('/summarydashboard/execute/liveview', { replace: true })
+        return
       }
+      setActiveTab(resolveTabFromPath(location.pathname))
     }
-  }, [location.pathname, location.search, defaultTab, defaultPulseTab, pulseSecondaryTabs, activeTab, canAccessTab])
+  }, [location.pathname, resolveTabFromPath, navigate])
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     // Default to 'grid' for orders, 'grid' for journeys
     return 'grid'
@@ -149,7 +144,8 @@ export default function SummaryDashboardPage() {
   const selectedFilters = ordersQF.selectedFilters
   const selectedOutboundOption = ordersQF.selectedOutboundOption
 
-  const { tabData, isLoading, error, refetch } = useMetricsData(activeTab, globalFilters)
+  const dataTab = activeTab === 'summary' ? 'exceptions' : activeTab
+  const { tabData, isLoading, error, refetch } = useMetricsData(dataTab, globalFilters)
 
   useEffect(() => {
     // Only show loader on true initial load (after login), not on navigation between tabs
@@ -181,6 +177,29 @@ export default function SummaryDashboardPage() {
     enabled: activeTab === 'orders',
   })
 
+  /** Map a TabId to its path-based URL */
+  const tabToPath = useCallback((tabId: TabId): string => {
+    switch (tabId) {
+      case 'war-room': return '/summarydashboard/overview'
+      case 'summary': return '/summarydashboard/execute/summary'
+      case 'cockpit': return '/summarydashboard/execute/cockpit'
+      case 'exceptions': return '/summarydashboard/execute/liveview'
+      case 'network': return '/summarydashboard/execute/network'
+      case 'journeys': return '/summarydashboard/execute/journeys'
+      case 'journeys-at-risk': return '/summarydashboard/execute/journeys-at-risk'
+      case 'orders': return '/summarydashboard/plan/orders'
+      case 'shipments': return '/summarydashboard/plan/shipments'
+      case 'ptl': return '/summarydashboard/plan/ptl'
+      case 'audit': return '/summarydashboard/audit'
+      default:
+        if (tabId === 'agents' || tabId.startsWith('agents-')) {
+          const suffix = tabId === 'agents' ? '' : `/${tabId.replace('agents-', '')}`
+          return `/summarydashboard/agents${suffix}`
+        }
+        return '/summarydashboard/execute/liveview'
+    }
+  }, [])
+
   const handleTabChange = useCallback((tabId: TabId) => {
     setActiveTab(tabId)
     setGlobalFilters((prev) => ({
@@ -188,34 +207,9 @@ export default function SummaryDashboardPage() {
       priority: tabId === 'shipments' && priorityFilter.length > 0 ? priorityFilter : undefined,
       shipmentTripType: tabId === 'shipments' ? prev.shipmentTripType : undefined
     }))
-    
-    // Update URL when switching tabs (for module nav sync)
-    if (tabId === 'war-room') {
-      navigate('/summarydashboard?tab=war-room', { replace: true })
-    } else if (tabId === 'cockpit') {
-      navigate('/summarydashboard?tab=cockpit', { replace: true })
-    } else if (tabId === 'exceptions') {
-      navigate('/summarydashboard?tab=exceptions', { replace: true })
-    } else if (tabId === 'network') {
-      navigate('/summarydashboard?tab=network', { replace: true })
-    } else if (tabId === 'agents' || tabId.startsWith('agents-')) {
-      navigate(`/summarydashboard?tab=${tabId}`, { replace: true })
-    } else if (tabId === 'journeys-at-risk') {
-      navigate('/summarydashboard?tab=journeys-at-risk', { replace: true })
-    } else if (tabId === 'journeys') {
-      navigate('/summarydashboard?tab=journeys', { replace: true })
-    } else if (tabId === 'orders') {
-      navigate('/summarydashboard?tab=orders', { replace: true })
-    } else if (tabId === 'shipments') {
-      navigate('/summarydashboard?tab=shipments', { replace: true })
-    } else if (tabId === 'ptl') {
-      navigate('/summarydashboard?tab=ptl', { replace: true })
-    } else if (location.pathname === '/journeys-at-risk') {
-      navigate('/summarydashboard', { replace: true })
-    } else if (tabId !== 'journeys' && new URLSearchParams(location.search).get('tab') === 'journeys') {
-      navigate('/summarydashboard', { replace: true })
-    }
-  }, [priorityFilter, navigate, location.pathname])
+
+    navigate(tabToPath(tabId), { replace: true })
+  }, [priorityFilter, navigate, tabToPath])
 
   const handleFiltersChange = useCallback((filters: Partial<GlobalFilters>) => {
     setGlobalFilters((prev) => ({ ...prev, ...filters }))
@@ -284,7 +278,8 @@ export default function SummaryDashboardPage() {
     return null
   }
 
-  // Determine layout mode
+  // Determine layout mode (war-room scrolls like Figma; map tabs fill viewport with hidden overflow)
+  const isWarRoomView = activeTab === 'war-room'
   const isMapView = ['exceptions', 'war-room', 'cockpit', 'network', 'journeys', 'journeys-at-risk'].includes(activeTab)
   const isAgentsView = activeTab === 'agents' || activeTab.startsWith('agents-')
 
@@ -336,10 +331,12 @@ export default function SummaryDashboardPage() {
           backgroundColor: 'var(--bg-primary)',
           height: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : 'auto',
           minHeight: isMapView ? `calc(100vh - ${PAGE_HEADER_HEIGHT}px)` : `calc(100vh - ${PAGE_HEADER_HEIGHT}px)`,
-          overflow: isMapView ? 'hidden' : 'visible',
+          overflow: isWarRoomView ? 'auto' : isMapView ? 'hidden' : 'visible',
         }}>
           {activeTab === 'war-room' ? (
             <LiveJourneysWarRoom />
+          ) : activeTab === 'summary' ? (
+            <SummaryOverviewDashboard onOpenFilter={handleFilterClick} />
           ) : activeTab === 'cockpit' ? (
             <CockpitDashboard />
           ) : activeTab === 'exceptions' ? (

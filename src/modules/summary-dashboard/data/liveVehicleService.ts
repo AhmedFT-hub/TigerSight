@@ -28,6 +28,8 @@ export interface LiveVehicleLocation {
   fuid?: string
   /** Delay in minutes from search API analytics */
   delayMinutes?: number
+  /** ETA from live-lite API when available */
+  eta?: string
 }
 
 /** Shape returned by /api/journey-snapshot/v1/journeys/live-lite */
@@ -132,6 +134,7 @@ function transformLiveLiteItem(item: LiveLiteItem): LiveVehicleLocation | null {
     destination: '',
     slaStatus: item.sla || '',
     delayMinutes,
+    eta: item.eta || '',
   }
 }
 

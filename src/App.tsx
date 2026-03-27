@@ -137,7 +137,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/test" element={<TestComponent />} />
         <Route
-          path="/summarydashboard"
+          path="/summarydashboard/*"
           element={
             <ProtectedRoute>
               <SummaryDashboardPage />
@@ -145,8 +145,12 @@ function App() {
           }
         />
         <Route
+          path="/summarydashboard"
+          element={<Navigate to="/summarydashboard/execute/liveview" replace />}
+        />
+        <Route
           path="/journeys-at-risk"
-          element={<Navigate to="/summarydashboard?tab=journeys-at-risk" replace />}
+          element={<Navigate to="/summarydashboard/execute/journeys-at-risk" replace />}
         />
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />

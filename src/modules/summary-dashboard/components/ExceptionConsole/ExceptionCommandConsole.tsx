@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Tabs, TabsList, TabsTrigger } from 'ft-design-system'
 import ExceptionSummaryPanel, { type LeftPanelView } from './ExceptionSummaryPanel'
 import ExceptionNetworkMap from './ExceptionNetworkMap'
@@ -114,12 +114,16 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
               key={opt.id}
               type="button"
               onClick={() => {
-                if (opt.id === 'vehicles' || opt.id === 'exceptions') {
-                  onViewChange(opt.id)
+                if (opt.id === 'vehicles') {
+                  onViewChange('vehicles')
+                  nav('/summarydashboard/execute/liveview')
+                } else if (opt.id === 'exceptions') {
+                  onViewChange('exceptions')
+                  nav('/summarydashboard/execute/exceptions')
                 } else if (opt.id === 'network') {
-                  nav('/summarydashboard?tab=network')
+                  nav('/summarydashboard/execute/network')
                 } else if (opt.id === 'summary') {
-                  nav('/summarydashboard?tab=war-room')
+                  nav('/summarydashboard/execute/summary')
                 }
                 setOpen(false)
               }}
@@ -161,9 +165,9 @@ export interface DelayBucketConfig {
 }
 
 const DEFAULT_DELAY_BUCKETS: DelayBucketConfig[] = [
-  { key: '0-6', label: '0-6 hrs', color: '#F59E0B', apiValue: '0-6h' },
-  { key: '6-12', label: '6-12 hrs', color: '#FF6B00', apiValue: '6-12h' },
-  { key: '12+', label: '12+ hrs', color: '#EF4444', apiValue: '12h+' },
+  { key: '0-6', label: '0-6 hrs', color: 'rgb(255, 200, 0)', apiValue: '0-6h' },
+  { key: '6-12', label: '6-12 hrs', color: 'rgb(255, 120, 0)', apiValue: '6-12h' },
+  { key: '12+', label: '12+ hrs', color: 'rgb(209, 26, 26)', apiValue: '12h+' },
 ]
 
 function loadBucketConfig(): DelayBucketConfig[] {
@@ -213,6 +217,8 @@ const STATUS_TABS_LABEL: Record<string, string> = {
 
 export default function ExceptionCommandConsole() {
   const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
   // Group login = branchId is empty or not a BRH-/BRN- fteid
   const isGroupLogin = useMemo(() => {
     const bid = user?.branchId
@@ -276,7 +282,10 @@ export default function ExceptionCommandConsole() {
   const [consigneeBreakdown, setConsigneeBreakdown] = useState<DimensionCount[] | null>(null)
   const [routeBreakdown, setRouteBreakdown] = useState<DimensionCount[] | null>(null)
 
-  const [viewMode, setViewMode] = useState<LeftPanelView>('vehicles')
+  const [viewMode, setViewMode] = useState<LeftPanelView>(() => {
+    const viewParam = new URLSearchParams(location.search).get('view')
+    return viewParam === 'exceptions' ? 'exceptions' : 'vehicles'
+  })
   const [selectedExceptionId, setSelectedExceptionId] = useState<string | null>(null)
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
   const [selectedVehicleStatus, setSelectedVehicleStatus] = useState<string | null>(null)
@@ -314,6 +323,21 @@ export default function ExceptionCommandConsole() {
   const REPLAY_DURATION_MS = 30000 // 30 seconds for full replay at 1x
 
   // Delta-time animation loop — re-reads speed every frame so mid-replay changes take effect
+  useEffect(() => {
+    if (!location.pathname.startsWith('/summarydashboard/execute')) return
+    const segments = location.pathname.split('/').filter(Boolean)
+    const view = segments[2] // liveview | exceptions | ...
+    const nextView: LeftPanelView = view === 'exceptions' ? 'exceptions' : 'vehicles'
+    setViewMode((prev) => (prev === nextView ? prev : nextView))
+  }, [location.pathname])
+
+  const updateExceptionsSubview = useCallback((nextView: LeftPanelView) => {
+    setViewMode(nextView)
+    setVehicleSearchQuery('')
+    const path = nextView === 'exceptions' ? '/summarydashboard/execute/exceptions' : '/summarydashboard/execute/liveview'
+    navigate(path, { replace: true })
+  }, [navigate])
+
   useEffect(() => {
     if (!isReplaying || isReplayPaused) return
     let lastTime = performance.now()
@@ -759,6 +783,10 @@ export default function ExceptionCommandConsole() {
     () => buildDimensionCountsForVehicles(exceptionPanelVehicles, 'route'),
     [exceptionPanelVehicles],
   )
+  const exceptionPanelDelayBuckets = useMemo(
+    () => buildDelayBucketsForVehicles(exceptionPanelVehicles, delayBucketConfig),
+    [exceptionPanelVehicles, delayBucketConfig],
+  )
 
   const filteredExceptions = useMemo(() => {
     let result = exceptions
@@ -1074,7 +1102,7 @@ export default function ExceptionCommandConsole() {
             <>
               <ViewSwitcherDropdown
                 currentView={viewMode}
-                onViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
+                onViewChange={updateExceptionsSubview}
               />
               <ExceptionSummaryPanel
                 severitySummary={severitySummary}
@@ -1092,7 +1120,7 @@ export default function ExceptionCommandConsole() {
                 onDelayBucketFilter={handleDelayBucketFilter}
                 onStatusTabFilter={handleStatusTabFilter}
                 leftPanelView={viewMode}
-                onLeftPanelViewChange={(v) => { setViewMode(v); setVehicleSearchQuery('') }}
+                onLeftPanelViewChange={updateExceptionsSubview}
                 exceptions={filteredExceptions}
                 exceptionsForSlice={exceptionsBeforeDimensionFilter}
                 branchFilterOptions={branchOptions}
@@ -1104,7 +1132,9 @@ export default function ExceptionCommandConsole() {
                 isDropdownFiltering={isDropdownFiltering}
                 liveLiteJourneyCount={liveVehicles.length}
                 totalDelayed={totalDelayed}
-                delayBuckets={delayBuckets}
+                delayBuckets={viewMode === 'exceptions' && activeCategoryFilter
+                  ? exceptionPanelDelayBuckets
+                  : delayBuckets}
                 delayBucketConfig={delayBucketConfig}
                 onBucketConfigChange={handleBucketConfigChange}
                 isDelayFiltering={isDelayFiltering}
@@ -1245,8 +1275,8 @@ export default function ExceptionCommandConsole() {
               100% { background-position: 200% center; }
             }
             @keyframes ts-float-glow {
-              0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.4), 0 0 0 0 rgba(254,142,17,0); }
-              50% { box-shadow: 0 4px 20px rgba(0,0,0,0.4), 0 0 24px rgba(254,142,17,0.2); }
+              0%, 100% { box-shadow: var(--shadow-xl), 0 0 0 0 color-mix(in srgb, var(--warning) 0%, transparent); }
+              50% { box-shadow: var(--shadow-xl), 0 0 24px color-mix(in srgb, var(--warning) 18%, transparent); }
             }
           `}</style>
           <button
@@ -1261,8 +1291,8 @@ export default function ExceptionCommandConsole() {
               display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)',
               padding: 'var(--spacing-x3) var(--spacing-x5)',
               borderRadius: 50,
-              border: '1px solid rgba(254,142,17,0.25)',
-              background: 'rgba(10,10,14,0.85)',
+              border: '1px solid color-mix(in srgb, var(--warning) 28%, var(--border-primary))',
+              background: 'color-mix(in srgb, var(--bg-primary) 82%, var(--warning) 10%)',
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
               cursor: 'pointer',
@@ -1272,31 +1302,31 @@ export default function ExceptionCommandConsole() {
               whiteSpace: 'nowrap',
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.borderColor = 'rgba(254,142,17,0.5)'
+              e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--warning) 48%, var(--border-primary))'
               e.currentTarget.style.transform = 'translateX(-50%) translateY(-2px)'
             }}
             onMouseLeave={e => {
-              e.currentTarget.style.borderColor = 'rgba(254,142,17,0.25)'
+              e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--warning) 28%, var(--border-primary))'
               e.currentTarget.style.transform = 'translateX(-50%)'
             }}
           >
             {/* Shimmer */}
             <div style={{
               position: 'absolute', inset: 0, borderRadius: 50,
-              background: 'linear-gradient(90deg, transparent 0%, rgba(254,142,17,0.06) 50%, transparent 100%)',
+              background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--warning) 10%, transparent) 50%, transparent 100%)',
               backgroundSize: '200% 100%',
               animation: 'ts-float-shimmer 3s ease-in-out infinite',
               pointerEvents: 'none',
             }} />
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FE8E11" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, position: 'relative' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, position: 'relative' }}>
               <path d="M12 2L2 7l10 5 10-5-10-5z" />
               <path d="M2 17l10 5 10-5" />
               <path d="M2 12l10 5 10-5" />
             </svg>
-            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 700, color: '#FE8E11', letterSpacing: '0.01em', position: 'relative' }}>
+            <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 700, color: 'var(--warning)', letterSpacing: '0.01em', position: 'relative' }}>
               Analyze with TigerSight
             </span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(254,142,17,0.5)" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, position: 'relative' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="color-mix(in srgb, var(--warning) 60%, var(--secondary))" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, position: 'relative' }}>
               <path d="M5 12h14M12 5l7 7-7 7" />
             </svg>
           </button>

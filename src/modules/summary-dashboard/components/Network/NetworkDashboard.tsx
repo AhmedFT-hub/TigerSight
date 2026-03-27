@@ -93,9 +93,9 @@ function NetworkViewSwitcher() {
         }}>
           {VIEW_OPTIONS.map(opt => (
             <button key={opt.id} type="button" onClick={() => {
-              if (opt.id === 'vehicles') nav('/summarydashboard?tab=exceptions')
-              else if (opt.id === 'exceptions') nav('/summarydashboard?tab=exceptions')
-              else if (opt.id === 'summary') nav('/summarydashboard?tab=war-room')
+              if (opt.id === 'vehicles') nav('/summarydashboard/execute/liveview')
+              else if (opt.id === 'exceptions') nav('/summarydashboard/execute/exceptions')
+              else if (opt.id === 'summary') nav('/summarydashboard/execute/summary')
               else setOpen(false) // already on network
               setOpen(false)
             }} style={{

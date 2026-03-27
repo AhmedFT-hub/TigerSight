@@ -1,4 +1,4 @@
-export type TabId = 'orders' | 'journeys' | 'journeys-at-risk' | 'shipments' | 'ptl' | 'invoices' | 'war-room' | 'cockpit' | 'exceptions' | 'network' | 'agents' | 'agents-voice' | 'agents-voice-create' | 'agents-voice-playground' | 'agents-network-optimizer' | 'agents-sentry' | 'agents-diversion-detection'
+export type TabId = 'orders' | 'journeys' | 'journeys-at-risk' | 'shipments' | 'ptl' | 'invoices' | 'war-room' | 'summary' | 'cockpit' | 'exceptions' | 'network' | 'agents' | 'agents-voice' | 'agents-voice-create' | 'agents-voice-playground' | 'agents-network-optimizer' | 'agents-sentry' | 'agents-diversion-detection'
 
 export type StatusType = 'neutral' | 'warning' | 'critical' | 'positive'
 

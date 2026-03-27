@@ -93,6 +93,9 @@ const SEVERITY_GLOW: Record<Severity, [number, number, number]> = {
 // FT DS vehicle colors (kept for exception alert layers)
 
 const TRANSIT_DELAY_COLOR: [number, number, number, number] = figmaHexToRgba(FIGMA_DARK_MAP.criticalLight, 230)
+const TOGGLE_KNOB_SHADOW = 'var(--shadow-sm)'
+const TOGGLE_ACTIVE_BG = 'color-mix(in srgb, var(--neutral) 60%, transparent)'
+const TOGGLE_IDLE_BG = 'color-mix(in srgb, var(--bg-secondary) 72%, transparent)'
 
 function getVehicleColorByStatus(vehicle: LiveVehicleLocation): [number, number, number, number] {
   if (vehicle.alerts?.some(a => a.alert_name === 'transit_delay')) return TRANSIT_DELAY_COLOR
@@ -2374,35 +2377,35 @@ export default function ExceptionNetworkMap({
                   <div style={{
                     position: 'absolute', bottom: 40, right: 0,
                     padding: '12px 14px', borderRadius: '12px',
-                    background: 'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))',
+                    background: 'color-mix(in srgb, var(--bg-secondary) 94%, transparent)',
                     backdropFilter: 'blur(20px) saturate(1.4)', WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)',
+                    border: '1px solid var(--border-primary)',
+                    boxShadow: 'var(--shadow-xl)',
                     minWidth: '180px', animation: 'exc-fade-up 0.15s ease-out',
                   }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Tooltips</span>
-                      <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showTooltips ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>Show Tooltips</span>
+                      <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: showTooltips ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                       </button>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Truck</span>
-                      <button onClick={() => setUse3dTruck(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: use3dTruck ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: use3dTruck ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>3D Truck</span>
+                      <button onClick={() => setUse3dTruck(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: use3dTruck ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: use3dTruck ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                       </button>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Buildings</span>
-                      <button onClick={() => setShow3dBuildings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: show3dBuildings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: show3dBuildings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>3D Buildings</span>
+                      <button onClick={() => setShow3dBuildings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: show3dBuildings ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: show3dBuildings ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                       </button>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Pings</span>
-                      <button onClick={() => setShowPings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showPings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showPings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                      <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>Show Pings</span>
+                      <button onClick={() => setShowPings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showPings ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                        <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: showPings ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                       </button>
                     </div>
                   </div>
@@ -2476,7 +2479,7 @@ export default function ExceptionNetworkMap({
                   transition: 'all 0.15s',
                 }}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={showMapControls ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform 0.2s', transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={showMapControls ? 'var(--primary)' : 'var(--secondary)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform 0.2s', transform: showMapControls ? 'rotate(60deg)' : 'rotate(0deg)' }}>
                   <circle cx="12" cy="12" r="3" />
                   <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
                 </svg>
@@ -2493,27 +2496,27 @@ export default function ExceptionNetworkMap({
                 }}>
                   <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Map Controls</div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Tooltips</span>
-                    <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showTooltips ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>Show Tooltips</span>
+                    <button onClick={() => setShowTooltips(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showTooltips ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: showTooltips ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                     </button>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Truck</span>
-                    <button onClick={() => setUse3dTruck(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: use3dTruck ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: use3dTruck ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>3D Truck</span>
+                    <button onClick={() => setUse3dTruck(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: use3dTruck ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: use3dTruck ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                     </button>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>3D Buildings</span>
-                    <button onClick={() => setShow3dBuildings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: show3dBuildings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: show3dBuildings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>3D Buildings</span>
+                    <button onClick={() => setShow3dBuildings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: show3dBuildings ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: show3dBuildings ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                     </button>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Show Pings</span>
-                    <button onClick={() => setShowPings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showPings ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.15)', position: 'relative', transition: 'background 0.2s' }}>
-                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: showPings ? 18 : 2, transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                    <span style={{ fontSize: 12, color: 'var(--secondary)', fontWeight: 500 }}>Show Pings</span>
+                    <button onClick={() => setShowPings(prev => !prev)} style={{ width: 36, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', background: showPings ? TOGGLE_ACTIVE_BG : TOGGLE_IDLE_BG, position: 'relative', transition: 'background 0.2s' }}>
+                      <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--bg-primary)', position: 'absolute', top: 2, left: showPings ? 18 : 2, transition: 'left 0.2s', boxShadow: TOGGLE_KNOB_SHADOW }} />
                     </button>
                   </div>
                 </div>
@@ -2533,7 +2536,7 @@ export default function ExceptionNetworkMap({
           const c = TRANSIT_STATUS_COLORS[key]
           return (
             <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: `rgb(${c[0]},${c[1]},${c[2]})`, boxShadow: `0 0 6px rgba(${c[0]},${c[1]},${c[2]},0.5)` }} />
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: `rgb(${c[0]},${c[1]},${c[2]})`, boxShadow: `0 0 6px color-mix(in srgb, rgb(${c[0]},${c[1]},${c[2]}) 50%, transparent)` }} />
               <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>{label}</span>
             </div>
           )
@@ -2609,7 +2612,7 @@ export default function ExceptionNetworkMap({
               WebkitBackdropFilter: 'blur(16px)',
               border: '1px solid rgba(255,255,255,0.08)',
               borderRadius: '14px',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+              boxShadow: 'var(--shadow-xl)',
               overflow: 'hidden',
             }}>
               {/* Origin — FT DS positive-600 */}
@@ -2646,7 +2649,7 @@ export default function ExceptionNetworkMap({
                     <div style={{
                       position: 'absolute', width: '8px', height: '8px', borderRadius: '50%',
                       backgroundColor: `rgb(${sevCfg.slice(0,3).join(',')})`,
-                      boxShadow: `0 0 8px rgba(${sevCfg.slice(0,3).join(',')},0.6)`,
+                      boxShadow: `0 0 8px color-mix(in srgb, rgb(${sevCfg.slice(0,3).join(',')}) 60%, transparent)`,
                     }} />
                   </>
                 )}

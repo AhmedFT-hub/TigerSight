@@ -56,14 +56,14 @@ export default function SlideOverlay({ slide, slideIndex }: SlideOverlayProps) {
         left: '20px',
         maxWidth: '320px',
         padding: '14px 18px',
-        background: 'rgba(15,23,42,0.55)',
-        backdropFilter: 'blur(16px) saturate(1.4)',
-        WebkitBackdropFilter: 'blur(16px) saturate(1.4)',
-        border: '1px solid rgba(148,163,184,0.08)',
+        background: 'color-mix(in srgb, var(--bg-secondary) 78%, transparent)',
+        backdropFilter: 'blur(16px) saturate(1.2)',
+        WebkitBackdropFilter: 'blur(16px) saturate(1.2)',
+        border: '1px solid color-mix(in srgb, var(--border-primary) 70%, transparent)',
         borderRadius: '14px',
-        color: '#E2E8F0',
+        color: 'var(--primary)',
         zIndex: 20,
-        boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
+        boxShadow: '0 8px 24px color-mix(in srgb, var(--shadow-color, rgba(0,0,0,0.2)) 60%, transparent)',
         opacity: visible ? 1 : 0,
         transform: visible ? 'translateY(0)' : 'translateY(8px)',
         transition: 'opacity 0.4s ease-out, transform 0.4s ease-out',
@@ -86,7 +86,7 @@ export default function SlideOverlay({ slide, slideIndex }: SlideOverlayProps) {
         fontWeight: 700,
         letterSpacing: '-0.02em',
         marginBottom: '4px',
-        color: '#F8FAFC',
+        color: 'var(--primary)',
         lineHeight: 1.2,
       }}>
         {slide.title}
@@ -96,7 +96,7 @@ export default function SlideOverlay({ slide, slideIndex }: SlideOverlayProps) {
       <div style={{
         fontSize: '11px',
         fontWeight: 400,
-        color: 'rgba(148,163,184,0.75)',
+        color: 'var(--secondary)',
         marginBottom: '12px',
         lineHeight: 1.4,
       }}>
@@ -114,7 +114,7 @@ export default function SlideOverlay({ slide, slideIndex }: SlideOverlayProps) {
             <div style={{
               fontSize: '18px',
               fontWeight: 800,
-              color: stat.color || '#F8FAFC',
+              color: stat.color || 'var(--primary)',
               fontVariantNumeric: 'tabular-nums',
               lineHeight: 1,
               marginBottom: '2px',
@@ -125,7 +125,7 @@ export default function SlideOverlay({ slide, slideIndex }: SlideOverlayProps) {
             <div style={{
               fontSize: '9px',
               fontWeight: 600,
-              color: 'rgba(148,163,184,0.5)',
+              color: 'var(--tertiary)',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
             }}>

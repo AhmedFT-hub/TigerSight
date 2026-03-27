@@ -62,9 +62,9 @@ const FT_LIGHT_MAP = {
   surfaceSecondary: '#F4F4F5',
   borderPrimary: '#E4E4E7',
   borderSecondary: '#D4D4D8',
-  textPrimary: '#0A0A0A',
-  textSecondary: '#71717A',
-  textTertiary: '#A1A1AA',
+  textPrimary: '#475467',
+  textSecondary: '#667085',
+  textTertiary: '#98A2B3',
 } as const
 
 const LIGHT_MAP: MapPalette = {

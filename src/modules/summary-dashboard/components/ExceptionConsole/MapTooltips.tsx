@@ -12,8 +12,8 @@ const TK = {
   textDim: 'var(--text-tertiary, var(--text-secondary))',
   radius: '10px',
   radiusSm: '6px',
-  shadow: '0 4px 24px rgba(0,0,0,0.45), 0 0 0 0.5px rgba(255,255,255,0.06)',
-  shadowGlow: (color: string, intensity = 0.15) => `0 4px 24px rgba(0,0,0,0.45), 0 0 20px ${color.replace(')', `,${intensity})`).replace('rgb', 'rgba')}`,
+  shadow: 'var(--shadow-xl)',
+  shadowGlow: (color: string, intensity = 0.15) => `var(--shadow-xl), 0 0 20px color-mix(in srgb, ${color} ${Math.round(intensity * 100)}%, transparent)`,
   blur: 'blur(20px) saturate(1.8)',
   fontMono: "'SF Mono', 'Fira Code', 'Consolas', monospace",
 }
@@ -68,7 +68,7 @@ export function TooltipShell({ x, y, accentColor, glowColor, maxWidth = 280, min
         background: TK.bg,
         backdropFilter: TK.blur,
         WebkitBackdropFilter: TK.blur,
-        border: `1px solid ${accentColor ? accentColor.replace(')', ',0.18)').replace('rgb', 'rgba') : TK.border}`,
+        border: `1px solid ${accentColor ? `color-mix(in srgb, ${accentColor} 18%, transparent)` : TK.border}`,
         borderLeft: borderLeft && accentColor ? `3px solid ${accentColor}` : undefined,
         borderRadius: TK.radius,
         boxShadow: glowColor ? TK.shadowGlow(glowColor) : TK.shadow,
@@ -114,7 +114,7 @@ export function StemTooltip({ screenX, screenY, stemHeight = 44, accentColor, gl
         background: TK.bg,
         backdropFilter: TK.blur,
         WebkitBackdropFilter: TK.blur,
-        border: `1px solid ${accentColor.replace(')', `,${borderAlpha})`).replace('rgb', 'rgba')}`,
+        border: `1px solid color-mix(in srgb, ${accentColor} ${Math.round(borderAlpha * 100)}%, transparent)`,
         boxShadow: glowColor
           ? TK.shadowGlow(glowColor, highlighted ? 0.2 : 0.1)
           : TK.shadow,
@@ -128,7 +128,7 @@ export function StemTooltip({ screenX, screenY, stemHeight = 44, accentColor, gl
         <div style={{
           width: 1.5,
           height: stemHeight - 14,
-          background: `linear-gradient(to bottom, ${accentColor.replace(')', `,${stemAlpha})`).replace('rgb', 'rgba')}, ${accentColor.replace(')', ',0.08)').replace('rgb', 'rgba')})`,
+          background: `linear-gradient(to bottom, color-mix(in srgb, ${accentColor} ${Math.round(stemAlpha * 100)}%, transparent), color-mix(in srgb, ${accentColor} 8%, transparent))`,
           transition: 'background 0.3s',
         }} />
         <div style={{
@@ -136,7 +136,7 @@ export function StemTooltip({ screenX, screenY, stemHeight = 44, accentColor, gl
           height: dotSize,
           borderRadius: '50%',
           background: accentColor,
-          boxShadow: `0 0 ${highlighted ? 14 : 8}px ${accentColor.replace(')', ',0.5)').replace('rgb', 'rgba')}`,
+          boxShadow: `0 0 ${highlighted ? 14 : 8}px color-mix(in srgb, ${accentColor} 50%, transparent)`,
           transition: 'width 0.3s, height 0.3s, box-shadow 0.3s',
         }} />
       </div>
@@ -167,7 +167,7 @@ export function Badge({ label, color, bgAlpha = 0.12, uppercase = true, size = '
       borderRadius: '5px',
       letterSpacing: uppercase ? '0.04em' : undefined,
       textTransform: uppercase ? 'uppercase' : undefined,
-      background: color.replace(')', `,${bgAlpha})`).replace('rgb', 'rgba'),
+      background: `color-mix(in srgb, ${color} ${Math.round(bgAlpha * 100)}%, transparent)`,
       color,
       lineHeight: 1.4,
       whiteSpace: 'nowrap',
@@ -197,7 +197,7 @@ export function MetricPill({ icon, value, color, muted }: MetricPillProps) {
       fontWeight: 600,
       padding: '2px 7px',
       borderRadius: '5px',
-      background: color ? color.replace(')', ',0.1)').replace('rgb', 'rgba') : 'rgba(255,255,255,0.06)',
+      background: color ? `color-mix(in srgb, ${color} 10%, transparent)` : 'color-mix(in srgb, var(--bg-secondary) 60%, transparent)',
       color: muted ? TK.textDim : (color || TK.textMuted),
       whiteSpace: 'nowrap',
       lineHeight: 1.4,
@@ -258,7 +258,7 @@ export function TRow({ children, gap = 6, style }: { children: ReactNode; gap?: 
 
 /* ── Divider ── */
 export function TDivider() {
-  return <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: 'var(--spacing-x1) 0' }} />
+  return <div style={{ height: 1, background: 'color-mix(in srgb, var(--border-primary) 60%, transparent)', margin: 'var(--spacing-x1) 0' }} />
 }
 
 /* ── Status Dot (animated) ── */
@@ -270,14 +270,14 @@ export function StatusDot({ color, size = 8, glow }: { color: string; size?: num
       height: size,
       borderRadius: '50%',
       backgroundColor: color,
-      boxShadow: glow ? `0 0 8px ${color.replace(')', ',0.6)').replace('rgb', 'rgba')}` : undefined,
+      boxShadow: glow ? `0 0 8px color-mix(in srgb, ${color} 60%, transparent)` : undefined,
       flexShrink: 0,
     }} />
   )
 }
 
 /* ── Icon wrappers ── */
-export function AlertTriangleIcon({ color = '#EF4444', size = 13 }: { color?: string; size?: number }) {
+export function AlertTriangleIcon({ color = 'var(--critical)', size = 13 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round">
       <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
@@ -286,7 +286,7 @@ export function AlertTriangleIcon({ color = '#EF4444', size = 13 }: { color?: st
   )
 }
 
-export function StopCircleIcon({ color = '#EF4444', size = 13 }: { color?: string; size?: number }) {
+export function StopCircleIcon({ color = 'var(--critical)', size = 13 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round">
       <circle cx="12" cy="12" r="10" /><rect x="9" y="9" width="6" height="6" rx="1" />
@@ -294,7 +294,7 @@ export function StopCircleIcon({ color = '#EF4444', size = 13 }: { color?: strin
   )
 }
 
-export function ClockIcon({ color = 'rgba(255,255,255,0.5)', size = 10 }: { color?: string; size?: number }) {
+export function ClockIcon({ color = 'var(--tertiary)', size = 10 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round">
       <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
@@ -302,7 +302,7 @@ export function ClockIcon({ color = 'rgba(255,255,255,0.5)', size = 10 }: { colo
   )
 }
 
-export function CheckIcon({ color = 'rgba(52,211,153,0.8)', size = 10 }: { color?: string; size?: number }) {
+export function CheckIcon({ color = 'var(--positive)', size = 10 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="20 6 9 17 4 12" />
@@ -310,7 +310,7 @@ export function CheckIcon({ color = 'rgba(52,211,153,0.8)', size = 10 }: { color
   )
 }
 
-export function ArrowInIcon({ color = 'rgba(52,211,153,0.7)', size = 9 }: { color?: string; size?: number }) {
+export function ArrowInIcon({ color = 'var(--positive)', size = 9 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round">
       <polyline points="15 3 21 3 21 9" /><line x1="21" y1="3" x2="14" y2="10" /><path d="M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5" />
@@ -318,7 +318,7 @@ export function ArrowInIcon({ color = 'rgba(52,211,153,0.7)', size = 9 }: { colo
   )
 }
 
-export function ArrowOutIcon({ color = 'rgba(239,68,68,0.6)', size = 9 }: { color?: string; size?: number }) {
+export function ArrowOutIcon({ color = 'var(--critical)', size = 9 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round">
       <polyline points="9 21 3 21 3 15" /><line x1="3" y1="21" x2="10" y2="14" /><path d="M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5" />

@@ -31,22 +31,22 @@ interface JourneyDetailOverlayProps {
 
 /* ── Design tokens (ft-ds theme-aware) ── */
 const T = {
-  card: 'var(--bg-secondary)',
-  cardBorder: 'var(--border-primary)',
+  card: 'var(--bg-primary)',
+  cardBorder: 'var(--border-secondary)',
   text: 'var(--primary)',
   textMd: 'var(--secondary)',
   textDim: 'var(--tertiary)',
   critical: 'var(--critical)',
-  criticalDim: 'var(--critical-light)',
+  criticalDim: 'color-mix(in srgb, var(--critical-light) 72%, var(--bg-primary))',
   success: 'var(--positive)',
-  successDim: 'var(--positive-light)',
+  successDim: 'color-mix(in srgb, var(--positive-light) 72%, var(--bg-primary))',
   warn: 'var(--warning)',
-  warnDim: 'var(--warning-light)',
+  warnDim: 'color-mix(in srgb, var(--warning-light) 72%, var(--bg-primary))',
   blue: 'var(--neutral)',
-  blueDim: 'var(--neutral-light)',
-  accent: 'var(--neutral)',
-  accentDim: 'var(--neutral-light)',
-  divider: 'var(--border-primary)',
+  blueDim: 'color-mix(in srgb, var(--neutral-light) 72%, var(--bg-primary))',
+  accent: 'var(--primary)',
+  accentDim: 'color-mix(in srgb, var(--bg-secondary) 85%, var(--bg-primary))',
+  divider: 'var(--border-secondary)',
   r: 'var(--radius-lg)',
   rSm: 'var(--radius-md)',
 } as const
@@ -76,13 +76,6 @@ const ALERT_TO_CATEGORY: Record<string, ExceptionCategory> = {
   eway_bill: 'reporting_delays',
   sta_breach: 'detention',
   diversion: 'diversions',
-}
-
-const SEVERITY_BADGE: Record<Severity, { label: string; color: string; bg: string }> = {
-  critical: { label: 'Critical', color: 'var(--critical)', bg: 'var(--critical-light)' },
-  high: { label: 'High', color: 'var(--warning)', bg: 'var(--warning-light)' },
-  medium: { label: 'Medium', color: 'var(--warning)', bg: 'var(--warning-light)' },
-  low: { label: 'Low', color: 'var(--tertiary)', bg: 'var(--bg-secondary)' },
 }
 
 const JOURNEY_STATUS_LABEL: Record<string, string> = {
@@ -118,12 +111,85 @@ function formatDateTime(iso: string | null | undefined): string {
   } catch { return iso }
 }
 
+function formatShortDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  try {
+    const d = new Date(iso)
+    if (isNaN(d.getTime())) return iso
+    return d.toLocaleString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      day: '2-digit',
+      month: '2-digit',
+    })
+  } catch { return iso }
+}
+
+function formatDelayLabel(mins: number | null | undefined): string {
+  if (mins == null || mins <= 0) return 'On time'
+  const roundedHours = Math.max(1, Math.round(mins / 60))
+  return `Delayed by ${roundedHours}hr${roundedHours > 1 ? 's' : ''}`
+}
+
+function inferSeverityLabel(alert: JourneyAlert): 'Critical' | 'Resolved' {
+  return alert.alert_status === 'IN_PROGRESS' ? 'Critical' : 'Resolved'
+}
+
+function extractDistanceFromAlert(alert: JourneyAlert, tracking: JourneyTrackingDetails | null): string | null {
+  const text = alert.alert_display_text || ''
+  const match = text.match(/(\d+(?:\.\d+)?)\s*kms?/i)
+  if (match) return `${match[1]} kms`
+  if (alert.alert_name === 'route_deviation' && tracking?.distanceCovered && tracking.distanceCovered > 0) {
+    return `${Math.round(tracking.distanceCovered)} kms`
+  }
+  return null
+}
+
+function buildAlertTitle(alert: JourneyAlert, tracking: JourneyTrackingDetails | null): string {
+  const base = formatAlertName(alert.alert_name)
+  const location = alert.alert_current_location || alert.alert_start_location || tracking?.lastKnownLocation || ''
+  if (alert.alert_name === 'long_stoppage') {
+    const duration = formatDuration(alert.alert_duration)
+    return location && duration !== '—'
+      ? `${base} - ${location} for ${duration}`
+      : location
+        ? `${base} - ${location}`
+        : base
+  }
+  if (alert.alert_name === 'route_deviation') {
+    const distance = extractDistanceFromAlert(alert, tracking)
+    return location && distance
+      ? `${base} - ${location} for ${distance}`
+      : location
+        ? `${base} - ${location}`
+        : base
+  }
+  return location ? `${base} - ${location}` : base
+}
+
+function buildAlertDescription(alert: JourneyAlert): string {
+  if (alert.alert_display_text?.trim()) return alert.alert_display_text.trim()
+  switch (alert.alert_name) {
+    case 'long_stoppage':
+      return 'The vehicle has been stationary longer than expected. AI agent has started monitoring this stoppage.'
+    case 'route_deviation':
+      return 'The vehicle appears to be off the planned route. AI agent has started monitoring this deviation.'
+    case 'diversion':
+      return 'The vehicle appears to be diverted from the intended path.'
+    case 'detention':
+      return 'The vehicle is spending longer than expected at the stop.'
+    default:
+      return 'AI agent has started monitoring this alert.'
+  }
+}
+
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div style={{
       fontSize: 'var(--font-size-xs-rem)',
       fontWeight: 700,
-      color: 'rgba(255,255,255,0.3)',
+      color: T.textDim,
       letterSpacing: '0.08em',
       textTransform: 'uppercase',
       marginBottom: 'var(--spacing-x2)',
@@ -140,8 +206,8 @@ export default function JourneyDetailOverlay({
   tracking, alerts, isOpen, onClose, vehicleNo, journeyId,
   isReplaying, isReplayPaused, onReplayPlayPause, onReplayStop,
   isFollowingReplay, onFollowToggle,
-  alertSeverity, alertDurationMins, aiAssigned, agentActions, truckType,
-  hoveredAlertId, onAlertHover, truePathDistanceKm, onRefresh,
+  agentActions, truckType,
+  hoveredAlertId, onAlertHover, truePathDistanceKm,
 }: JourneyDetailOverlayProps) {
   const [showCallPanel, setShowCallPanel] = useState(false)
   const [callName, setCallName] = useState('')
@@ -236,6 +302,8 @@ export default function JourneyDetailOverlay({
   const [agentData, setAgentData] = useState<Record<string, AlertAgentData | null>>({})
   const [loadingTxns, setLoadingTxns] = useState<Set<string>>(new Set())
   const [expandedAlertTxn, setExpandedAlertTxn] = useState<Set<string>>(new Set())
+  const [alertSearch, setAlertSearch] = useState('')
+  const [alertStatusFilter, setAlertStatusFilter] = useState<'all' | 'active' | 'resolved'>('all')
 
   const toggleAlertTransaction = useCallback((alertId: string) => {
     setExpandedAlertTxn(prev => {
@@ -269,12 +337,37 @@ export default function JourneyDetailOverlay({
   // Tab state: default to AI Agent tab when alerts exist
   const [activeTab, setActiveTab] = useState<'agent' | 'alerts' | 'journey'>('agent')
   const hasAlerts = alerts.length > 0
+  const filteredAlerts = useMemo(() => {
+    const query = alertSearch.trim().toLowerCase()
+    const matches = alerts.filter((alert) => {
+      if (alertStatusFilter === 'active' && alert.alert_status !== 'IN_PROGRESS') return false
+      if (alertStatusFilter === 'resolved' && alert.alert_status === 'IN_PROGRESS') return false
+      if (!query) return true
+      const haystack = [
+        formatAlertName(alert.alert_name),
+        alert.alert_display_text,
+        alert.alert_start_location,
+        alert.alert_current_location,
+      ].filter(Boolean).join(' ').toLowerCase()
+      return haystack.includes(query)
+    })
+    return [...matches].sort((a, b) => {
+      const aRank = a.alert_status === 'IN_PROGRESS' ? 0 : 1
+      const bRank = b.alert_status === 'IN_PROGRESS' ? 0 : 1
+      return aRank - bRank
+    })
+  }, [alerts, alertSearch, alertStatusFilter])
 
   // Auto-switch to AI Agent tab when new alerts arrive
   useEffect(() => {
     if (hasAlerts) setActiveTab('agent')
     else setActiveTab('journey')
   }, [hasAlerts, vehicleNo])
+
+  useEffect(() => {
+    setAlertSearch('')
+    setAlertStatusFilter('all')
+  }, [vehicleNo, journeyId])
 
   // Auto-fetch agent data for all alerts when agent tab is active
   useEffect(() => {
@@ -291,8 +384,6 @@ export default function JourneyDetailOverlay({
   }, [activeTab, isOpen, alerts, agentData, loadingTxns])
 
   if (!tracking && !vehicleNo && !journeyId) return null
-
-  const headerColor = alertSeverity === 'critical' || alertSeverity === 'high' ? '#FF3533' : T.text
 
   return (
     <div style={{
@@ -354,23 +445,23 @@ export default function JourneyDetailOverlay({
           style={{
             flex: 1, padding: 'var(--spacing-x2) 0', border: 'none', cursor: 'pointer',
             background: 'transparent',
-            borderBottom: activeTab === 'agent' ? `2px solid #FE8E11` : '2px solid transparent',
+            borderBottom: activeTab === 'agent' ? `2px solid ${T.warn}` : '2px solid transparent',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-x1)',
             transition: 'all 0.2s',
           }}
         >
-          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: '#FE8E11' }}>✦</span>
+          <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.warn }}>✦</span>
           <span style={{
             fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
-            color: activeTab === 'agent' ? '#FE8E11' : 'var(--tertiary)',
+            color: activeTab === 'agent' ? T.warn : T.textDim,
           }}>
             Sentry
           </span>
           {activeAlerts.length > 0 && (
             <span style={{
               width: 6, height: 6, borderRadius: '50%',
-              background: '#FE8E11',
-              boxShadow: '0 0 6px rgba(254,142,17,0.6)',
+              background: T.warn,
+              boxShadow: `0 0 6px color-mix(in srgb, ${T.warn} 60%, transparent)`,
               animation: 'exc-call-pulse 2s ease-in-out infinite',
             }} />
           )}
@@ -421,12 +512,12 @@ export default function JourneyDetailOverlay({
             transition: 'all 0.2s',
           }}
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'journey' ? T.accent : 'var(--tertiary)'} strokeWidth="2" strokeLinecap="round">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={activeTab === 'journey' ? T.accent : T.textDim} strokeWidth="2" strokeLinecap="round">
             <circle cx="12" cy="12" r="10" /><polyline points="12,6 12,12 16,14" />
           </svg>
           <span style={{
             fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
-            color: activeTab === 'journey' ? T.accent : 'var(--tertiary)',
+            color: activeTab === 'journey' ? T.accent : T.textDim,
           }}>
             Journey
           </span>
@@ -456,7 +547,7 @@ export default function JourneyDetailOverlay({
                   <div style={{
                     width: 7, height: 7, borderRadius: '50%',
                     background: wfActive.length > 0 ? AI.accent : T.success,
-                    boxShadow: wfActive.length > 0 ? `0 0 8px ${AI.accent}80` : 'none',
+                    boxShadow: wfActive.length > 0 ? `0 0 8px color-mix(in srgb, ${AI.accent} 50%, transparent)` : 'none',
                     animation: wfActive.length > 0 ? 'exc-call-pulse 2s ease-in-out infinite' : 'none',
                     flexShrink: 0,
                   }} />
@@ -480,14 +571,14 @@ export default function JourneyDetailOverlay({
                       return (
                         <span key={alert.alert_id} style={{
                           fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '3px var(--spacing-x2)', borderRadius: 'var(--radius-sm)',
-                          background: 'rgba(254,142,17,0.08)',
-                          border: '1px solid rgba(254,142,17,0.15)',
-                          color: 'rgba(255,255,255,0.75)',
+                          background: 'color-mix(in srgb, var(--warning-light) 70%, var(--bg-primary))',
+                          border: '1px solid color-mix(in srgb, var(--warning) 18%, var(--border-secondary))',
+                          color: T.textMd,
                           whiteSpace: 'nowrap',
                         }}>
                           {formatAlertName(alert.alert_name)}
                           {stepLabel && (
-                            <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 400, marginLeft: 'var(--spacing-x1)' }}>
+                            <span style={{ color: T.textDim, fontWeight: 400, marginLeft: 'var(--spacing-x1)' }}>
                               · {stepLabel}
                             </span>
                           )}
@@ -613,61 +704,88 @@ export default function JourneyDetailOverlay({
         {/* ══════════ ALERTS TAB ══════════ */}
         {activeTab === 'alerts' && (
           <>
-          {/* Active Alerts */}
-          {activeAlerts.length > 0 && (
-            <>
-              <SectionLabel>Active Alerts ({activeAlerts.length})</SectionLabel>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
-                {activeAlerts.map((alert) => (
-                  <AlertCard
-                    key={alert.alert_id}
-                    alert={alert}
-                    isActive
-                    isHovered={hoveredAlertId === alert.alert_id}
-                    isExpanded={expandedAlertTxn.has(alert.alert_id)}
-                    agentData={agentData[alert.alert_id] ?? undefined}
-                    isLoadingTxn={loadingTxns.has(alert.alert_id)}
-                    onHover={onAlertHover}
-                    onToggleExpand={toggleAlertTransaction}
-                  />
-                ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
+            <div style={{ display: 'flex', gap: 'var(--spacing-x2)', alignItems: 'center' }}>
+              <div style={{
+                flex: 1,
+                height: 32,
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-primary)',
+                background: 'var(--bg-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 'var(--spacing-x2)',
+                padding: '0 var(--spacing-x3)',
+              }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tertiary)" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  value={alertSearch}
+                  onChange={(e) => setAlertSearch(e.target.value)}
+                  placeholder="Search Alerts"
+                  style={{
+                    flex: 1,
+                    border: 'none',
+                    outline: 'none',
+                    background: 'transparent',
+                    color: T.text,
+                    fontSize: 'var(--font-size-sm-rem)',
+                  }}
+                />
               </div>
-            </>
-          )}
+              <button
+                type="button"
+                onClick={() => setAlertStatusFilter((prev) => prev === 'all' ? 'active' : prev === 'active' ? 'resolved' : 'all')}
+                title={`Filter: ${alertStatusFilter}`}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--border-primary)',
+                  background: alertStatusFilter === 'all' ? 'var(--bg-primary)' : 'var(--bg-secondary)',
+                  color: alertStatusFilter === 'resolved' ? T.success : alertStatusFilter === 'active' ? T.critical : T.textDim,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+              </button>
+            </div>
 
-          {/* Resolved Alerts */}
-          {alerts.filter(a => a.alert_status !== 'IN_PROGRESS').length > 0 && (
-            <>
-              <SectionLabel>Resolved ({alerts.filter(a => a.alert_status !== 'IN_PROGRESS').length})</SectionLabel>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
-                {alerts.filter(a => a.alert_status !== 'IN_PROGRESS').map((alert) => (
+            {filteredAlerts.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x3)' }}>
+                {filteredAlerts.map((alert) => (
                   <AlertCard
                     key={alert.alert_id}
                     alert={alert}
-                    isActive={false}
+                    tracking={tracking}
                     isHovered={hoveredAlertId === alert.alert_id}
                     isExpanded={expandedAlertTxn.has(alert.alert_id)}
-                    agentData={agentData[alert.alert_id] ?? undefined}
-                    isLoadingTxn={loadingTxns.has(alert.alert_id)}
                     onHover={onAlertHover}
                     onToggleExpand={toggleAlertTransaction}
                   />
                 ))}
               </div>
-            </>
-          )}
+            )}
 
           {/* Empty state */}
-          {alerts.length === 0 && (
+          {filteredAlerts.length === 0 && (
             <div style={{ padding: '32px var(--spacing-x4)', textAlign: 'center' }}>
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--border-primary)" strokeWidth="1.5" strokeLinecap="round" style={{ marginBottom: 'var(--spacing-x2)' }}>
                 <path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
               </svg>
               <div style={{ fontSize: 'var(--font-size-sm-rem)', color: 'var(--tertiary)', fontWeight: 500 }}>
-                No alerts on this journey
+                {alerts.length === 0 ? 'No alerts on this journey' : 'No alerts match this search'}
               </div>
             </div>
           )}
+          </div>
           </>
         )}
 
@@ -752,7 +870,7 @@ export default function JourneyDetailOverlay({
                           borderRadius: 1,
                           background: (tracking.trackingStrength ?? 0) >= i * 25
                             ? (journeyNarrative.trackingStrengthLabel === 'Strong' ? T.success : journeyNarrative.trackingStrengthLabel === 'Moderate' ? T.warn : T.critical)
-                            : 'rgba(255,255,255,0.1)',
+                            : 'var(--border-secondary)',
                         }} />
                       ))}
                     </div>
@@ -871,38 +989,58 @@ export default function JourneyDetailOverlay({
 
 /* AI Agent accent colors */
 const AI = {
-  accent: '#FE8E11',
-  accentDim: 'rgba(254,142,17,0.12)',
-  accentBorder: 'rgba(254,142,17,0.25)',
-  accentGlow: 'rgba(254,142,17,0.15)',
+  accent: 'var(--warning)',
+  accentDim: 'color-mix(in srgb, var(--warning-light) 72%, transparent)',
+  accentBorder: 'color-mix(in srgb, var(--warning) 25%, transparent)',
+  accentGlow: 'color-mix(in srgb, var(--warning) 15%, transparent)',
 } as const
 
 function AlertCard({
   alert,
-  isActive,
+  tracking,
   isHovered,
   isExpanded,
-  agentData: data,
-  isLoadingTxn,
   onHover,
   onToggleExpand,
 }: {
   alert: JourneyAlert
-  isActive: boolean
+  tracking: JourneyTrackingDetails | null
   isHovered: boolean
   isExpanded: boolean
-  agentData?: AlertAgentData
-  isLoadingTxn: boolean
   onHover?: (id: string | null) => void
   onToggleExpand: (id: string) => void
 }) {
-  const cardColor = isActive ? T.critical : T.textDim
-  const cardBg = isActive
-    ? (isHovered ? 'rgba(239,68,68,0.18)' : T.criticalDim)
-    : (isHovered ? 'var(--border-secondary)' : 'rgba(255,255,255,0.03)')
-  const cardBorder = isActive
-    ? (isHovered ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(239,68,68,0.12)')
-    : (isHovered ? '1px solid var(--border-primary)' : '1px solid var(--border-secondary)')
+  const isActive = alert.alert_status === 'IN_PROGRESS'
+  const chipLabel = inferSeverityLabel(alert)
+  const chipColor = isActive ? T.critical : '#0B84FF'
+  const chipBg = isActive
+    ? 'color-mix(in srgb, var(--critical-light) 68%, var(--bg-primary))'
+    : 'color-mix(in srgb, #DCEBFF 72%, var(--bg-primary))'
+  const cardBorder = isHovered ? '1px solid var(--border-primary)' : '1px solid var(--border-secondary)'
+  const title = buildAlertTitle(alert, tracking)
+  const description = buildAlertDescription(alert)
+  const rightMeta = tracking ? formatDelayLabel(tracking.delayMinutes) : (alert.alert_duration > 0 ? formatDuration(alert.alert_duration) : '—')
+  const currentLocation = alert.alert_current_location || tracking?.lastKnownLocation || alert.alert_start_location || '—'
+  const startLocation = alert.alert_start_location || '—'
+  const distanceTravelled = extractDistanceFromAlert(alert, tracking) || formatDistance(tracking?.distanceCovered)
+  const collapsedRows = alert.alert_name === 'route_deviation'
+    ? [
+        { label: 'Distance Travelled', value: distanceTravelled },
+        { label: 'Current Location', value: currentLocation, isLink: currentLocation !== '—' },
+      ]
+    : [
+        { label: 'Start time', value: formatShortDateTime(alert.alert_start_time) },
+        { label: 'Current Location', value: currentLocation, isLink: currentLocation !== '—' },
+      ]
+  const expandedRows = [
+    { label: 'Start Time', value: formatShortDateTime(alert.alert_start_time) },
+    { label: 'End time', value: isActive ? '-' : '—' },
+    { label: 'Duration', value: alert.alert_duration > 0 ? formatDuration(alert.alert_duration) : '—' },
+    ...(alert.alert_name === 'route_deviation' ? [{ label: 'Distance Travelled', value: distanceTravelled }] : []),
+    { label: 'Start Location', value: startLocation, isLink: startLocation !== '—' },
+    { label: 'Current Location', value: currentLocation, isLink: currentLocation !== '—' },
+  ]
+  const detailRows = isExpanded ? expandedRows : collapsedRows
 
   return (
     <div
@@ -910,118 +1048,130 @@ function AlertCard({
       onMouseLeave={() => onHover?.(null)}
       style={{
         borderRadius: 'var(--radius-lg)',
-        background: cardBg,
+        background: 'var(--bg-primary)',
         border: cardBorder,
         transition: 'all 0.15s ease-out',
         transform: isHovered ? 'translateY(-1px)' : 'none',
-        boxShadow: isHovered && isActive ? '0 4px 16px rgba(239,68,68,0.15)' : 'none',
+        boxShadow: isHovered ? '0 8px 24px color-mix(in srgb, var(--primary) 10%, transparent)' : 'none',
         overflow: 'hidden',
       }}
     >
-      {/* Alert header — clickable to expand transaction */}
-      <div
-        onClick={() => onToggleExpand(alert.alert_id)}
-        style={{ padding: 'var(--spacing-x3) var(--spacing-x4)', cursor: 'pointer' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x1)' }}>
-          {isActive ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.critical} strokeWidth="2" strokeLinecap="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-              <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.success} strokeWidth="2" strokeLinecap="round">
-              <path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-          )}
-          <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: isActive ? T.critical : 'rgba(255,255,255,0.7)' }}>
-            {formatAlertName(alert.alert_name)}
+      <div style={{ padding: 'var(--spacing-x3) var(--spacing-x3) var(--spacing-x2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x3)' }}>
+          <span style={{
+            padding: '2px var(--spacing-x2)',
+            borderRadius: 'var(--radius-sm)',
+            background: chipBg,
+            color: chipColor,
+            fontSize: 'var(--font-size-xs-rem)',
+            fontWeight: 600,
+            lineHeight: 1.4,
+          }}>
+            {chipLabel}
           </span>
-          {!isActive && (
-            <span style={{
-              fontSize: 'var(--font-size-xs-rem)', fontWeight: 600, padding: '2px var(--spacing-x1)', borderRadius: 'var(--radius-sm)',
-              background: 'rgba(34,197,94,0.12)', color: T.success, textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-            }}>
-              Resolved
-            </span>
-          )}
-          {alert.alert_duration > 0 && (
-            <span style={{
-              fontSize: 'var(--font-size-xs-rem)', fontWeight: 600,
-              padding: '2px var(--spacing-x2)', borderRadius: 'var(--radius-md)',
-              background: isActive ? 'rgba(239,68,68,0.15)' : 'var(--border-secondary)',
-              color: cardColor,
-              marginLeft: 'auto',
-            }}>
-              {formatDuration(alert.alert_duration)}
-            </span>
-          )}
-          {/* Expand chevron */}
-          <svg
-            width="10" height="10" viewBox="0 0 24 24" fill="none"
-            stroke="var(--tertiary)" strokeWidth="2.5" strokeLinecap="round"
-            style={{
-              marginLeft: alert.alert_duration > 0 ? 0 : 'auto',
-              transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-              transition: 'transform 0.2s',
-              flexShrink: 0,
-            }}
-          >
-            <polyline points="9,18 15,12 9,6" />
-          </svg>
+          <span style={{ marginLeft: 'auto', fontSize: 'var(--font-size-xs-rem)', fontWeight: 500, color: T.critical }}>
+            {rightMeta}
+          </span>
         </div>
-        {alert.alert_display_text && (
-          <p style={{ fontSize: 'var(--font-size-sm-rem)', color: 'rgba(255,255,255,0.8)', margin: 'var(--spacing-x1) 0 0', lineHeight: 1.5 }}>
-            {alert.alert_display_text}
-          </p>
-        )}
-        <div style={{ display: 'flex', gap: 'var(--spacing-x3)', marginTop: 'var(--spacing-x2)' }}>
-          {alert.alert_start_location && (
-            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
-              Started at: {alert.alert_start_location}
-            </span>
-          )}
-          {alert.alert_start_time && (
-            <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
-              {formatDateTime(alert.alert_start_time)}
-            </span>
-          )}
-        </div>
-        {alert.alert_current_location && alert.alert_current_location !== alert.alert_start_location && (
-          <div style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textDim, marginTop: 3 }}>
-            Current: {alert.alert_current_location}
-          </div>
-        )}
-      </div>
 
-      {/* Expanded transaction panel */}
-      {isExpanded && (
-        <div style={{
-          borderTop: `1px solid ${isActive ? 'rgba(239,68,68,0.15)' : 'var(--border-secondary)'}`,
-          background: 'rgba(254,142,17,0.04)',
-        }}>
-          {isLoadingTxn ? (
-            <div style={{ padding: 'var(--spacing-x4)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-x2)' }}>
-              <div style={{
-                width: 14, height: 14, borderRadius: '50%',
-                border: `2px solid ${AI.accent}`,
-                borderTopColor: 'transparent',
-                animation: 'exc-spin 0.8s linear infinite',
-              }} />
-              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: AI.accent, fontWeight: 500 }}>Loading agent activity...</span>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--spacing-x2)', marginBottom: 'var(--spacing-x2)' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={isActive ? T.critical : T.textDim} strokeWidth="1.8" strokeLinecap="round" style={{ marginTop: 2, flexShrink: 0 }}>
+            {isActive ? (
+              <>
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+              </>
+            ) : (
+              <>
+                <path d="M4 12c2.5 0 4-2 6.5-2s4 2 6.5 2 4-2 6.5-2" />
+                <path d="M4 12c2.5 0 4 2 6.5 2s4-2 6.5-2 4 2 6.5 2" />
+              </>
+            )}
+          </svg>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 600, color: T.text, lineHeight: 1.4 }}>
+              {title}
             </div>
-          ) : data?.workflow ? (
-            <WorkflowPanel workflow={data.workflow} />
-          ) : data?.transaction ? (
-            <TransactionSummary transaction={data.transaction} />
-          ) : (
-            <div style={{ padding: 'var(--spacing-x3) var(--spacing-x4)', fontSize: 'var(--font-size-xs-rem)', color: T.textDim }}>
-              No agent activity recorded yet.
-            </div>
-          )}
+          </div>
         </div>
-      )}
+
+        <p style={{
+          fontSize: 'var(--font-size-xs-rem)',
+          color: T.textMd,
+          margin: 0,
+          lineHeight: 1.55,
+        }}>
+          {description}
+        </p>
+
+        <div style={{
+          marginTop: 'var(--spacing-x3)',
+          borderRadius: 'var(--radius-md)',
+          background: 'color-mix(in srgb, var(--bg-secondary) 74%, var(--bg-primary))',
+          overflow: 'hidden',
+        }}>
+          {detailRows.map((row, index) => (
+            <div key={`${row.label}-${index}`} style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.1fr)',
+              gap: 'var(--spacing-x3)',
+              alignItems: 'center',
+              padding: '10px var(--spacing-x3)',
+              borderTop: index === 0 ? 'none' : '1px solid var(--border-secondary)',
+            }}>
+              <span style={{ fontSize: 'var(--font-size-xs-rem)', color: T.textMd }}>
+                {row.label}
+              </span>
+              <span style={{
+                fontSize: 'var(--font-size-xs-rem)',
+                color: row.isLink ? '#0B84FF' : T.text,
+                textAlign: 'left',
+                justifySelf: 'start',
+                wordBreak: 'break-word',
+              }}>
+                {row.value}
+                {row.isLink && row.value !== '—' && (
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ marginLeft: 6, verticalAlign: 'middle' }}>
+                    <path d="M12 5l7 7-7 7" />
+                    <path d="M5 12h14" />
+                  </svg>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onToggleExpand(alert.alert_id)}
+          style={{
+            marginTop: 'var(--spacing-x2)',
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            color: T.text,
+            fontSize: 'var(--font-size-sm-rem)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 'var(--spacing-x1)',
+          }}
+        >
+          {isExpanded ? 'View less' : 'View more'}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
+          >
+            <polyline points="6,9 12,15 18,9" />
+          </svg>
+        </button>
+      </div>
     </div>
   )
 }
@@ -1292,8 +1442,8 @@ function WorkflowPanel({ workflow }: { workflow: WorkflowExecution }) {
                   : step.isCompleted ? AI.accent
                   : 'var(--border-primary)',
                 border: step.isCurrent ? `2px solid ${AI.accent}` : 'none',
-                boxShadow: step.isCurrent ? `0 0 12px ${AI.accent}40`
-                  : step.isCompleted ? `0 0 8px ${AI.accent}30` : 'none',
+                boxShadow: step.isCurrent ? `0 0 12px color-mix(in srgb, ${AI.accent} 40%, transparent)`
+                  : step.isCompleted ? `0 0 8px color-mix(in srgb, ${AI.accent} 30%, transparent)` : 'none',
                 boxSizing: 'border-box', position: 'relative',
               }}>
                 {step.isCompleted && !step.isCurrent && (
@@ -1784,7 +1934,7 @@ function InfoRow({ label, value, valueColor, trailing }: { label: string; value:
         <span style={{
           fontSize: 'var(--font-size-xs-rem)',
           fontWeight: 600,
-          color: valueColor || (value ? 'rgba(255,255,255,0.8)' : 'var(--border-primary)'),
+          color: valueColor || (value ? T.text : T.textDim),
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -1816,7 +1966,7 @@ function StopTimelineItem({ stop, isFirst, isLast }: { stop: JourneyStop; isFirs
           flexShrink: 0,
           background: stop.is_achieved ? dotColor : 'transparent',
           border: `2px solid ${dotColor}`,
-          boxShadow: stop.is_active_stop ? `0 0 8px ${dotColor}60` : 'none',
+          boxShadow: stop.is_active_stop ? `0 0 8px color-mix(in srgb, ${dotColor} 60%, transparent)` : 'none',
           boxSizing: 'border-box',
         }} />
         {!isLast && <div style={{ width: 2, flex: '1 0 0', minHeight: 8, background: 'linear-gradient(180deg, rgba(129,140,248,0.3), var(--bg-secondary))' }} />}

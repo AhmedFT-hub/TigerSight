@@ -231,9 +231,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             const returnUrl = localStorage.getItem('ft_ct_return_url')
             if (returnUrl) {
               localStorage.removeItem('ft_ct_return_url')
+              const normalizedReturnUrl = returnUrl.includes('/summarydashboard')
+                ? (() => {
+                    const url = new URL(returnUrl, window.location.origin)
+                    if (!url.searchParams.get('tab')) url.searchParams.set('tab', 'exceptions')
+                    if (url.searchParams.get('tab') === 'exceptions' && !url.searchParams.get('view')) {
+                      url.searchParams.set('view', 'vehicles')
+                    }
+                    return `${url.pathname}${url.search}`
+                  })()
+                : returnUrl
               // Only redirect if we're not already on the target path
               if (!window.location.pathname.includes('/summarydashboard')) {
-                window.location.href = returnUrl
+                window.location.href = normalizedReturnUrl
               }
             }
           } else {

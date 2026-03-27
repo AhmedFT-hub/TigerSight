@@ -4,20 +4,21 @@ import { Tabs, TabsList, TabsTrigger } from 'ft-design-system'
 
 /** Module tabs matching the design: Overview | Plan | Execute | Audit | Agents */
 const MODULE_TABS = [
-  { id: 'overview', label: 'Overview', url: '/summarydashboard?tab=war-room' },
-  { id: 'plan', label: 'Plan', url: '/summarydashboard?tab=orders' },
-  { id: 'execute', label: 'Execute', url: '/summarydashboard?tab=exceptions' },
-  { id: 'audit', label: 'Audit', url: '/summarydashboard?tab=audit' },
-  { id: 'agents', label: 'Agents', url: '/summarydashboard?tab=agents' },
+  { id: 'overview', label: 'Overview', url: '/summarydashboard/overview' },
+  { id: 'plan', label: 'Plan', url: '/summarydashboard/plan/orders' },
+  { id: 'execute', label: 'Execute', url: '/summarydashboard/execute/liveview' },
+  { id: 'audit', label: 'Audit', url: '/summarydashboard/audit' },
+  { id: 'agents', label: 'Agents', url: '/summarydashboard/agents' },
 ] as const
 
-/** Map URL tab params to module tab IDs */
-function resolveActiveModule(tab: string | null): string {
-  if (!tab || tab === 'exceptions' || tab === 'network' || tab === 'journeys' || tab === 'journeys-at-risk' || tab === 'cockpit') return 'execute'
-  if (tab === 'war-room') return 'overview'
-  if (tab === 'orders' || tab === 'shipments' || tab === 'ptl' || tab === 'invoices') return 'plan'
-  if (tab === 'audit') return 'audit'
-  if (tab === 'agents' || tab.startsWith('agents-')) return 'agents'
+/** Map URL path segment to module tab ID */
+function resolveActiveModule(pathname: string): string {
+  const segments = pathname.replace('/summarydashboard', '').split('/').filter(Boolean)
+  const module = segments[0] || 'execute'
+  if (module === 'overview') return 'overview'
+  if (module === 'plan') return 'plan'
+  if (module === 'audit') return 'audit'
+  if (module === 'agents') return 'agents'
   return 'execute'
 }
 
@@ -27,9 +28,8 @@ export default function ModuleNavigationTabs() {
 
   const activeModule = useMemo(() => {
     if (!location.pathname.startsWith('/summarydashboard')) return 'execute'
-    const tab = new URLSearchParams(location.search).get('tab')
-    return resolveActiveModule(tab)
-  }, [location.pathname, location.search])
+    return resolveActiveModule(location.pathname)
+  }, [location.pathname])
 
   const handleModuleChange = useCallback((moduleId: string) => {
     const mod = MODULE_TABS.find(m => m.id === moduleId)

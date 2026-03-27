@@ -27,19 +27,19 @@ function LiveBadge({ vehicleCount, isPaused }: { vehicleCount: number; isPaused:
       position: 'absolute', bottom: '16px', right: '16px',
       display: 'flex', alignItems: 'center', gap: '6px',
       padding: '4px 10px', borderRadius: '8px',
-      background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(10px)',
+      background: 'color-mix(in srgb, var(--bg-secondary) 76%, transparent)', backdropFilter: 'blur(10px)',
       WebkitBackdropFilter: 'blur(10px)',
-      border: '1px solid rgba(148,163,184,0.06)',
+      border: '1px solid color-mix(in srgb, var(--border-primary) 70%, transparent)',
       zIndex: 20, pointerEvents: 'none',
     }}>
       <span style={{
         width: '6px', height: '6px', borderRadius: '50%',
-        backgroundColor: isPaused ? '#FBBF24' : '#22C55E',
+        backgroundColor: isPaused ? 'var(--warning)' : 'var(--positive)',
       }} />
-      <span style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(226,232,240,0.5)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+      <span style={{ fontSize: '9px', fontWeight: 600, color: 'var(--secondary)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
         {isPaused ? 'Paused' : 'Live'}
       </span>
-      <span style={{ fontSize: '9px', color: 'rgba(148,163,184,0.4)', fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: '9px', color: 'var(--tertiary)', fontVariantNumeric: 'tabular-nums' }}>
         {time}
       </span>
     </div>

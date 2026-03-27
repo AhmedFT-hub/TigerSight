@@ -101,7 +101,7 @@ export default function LoginPage() {
       !window.location.hostname.includes('127.0.0.1') &&
       !window.location.hostname.includes('tiger-sight.vercel.app')
     if (isExternal && !isAuthenticated) {
-      const returnPath = '/v10/agentic/control-tower/summarydashboard'
+      const returnPath = '/v10/agentic/control-tower/summarydashboard/execute/liveview'
       localStorage.setItem('ft_ct_return_url', returnPath)
       window.location.href = `/login?redirect=${encodeURIComponent(returnPath)}`
       return
@@ -111,7 +111,7 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      const from = (location.state as any)?.from?.pathname || '/summarydashboard'
+      const from = (location.state as any)?.from?.pathname || '/summarydashboard/execute/liveview'
       navigate(from, { replace: true })
     }
   }, [isAuthenticated, navigate, location])
@@ -167,7 +167,7 @@ export default function LoginPage() {
       setFormErrors({})
 
       // Redirect to the originally requested page or dashboard
-      const from = (location.state as any)?.from?.pathname || '/summarydashboard'
+      const from = (location.state as any)?.from?.pathname || '/summarydashboard/execute/liveview'
       navigate(from, { replace: true })
     } catch (err) {
       // Error is handled by the auth context
