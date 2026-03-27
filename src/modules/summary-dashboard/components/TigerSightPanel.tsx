@@ -25,7 +25,7 @@ function TigerSightLogo({ height = 36 }: { height?: number }) {
   const width = height * aspectRatio
   return (
     <img
-      src={`${import.meta.env.PROD ? 'https://tiger-sight.vercel.app' : ''}/tigersight-logo.svg`}
+      src={`${import.meta.env.BASE_URL}tigersight-logo.svg`}
       alt="TigerSight"
       width={width}
       height={height}

@@ -95,7 +95,7 @@ export default function MapShell({
 
         {hasTopBar && (
           <div
-            className={getChromeSurfaceClass(chromeMode, 'primary')}
+            className={chromeMode === 'glass' ? '' : getChromeSurfaceClass(chromeMode, 'primary')}
             style={{
             position: 'absolute',
             top: 0,
@@ -105,7 +105,11 @@ export default function MapShell({
             alignItems: 'center',
             gap: 'var(--spacing-x3)',
             padding: 'var(--spacing-x2) var(--spacing-x4)',
-            ...getChromeSurfaceStyle(chromeMode, 'primary'),
+            ...(chromeMode === 'glass' ? {
+              background: 'color-mix(in srgb, var(--glass-bg-liquid, var(--bg-primary)) 60%, transparent)',
+              backdropFilter: 'blur(var(--glass-blur-sm, 12px)) saturate(var(--glass-saturate-sm, 1.5))',
+              WebkitBackdropFilter: 'blur(var(--glass-blur-sm, 12px)) saturate(var(--glass-saturate-sm, 1.5))',
+            } : getChromeSurfaceStyle(chromeMode, 'primary')),
             borderBottom: `1px solid ${primaryBorderColor}`,
             overflow: 'hidden',
             zIndex: 12,

@@ -62,6 +62,7 @@ function NetworkViewSwitcher() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const nav = useNavigate()
+  const { chromeMode } = useChromeMode()
 
   useEffect(() => {
     if (!open) return
@@ -88,8 +89,20 @@ function NetworkViewSwitcher() {
       {open && (
         <div style={{
           position: 'absolute', top: '100%', left: 'var(--spacing-x5)', marginTop: 'var(--spacing-x1)',
-          minWidth: 200, background: 'var(--bg-primary)', border: '1px solid var(--border-primary)',
-          borderRadius: 'var(--radius-md)', boxShadow: '0 8px 24px rgba(0,0,0,0.15)', zIndex: 100, overflow: 'hidden',
+          minWidth: 200,
+          background: chromeMode === 'glass'
+            ? 'color-mix(in srgb, var(--glass-bg-liquid, var(--bg-primary)) 82%, transparent)'
+            : 'var(--bg-primary)',
+          backdropFilter: chromeMode === 'glass' ? 'blur(var(--glass-blur-liquid, 20px)) saturate(var(--glass-saturate-liquid, 1.8))' : undefined,
+          WebkitBackdropFilter: chromeMode === 'glass' ? 'blur(var(--glass-blur-liquid, 20px)) saturate(var(--glass-saturate-liquid, 1.8))' : undefined,
+          border: chromeMode === 'glass'
+            ? '1px solid color-mix(in srgb, var(--glass-border-soft, var(--border-primary)) 78%, transparent)'
+            : '1px solid var(--border-primary)',
+          borderRadius: 'var(--radius-md)',
+          boxShadow: chromeMode === 'glass'
+            ? '0 12px 32px color-mix(in srgb, black 18%, transparent), inset 0 1px 0 color-mix(in srgb, white 12%, transparent)'
+            : '0 8px 24px rgba(0,0,0,0.15)',
+          zIndex: 100, overflow: 'hidden',
         }}>
           {VIEW_OPTIONS.map(opt => (
             <button key={opt.id} type="button" onClick={() => {

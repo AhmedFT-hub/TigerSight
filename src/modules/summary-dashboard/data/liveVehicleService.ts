@@ -218,7 +218,7 @@ export async function fetchLiveVehicleLocations(filters?: LiveLiteFilters): Prom
     for (const m of milestones) params.append('milestones[]', m)
 
     // Active alerts — always include
-    for (const a of ['long_stoppage', 'route_deviation', 'transit_delay', 'eway_bill']) params.append('active_alerts[]', a)
+    for (const a of ['long_stoppage', 'route_deviation', 'transit_delay', 'eway_bill', 'continuous_driving', 'night_driving', 'over_speeding']) params.append('active_alerts[]', a)
 
     // Analytics
     params.append('active_analytics[]', 'delay_in_minutes')

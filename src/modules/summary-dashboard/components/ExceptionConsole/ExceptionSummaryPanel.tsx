@@ -19,7 +19,13 @@ import { ALERT_COLORS, HEATMAP_RANGES, ROUTE_COLORS, TRUCK_COLORS } from '../../
 import MetricCard from './shared/MetricCard'
 import DoughnutLegendChart from './shared/DoughnutLegendChart'
 import SliceDimensionTabs from './shared/SliceDimensionTabs'
-import { type ExceptionDelayMode, EXCEPTION_DELAY_MODE_LABELS } from './delayMode'
+import {
+  type ExceptionDelayMode,
+  type ExceptionReasonKey,
+  EXCEPTION_DELAY_MODE_LABELS,
+  getComplianceAlertBucket,
+  getDrivingAlertBucket,
+} from './delayMode'
 import { useChromeMode } from '../shared/chromeMode'
 import { getChromeInsetClass, getChromeInsetStyle } from '../shared/chromeSurface'
 ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, ChartTooltip)
@@ -47,11 +53,13 @@ interface ExceptionSummaryPanelProps {
   activeCategoryFilter: ExceptionCategory | null
   activeDelayMode: ExceptionDelayMode
   activeDelayBucket?: string | null
+  activeReasonFilter?: ExceptionReasonKey | null
   activeStatusTab?: string
   onSeverityFilter: (severity: Severity | null) => void
   onCategoryFilter: (category: ExceptionCategory | null) => void
   onDelayModeChange: (mode: ExceptionDelayMode) => void
   onDelayBucketFilter?: (bucket: string | null) => void
+  onReasonFilter?: (reason: ExceptionReasonKey | null) => void
   /** Customizable delay bucket configuration */
   delayBucketConfig?: DelayBucketConfig[]
   onBucketConfigChange?: (config: DelayBucketConfig[]) => void
@@ -139,6 +147,42 @@ const CATEGORY_DISPLAY_LABEL: Record<ExceptionCategory, string> = {
   route_deviations: 'Route Deviation',
   diversions: 'Diversion',
   detention: 'Detention',
+}
+
+type ComplianceSummaryKey = 'eway_bill_expired' | 'eway_bill_expiring'
+type DrivingSummaryKey = 'continuous_driving' | 'night_driving' | 'over_speeding'
+
+const COMPLIANCE_DISPLAY_LABEL: Record<ComplianceSummaryKey, string> = {
+  eway_bill_expired: 'E-Way Bill Expired',
+  eway_bill_expiring: 'Going to expire',
+}
+
+const COMPLIANCE_CHART_COLORS: Record<ComplianceSummaryKey, string> = {
+  eway_bill_expired: 'var(--critical)',
+  eway_bill_expiring: 'var(--warning)',
+}
+
+const DRIVING_DISPLAY_LABEL: Record<DrivingSummaryKey, string> = {
+  continuous_driving: 'Continuous Driving',
+  night_driving: 'Night Driving',
+  over_speeding: 'Fast Driving',
+}
+
+const DRIVING_CHART_COLORS: Record<DrivingSummaryKey, string> = {
+  continuous_driving: 'var(--warning)',
+  night_driving: 'var(--neutral)',
+  over_speeding: 'var(--critical)',
+}
+
+const COMPLIANCE_DRILLDOWN_BUCKET_COLORS: Record<ComplianceSummaryKey, Record<'0-6' | '6-12' | '12+', string>> = {
+  eway_bill_expired: { '0-6': 'var(--critical)', '6-12': 'color-mix(in srgb, var(--critical) 82%, white)', '12+': 'color-mix(in srgb, var(--critical) 64%, white)' },
+  eway_bill_expiring: { '0-6': 'var(--warning)', '6-12': 'color-mix(in srgb, var(--warning) 82%, white)', '12+': 'color-mix(in srgb, var(--warning) 64%, white)' },
+}
+
+const DRIVING_DRILLDOWN_BUCKET_COLORS: Record<DrivingSummaryKey, Record<'0-6' | '6-12' | '12+', string>> = {
+  continuous_driving: { '0-6': 'var(--warning)', '6-12': 'color-mix(in srgb, var(--warning) 82%, white)', '12+': 'color-mix(in srgb, var(--warning) 64%, white)' },
+  night_driving: { '0-6': 'var(--neutral)', '6-12': 'color-mix(in srgb, var(--neutral) 82%, white)', '12+': 'color-mix(in srgb, var(--neutral) 64%, white)' },
+  over_speeding: { '0-6': 'var(--critical)', '6-12': 'color-mix(in srgb, var(--critical) 82%, white)', '12+': 'color-mix(in srgb, var(--critical) 64%, white)' },
 }
 
 /* ── Vehicle status doughnut chart for Live View (colors match map TRANSIT_STATUS_COLORS) ── */
@@ -389,23 +433,23 @@ function BreakdownBar({ title, data, bucketColors }: {
   )
 }
 
-/** Category drill-down left panel: back arrow, count + delay buckets, bar charts */
-function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketConfig, delayBuckets,
+/** Generic left-panel drilldown shell for selected exception reason/category. */
+function CategoryDrilldownPanel({ title, categoryCount, countLabel = 'Journeys', onBack, delayBuckets, showDelayBuckets = true, bucketColors,
   branchBreakdown, transporterBreakdown, routeBreakdown, consigneeBreakdown,
 }: {
-  category: ExceptionCategory
+  title: string
   categoryCount: number
+  countLabel?: string
   onBack: () => void
-  delayBucketConfig?: DelayBucketConfig[]
   delayBuckets?: DelayBuckets | null
+  showDelayBuckets?: boolean
+  bucketColors: Record<'0-6' | '6-12' | '12+', string>
   branchBreakdown?: DimensionCount[] | null
   transporterBreakdown?: DimensionCount[] | null
   routeBreakdown?: DimensionCount[] | null
   consigneeBreakdown?: DimensionCount[] | null
 }) {
   const { chromeMode } = useChromeMode()
-  const title = CATEGORY_DISPLAY_LABEL[category]
-  const bucketColors = CATEGORY_DRILLDOWN_BUCKET_COLORS[category]
   const buckets: DelayBucketConfig[] = [
     { key: '0-6', label: '0-6 hrs', color: bucketColors['0-6'], apiValue: '0-6h' },
     { key: '6-12', label: '6-12 hrs', color: bucketColors['6-12'], apiValue: '6-12h' },
@@ -434,8 +478,9 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
           <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
             {categoryCount}
           </div>
-          <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Journeys</div>
+          <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{countLabel}</div>
         </div>
+        {showDelayBuckets && (
         <div className={getChromeInsetClass(chromeMode)} style={{ ...getChromeInsetStyle(chromeMode), flex: 1, padding: 'var(--spacing-x2)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-x2)' }}>
           <span style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>Delayed by</span>
           <div style={{ display: 'flex', gap: 'var(--spacing-x1)' }}>
@@ -456,6 +501,7 @@ function CategoryDrilldownPanel({ category, categoryCount, onBack, delayBucketCo
             ))}
           </div>
         </div>
+        )}
       </div>
 
       {/* Bar charts */}
@@ -811,11 +857,13 @@ export default function ExceptionSummaryPanel({
   activeSeverityFilter,
   activeCategoryFilter,
   activeDelayBucket = null,
+  activeReasonFilter = null,
   activeStatusTab = 'All',
   onDelayModeChange,
   onSeverityFilter,
   onCategoryFilter,
   onDelayBucketFilter,
+  onReasonFilter,
   onStatusTabFilter,
   lastMileRadiusKm = 100,
   onLastMileRadiusChange,
@@ -905,6 +953,50 @@ export default function ExceptionSummaryPanel({
     return counts
   }, [allVehicles, bucketThresholds, realDelayBuckets, delayBucketConfig])
 
+  const complianceSummary = useMemo(() => {
+    const counts: Record<ComplianceSummaryKey, number> = {
+      eway_bill_expired: 0,
+      eway_bill_expiring: 0,
+    }
+    for (const vehicle of allVehicles || []) {
+      for (const alert of vehicle.alerts || []) {
+        const bucket = getComplianceAlertBucket(alert)
+        if (bucket) counts[bucket] += 1
+      }
+    }
+    return (Object.keys(counts) as ComplianceSummaryKey[]).map((key) => ({
+      key,
+      label: COMPLIANCE_DISPLAY_LABEL[key],
+      count: counts[key],
+      color: COMPLIANCE_CHART_COLORS[key],
+    }))
+  }, [allVehicles])
+
+  const complianceTotalAlerts = useMemo(
+    () => complianceSummary.reduce((sum, item) => sum + item.count, 0),
+    [complianceSummary],
+  )
+
+  const drivingSummary = useMemo(() => {
+    const counts: Record<DrivingSummaryKey, number> = {
+      continuous_driving: 0,
+      night_driving: 0,
+      over_speeding: 0,
+    }
+    for (const vehicle of allVehicles || []) {
+      for (const alert of vehicle.alerts || []) {
+        const bucket = getDrivingAlertBucket(alert)
+        if (bucket) counts[bucket] += 1
+      }
+    }
+    return (Object.keys(counts) as DrivingSummaryKey[]).map((key) => ({
+      key,
+      label: DRIVING_DISPLAY_LABEL[key],
+      count: counts[key],
+      color: DRIVING_CHART_COLORS[key],
+    }))
+  }, [allVehicles])
+
 
 
   if (isLoading) {
@@ -928,14 +1020,32 @@ export default function ExceptionSummaryPanel({
   }
 
   // Category drill-down: when a category is clicked in exceptions view
-  if (leftPanelView === 'exceptions' && activeCategoryFilter) {
+  if (leftPanelView === 'exceptions' && (activeCategoryFilter || activeReasonFilter)) {
+    const title = activeCategoryFilter
+      ? CATEGORY_DISPLAY_LABEL[activeCategoryFilter]
+      : activeDelayMode === 'compliance'
+        ? COMPLIANCE_DISPLAY_LABEL[activeReasonFilter as ComplianceSummaryKey]
+        : DRIVING_DISPLAY_LABEL[activeReasonFilter as DrivingSummaryKey]
+    const bucketColors = activeCategoryFilter
+      ? CATEGORY_DRILLDOWN_BUCKET_COLORS[activeCategoryFilter]
+      : activeDelayMode === 'compliance'
+        ? COMPLIANCE_DRILLDOWN_BUCKET_COLORS[activeReasonFilter as ComplianceSummaryKey]
+        : DRIVING_DRILLDOWN_BUCKET_COLORS[activeReasonFilter as DrivingSummaryKey]
+    const countLabel = activeCategoryFilter ? 'Journeys' : 'Alerts'
     return (
       <CategoryDrilldownPanel
-        category={activeCategoryFilter}
-        categoryCount={categorySummary.find(c => c.category === activeCategoryFilter)?.count ?? 0}
-        onBack={() => onCategoryFilter(null)}
-        delayBucketConfig={delayBucketConfig}
+        title={title}
+        categoryCount={activeCategoryFilter
+          ? (categorySummary.find(c => c.category === activeCategoryFilter)?.count ?? 0)
+          : allVehicles.length}
+        countLabel={countLabel}
+        onBack={() => {
+          if (activeCategoryFilter) onCategoryFilter(null)
+          else onReasonFilter?.(null)
+        }}
         delayBuckets={realDelayBuckets}
+        showDelayBuckets={!!activeCategoryFilter}
+        bucketColors={bucketColors}
         branchBreakdown={realBranchBreakdown}
         transporterBreakdown={realTransporterBreakdown}
         routeBreakdown={realRouteBreakdown}
@@ -961,8 +1071,8 @@ export default function ExceptionSummaryPanel({
       {/* Exceptions-only: Delay status + Exception types (doughnut + list) + SLICE */}
       {leftPanelView === 'exceptions' && (
         <>
-          <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
-            {(['delayed', 'going_to_be_delayed'] as const).map((mode) => {
+          <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0, overflowX: 'auto', whiteSpace: 'nowrap', scrollbarWidth: 'none' }}>
+            {(['delayed', 'going_to_be_delayed', 'detained', 'compliance', 'driving_issues'] as const).map((mode) => {
               const isActive = activeDelayMode === mode
               return (
                 <button
@@ -980,6 +1090,8 @@ export default function ExceptionSummaryPanel({
                     fontWeight: isActive ? 600 : 500,
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {EXCEPTION_DELAY_MODE_LABELS[mode]}
@@ -988,7 +1100,7 @@ export default function ExceptionSummaryPanel({
             })}
           </div>
 
-          {/* Delay status row */}
+          {/* Count + Delay buckets row (hidden for non-delay modes) */}
           <div style={{ display: 'flex', gap: 'var(--spacing-x2)', flexShrink: 0 }}>
             <div
               className={getChromeInsetClass(chromeMode)}
@@ -997,13 +1109,21 @@ export default function ExceptionSummaryPanel({
                 padding: 'var(--spacing-x2) var(--spacing-x3)',
                 borderRadius: 'var(--radius-sm)',
                 minWidth: '96px',
+                ...((activeDelayMode === 'compliance' || activeDelayMode === 'driving_issues') ? { flex: 1 } : {}),
               }}
             >
               <div style={{ fontSize: 'var(--font-size-4xl-rem)', fontWeight: 500, color: FIGMA.primary, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
-                {realTotalDelayed != null ? realTotalDelayed : (delayedBuckets['0-6'] + delayedBuckets['6-12'] + delayedBuckets['12+'])}
+                {activeDelayMode === 'compliance'
+                  ? complianceTotalAlerts
+                  : activeDelayMode === 'driving_issues'
+                    ? drivingSummary.reduce((sum, item) => sum + item.count, 0)
+                    : (realTotalDelayed != null ? realTotalDelayed : (delayedBuckets['0-6'] + delayedBuckets['6-12'] + delayedBuckets['12+']))}
               </div>
-              <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>{journeyCardLabel}</div>
+              <div style={{ fontSize: 'var(--font-size-sm-rem)', fontWeight: 500, color: FIGMA.tertiary }}>
+                {activeDelayMode === 'compliance' || activeDelayMode === 'driving_issues' ? 'Alerts' : journeyCardLabel}
+              </div>
             </div>
+            {activeDelayMode !== 'compliance' && activeDelayMode !== 'driving_issues' && (
             <div
               className={getChromeInsetClass(chromeMode)}
               style={{
@@ -1089,18 +1209,43 @@ export default function ExceptionSummaryPanel({
                 })}
               </div>
             </div>
+            )}
           </div>
 
-          <DoughnutLegendChart
-            items={categorySummary.map(cat => ({
-              key: cat.category,
-              label: CATEGORY_DISPLAY_LABEL[cat.category],
-              count: cat.count,
-              color: categoryAccentColor(cat.category),
-            }))}
-            selectedKey={activeCategoryFilter}
-            onItemClick={(key) => onCategoryFilter(key as ExceptionCategory | null)}
-          />
+          {activeDelayMode === 'compliance' ? (
+            <DoughnutLegendChart
+              items={complianceSummary.map(item => ({
+                key: item.key,
+                label: item.label,
+                count: item.count,
+                color: item.color,
+              }))}
+              selectedKey={activeReasonFilter}
+              onItemClick={(key) => onReasonFilter?.(key as ExceptionReasonKey | null)}
+            />
+          ) : activeDelayMode === 'driving_issues' ? (
+            <DoughnutLegendChart
+              items={drivingSummary.map(item => ({
+                key: item.key,
+                label: item.label,
+                count: item.count,
+                color: item.color,
+              }))}
+              selectedKey={activeReasonFilter}
+              onItemClick={(key) => onReasonFilter?.(key as ExceptionReasonKey | null)}
+            />
+          ) : activeDelayMode !== 'detained' && (
+            <DoughnutLegendChart
+              items={categorySummary.map(cat => ({
+                key: cat.category,
+                label: CATEGORY_DISPLAY_LABEL[cat.category],
+                count: cat.count,
+                color: categoryAccentColor(cat.category),
+              }))}
+              selectedKey={activeCategoryFilter}
+              onItemClick={(key) => onCategoryFilter(key as ExceptionCategory | null)}
+            />
+          )}
 
           <SliceDimensionTabs tabs={sliceTabs} activeTab={sliceTab} onTabChange={(t) => setSliceTab(t as SliceTab)} />
 

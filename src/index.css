@@ -322,6 +322,57 @@ body {
   opacity: 0.65;
 }
 
+/* ── Dark theme glass overrides (between light and night) ── */
+html.dark .summary-liquid-surface {
+  background: color-mix(in srgb, var(--glass-bg-liquid) 72%, transparent) !important;
+  border-color: color-mix(in srgb, var(--glass-border-soft) 68%, transparent) !important;
+  box-shadow:
+    0 18px 48px color-mix(in srgb, black 18%, transparent),
+    0 2px 8px color-mix(in srgb, black 12%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 16%, transparent) !important;
+}
+
+html.dark .summary-liquid-surface::before {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, white 10%, transparent) 0%,
+      color-mix(in srgb, white 3%, transparent) 26%,
+      transparent 64%);
+}
+
+html.dark .summary-liquid-surface::after {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, white 16%, transparent) 0%,
+      transparent 100%);
+  opacity: 0.6;
+}
+
+html.dark .summary-liquid-inset {
+  background: color-mix(in srgb, var(--glass-bg-subtle) 64%, transparent) !important;
+  border-color: color-mix(in srgb, var(--glass-border-subtle) 66%, transparent) !important;
+  box-shadow:
+    0 12px 28px color-mix(in srgb, black 12%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 12%, transparent) !important;
+}
+
+html.dark .summary-liquid-inset::before {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, white 7%, transparent) 0%,
+      color-mix(in srgb, white 2%, transparent) 22%,
+      transparent 56%);
+}
+
+html.dark .summary-liquid-inset::after {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, white 12%, transparent) 0%,
+      transparent 100%);
+  opacity: 0.5;
+}
+
+/* ── Night theme glass overrides (deepest dark) ── */
 html.night .summary-liquid-surface {
   background: color-mix(in srgb, var(--glass-bg-liquid) 66%, transparent) !important;
   border-color: color-mix(in srgb, var(--glass-border-soft) 60%, transparent) !important;

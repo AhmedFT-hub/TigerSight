@@ -106,7 +106,7 @@ const BEACON_COLOR: [number, number, number] = [56, 189, 248] // cyan beacon
 const BEACON_COLOR_ALERT: [number, number, number] = [239, 68, 68] // red beacon when active alert
 
 
-const TRUCK_MODEL_URL = `${import.meta.env.PROD ? 'https://tiger-sight.vercel.app' : ''}/truck.glb`
+const TRUCK_MODEL_URL = `${import.meta.env.BASE_URL}truck.glb`
 
 /** Filter live vehicles that have alerts matching the given category */
 function filterVehiclesByAlert(vehicles: LiveVehicleLocation[], category: ExceptionCategory | null): LiveVehicleLocation[] {

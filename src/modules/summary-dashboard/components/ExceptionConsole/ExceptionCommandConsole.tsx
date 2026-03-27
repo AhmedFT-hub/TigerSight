@@ -30,16 +30,19 @@ import { fetchBranchChildren } from '../../data/branchApiService'
 import { fetchAlertAgentData } from '../../data/alertTransactionService'
 import { apiCache } from '../../data/apiCache'
 import { useAuth } from '../../auth/AuthContext'
+import { useChromeMode } from '../shared/chromeMode'
 import MapShell from '../MapShell'
 import RightPanelShell from './shared/RightPanelShell'
 import JourneyListItem from './shared/JourneyListItem'
 import {
   type ExceptionDelayMode,
+  type ExceptionReasonKey,
   buildCategorySummaryForVehicles,
   buildDelayBucketsForVehicles,
   buildDimensionCountsForVehicles,
   filterVehiclesForDelayMode,
   filterVehiclesForDelayModeAndCategory,
+  vehicleMatchesReasonKey,
   vehicleMatchesExceptionCategory,
 } from './delayMode'
 
@@ -58,6 +61,7 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const nav = useNavigate()
+  const { chromeMode } = useChromeMode()
 
   useEffect(() => {
     if (!open) return
@@ -102,10 +106,18 @@ function ViewSwitcherDropdown({ currentView, onViewChange }: {
           left: 'var(--spacing-x5)',
           marginTop: 'var(--spacing-x1)',
           minWidth: 200,
-          background: 'var(--color-bg-primary)',
-          border: '1px solid var(--color-border-primary)',
+          background: chromeMode === 'glass'
+            ? 'color-mix(in srgb, var(--glass-bg-liquid, var(--color-bg-primary)) 82%, transparent)'
+            : 'var(--color-bg-primary)',
+          backdropFilter: chromeMode === 'glass' ? 'blur(var(--glass-blur-liquid, 20px)) saturate(var(--glass-saturate-liquid, 1.8))' : undefined,
+          WebkitBackdropFilter: chromeMode === 'glass' ? 'blur(var(--glass-blur-liquid, 20px)) saturate(var(--glass-saturate-liquid, 1.8))' : undefined,
+          border: chromeMode === 'glass'
+            ? '1px solid color-mix(in srgb, var(--glass-border-soft, var(--color-border-primary)) 78%, transparent)'
+            : '1px solid var(--color-border-primary)',
           borderRadius: 'var(--radius-md)',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+          boxShadow: chromeMode === 'glass'
+            ? '0 12px 32px color-mix(in srgb, black 18%, transparent), inset 0 1px 0 color-mix(in srgb, white 12%, transparent)'
+            : '0 8px 24px rgba(0,0,0,0.3)',
           zIndex: 100,
           overflow: 'hidden',
         }}>
@@ -237,6 +249,7 @@ export default function ExceptionCommandConsole() {
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<ExceptionCategory | null>(null)
   const [activeDelayBucket, setActiveDelayBucket] = useState<string | null>(null)
   const [activeDelayMode, setActiveDelayMode] = useState<ExceptionDelayMode>('delayed')
+  const [activeReasonFilter, setActiveReasonFilter] = useState<ExceptionReasonKey | null>(null)
   const [activeDimensionFilter, setActiveDimensionFilter] = useState<{ type: 'branch' | 'transporter' | 'consignee'; name: string } | null>(null)
   const [activeStatusTab, setActiveStatusTab] = useState<string>('All')
 
@@ -762,10 +775,20 @@ export default function ExceptionCommandConsole() {
   }, [statusFilteredVehicles, activeDelayMode])
 
   const exceptionPanelVehicles = useMemo(() => {
+    if (activeReasonFilter) {
+      return exceptionModeVehicles.filter((vehicle) => vehicleMatchesReasonKey(vehicle, activeReasonFilter))
+    }
     return activeCategoryFilter
       ? exceptionModeVehicles.filter((vehicle) => vehicleMatchesExceptionCategory(vehicle, activeCategoryFilter))
       : exceptionModeVehicles
-  }, [exceptionModeVehicles, activeCategoryFilter])
+  }, [exceptionModeVehicles, activeCategoryFilter, activeReasonFilter])
+
+  const exceptionMapVehicles = useMemo(() => {
+    if (activeReasonFilter) {
+      return exceptionModeSearchFilteredVehicles.filter((vehicle) => vehicleMatchesReasonKey(vehicle, activeReasonFilter))
+    }
+    return exceptionModeSearchFilteredVehicles
+  }, [exceptionModeSearchFilteredVehicles, activeReasonFilter])
 
   const exceptionBranchBreakdown = useMemo(
     () => buildDimensionCountsForVehicles(exceptionPanelVehicles, 'branch'),
@@ -822,7 +845,15 @@ export default function ExceptionCommandConsole() {
   }, [])
 
   const handleCategoryFilter = useCallback((category: ExceptionCategory | null) => {
+    setActiveReasonFilter(null)
     setActiveCategoryFilter(category)
+    setSelectedExceptionId(null)
+    setIsDetailOpen(false)
+  }, [])
+
+  const handleReasonFilter = useCallback((reason: ExceptionReasonKey | null) => {
+    setActiveCategoryFilter(null)
+    setActiveReasonFilter(reason)
     setSelectedExceptionId(null)
     setIsDetailOpen(false)
   }, [])
@@ -830,6 +861,7 @@ export default function ExceptionCommandConsole() {
   const handleDelayModeChange = useCallback((mode: ExceptionDelayMode) => {
     setActiveDelayMode(mode)
     setActiveCategoryFilter(null)
+    setActiveReasonFilter(null)
     setActiveDelayBucket(null)
     setSelectedExceptionId(null)
     setSelectedVehicleId(null)
@@ -1032,6 +1064,30 @@ export default function ExceptionCommandConsole() {
       )
     }
 
+    if (viewMode === 'exceptions' && activeReasonFilter && !(isDetailOpen && selectedVehicleId)) {
+      const reasonVehicles = exceptionModeVehicles.filter((vehicle) => vehicleMatchesReasonKey(vehicle, activeReasonFilter))
+      return (
+        <RightPanelShell
+          title="Journeys"
+          onClose={() => handleReasonFilter(null)}
+        >
+          {reasonVehicles
+            .sort((a, b) => (b.delayMinutes ?? 0) - (a.delayMinutes ?? 0))
+            .map(v => (
+              <JourneyListItem
+                key={v.journeyId}
+                vehicleNo={v.vehicleNo}
+                subtitle={v.transporterName || v.origin || undefined}
+                delayMinutes={v.delayMinutes}
+                isSelected={selectedVehicleId === v.journeyId}
+                onClick={() => handleVehicleClick(v)}
+                showArrow
+              />
+          ))}
+        </RightPanelShell>
+      )
+    }
+
     if (isDetailOpen && selectedVehicleId) {
       return (
         <JourneyDetailOverlay
@@ -1113,11 +1169,13 @@ export default function ExceptionCommandConsole() {
                 activeSeverityFilter={activeSeverityFilter}
                 activeCategoryFilter={activeCategoryFilter}
                 activeDelayBucket={activeDelayBucket}
+                activeReasonFilter={activeReasonFilter}
                 activeStatusTab={activeStatusTab}
                 onDelayModeChange={handleDelayModeChange}
                 onSeverityFilter={handleSeverityFilter}
                 onCategoryFilter={handleCategoryFilter}
                 onDelayBucketFilter={handleDelayBucketFilter}
+                onReasonFilter={handleReasonFilter}
                 onStatusTabFilter={handleStatusTabFilter}
                 leftPanelView={viewMode}
                 onLeftPanelViewChange={updateExceptionsSubview}
@@ -1228,7 +1286,7 @@ export default function ExceptionCommandConsole() {
             <ExceptionNetworkMap
               viewMode={viewMode}
               exceptions={filteredExceptions}
-              liveVehicles={viewMode === 'exceptions' ? exceptionModeSearchFilteredVehicles : statusFilteredVehicles}
+              liveVehicles={viewMode === 'exceptions' ? exceptionMapVehicles : statusFilteredVehicles}
               selectedExceptionId={selectedExceptionId}
               selectedVehicleId={selectedVehicleId}
               vehicleTrackingDetails={vehicleTrackingDetails}

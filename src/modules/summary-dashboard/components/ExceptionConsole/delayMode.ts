@@ -2,12 +2,25 @@ import type { ExceptionCategory, CategorySummary, DelayBuckets, DimensionCount }
 import type { LiveVehicleLocation } from '../../data/liveVehicleService'
 import type { DelayBucketConfig } from './ExceptionCommandConsole'
 
-export type ExceptionDelayMode = 'delayed' | 'going_to_be_delayed'
+export type ExceptionDelayMode = 'delayed' | 'going_to_be_delayed' | 'detained' | 'compliance' | 'driving_issues'
+export type ExceptionReasonKey =
+  | ExceptionCategory
+  | 'eway_bill_expired'
+  | 'eway_bill_expiring'
+  | 'continuous_driving'
+  | 'night_driving'
+  | 'over_speeding'
 
 export const EXCEPTION_DELAY_MODE_LABELS: Record<ExceptionDelayMode, string> = {
   delayed: 'Delayed',
   going_to_be_delayed: 'Going to be delayed',
+  detained: 'Detained',
+  compliance: 'Compliance',
+  driving_issues: 'Driving Issues',
 }
+
+const COMPLIANCE_ALERTS = ['eway_bill'] as const
+const DRIVING_ISSUE_ALERTS = ['continuous_driving', 'night_driving', 'over_speeding'] as const
 
 export const ALERT_TO_CATEGORY: Record<string, ExceptionCategory> = {
   long_stoppage: 'long_stoppages',
@@ -45,8 +58,61 @@ export function isGoingToBeDelayedJourney(vehicle: LiveVehicleLocation): boolean
   return !isDelayedJourney(vehicle) && hasAlert(vehicle, 'transit_delay')
 }
 
+export function isDetainedJourney(vehicle: LiveVehicleLocation): boolean {
+  const atDestination = (vehicle.journeyStatus || '').toUpperCase() === 'AT_DESTINATION'
+  const hasDetentionAlert = hasAlert(vehicle, 'sta_breach') || vehicleMatchesExceptionCategory(vehicle, 'detention')
+  return atDestination && hasDetentionAlert
+}
+
+export function isComplianceJourney(vehicle: LiveVehicleLocation): boolean {
+  return COMPLIANCE_ALERTS.some((alertName) => hasAlert(vehicle, alertName))
+}
+
+export function isDrivingIssueJourney(vehicle: LiveVehicleLocation): boolean {
+  return DRIVING_ISSUE_ALERTS.some((alertName) => hasAlert(vehicle, alertName))
+}
+
+export function getComplianceAlertBucket(alert: { alert_name?: string; alert_type?: string }): 'eway_bill_expired' | 'eway_bill_expiring' | null {
+  const text = `${alert.alert_name || ''} ${alert.alert_type || ''}`.toLowerCase()
+  if (!text.includes('eway')) return null
+  if (text.includes('expired')) return 'eway_bill_expired'
+  return 'eway_bill_expiring'
+}
+
+export function getDrivingAlertBucket(alert: { alert_name?: string; alert_type?: string }): 'continuous_driving' | 'night_driving' | 'over_speeding' | null {
+  const name = `${alert.alert_name || ''}`.toLowerCase()
+  if (name === 'continuous_driving') return 'continuous_driving'
+  if (name === 'night_driving') return 'night_driving'
+  if (name === 'over_speeding') return 'over_speeding'
+  return null
+}
+
+export function vehicleMatchesReasonKey(vehicle: LiveVehicleLocation, reasonKey: ExceptionReasonKey | null): boolean {
+  if (!reasonKey) return true
+
+  if (
+    reasonKey === 'long_stoppages' ||
+    reasonKey === 'reporting_delays' ||
+    reasonKey === 'route_deviations' ||
+    reasonKey === 'diversions' ||
+    reasonKey === 'detention'
+  ) {
+    return vehicleMatchesExceptionCategory(vehicle, reasonKey)
+  }
+
+  if (reasonKey === 'eway_bill_expired' || reasonKey === 'eway_bill_expiring') {
+    return !!vehicle.alerts?.some((alert) => getComplianceAlertBucket(alert) === reasonKey)
+  }
+
+  return !!vehicle.alerts?.some((alert) => getDrivingAlertBucket(alert) === reasonKey)
+}
+
 export function vehicleMatchesDelayMode(vehicle: LiveVehicleLocation, mode: ExceptionDelayMode): boolean {
-  return mode === 'delayed' ? isDelayedJourney(vehicle) : isGoingToBeDelayedJourney(vehicle)
+  if (mode === 'detained') return isDetainedJourney(vehicle)
+  if (mode === 'compliance') return isComplianceJourney(vehicle)
+  if (mode === 'driving_issues') return isDrivingIssueJourney(vehicle)
+  if (mode === 'delayed') return isDelayedJourney(vehicle) && !isDetainedJourney(vehicle)
+  return isGoingToBeDelayedJourney(vehicle)
 }
 
 export function vehicleMatchesExceptionCategory(vehicle: LiveVehicleLocation, category: ExceptionCategory | null): boolean {

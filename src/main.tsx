@@ -22,7 +22,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <FTProvider theme="system">
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <BrowserRouter basename={import.meta.env.DEV ? '/' : '/v10/agentic/control-tower'}>
+          <BrowserRouter basename="/v10/agentic/control-tower">
             <App />
           </BrowserRouter>
         </AuthProvider>

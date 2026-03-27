@@ -6,11 +6,11 @@ export const MAP_FLOATER_BAR_STYLE: CSSProperties = {
   gap: 'var(--spacing-x2)',
   padding: 'var(--spacing-x2) var(--spacing-x3)',
   borderRadius: 'var(--radius-xl)',
-  background: 'color-mix(in srgb, var(--bg-secondary) 88%, transparent)',
-  backdropFilter: 'blur(20px)',
-  WebkitBackdropFilter: 'blur(20px)',
-  border: '1px solid color-mix(in srgb, var(--border-primary) 85%, transparent)',
-  boxShadow: 'var(--shadow-xl)',
+  background: 'color-mix(in srgb, var(--glass-bg-liquid, var(--bg-secondary)) 88%, transparent)',
+  backdropFilter: 'blur(var(--glass-blur-liquid, 20px)) saturate(var(--glass-saturate-liquid, 1.8))',
+  WebkitBackdropFilter: 'blur(var(--glass-blur-liquid, 20px)) saturate(var(--glass-saturate-liquid, 1.8))',
+  border: '1px solid color-mix(in srgb, var(--glass-border-soft, var(--border-primary)) 85%, transparent)',
+  boxShadow: 'var(--glass-shadow-liquid, var(--shadow-xl))',
 }
 
 export const MAP_FLOATER_GROUP_STYLE: CSSProperties = {
@@ -19,8 +19,8 @@ export const MAP_FLOATER_GROUP_STYLE: CSSProperties = {
   gap: 'var(--spacing-x1)',
   padding: '2px',
   borderRadius: 'var(--radius-lg)',
-  background: 'color-mix(in srgb, var(--bg-primary) 78%, transparent)',
-  border: '1px solid color-mix(in srgb, var(--border-primary) 72%, transparent)',
+  background: 'color-mix(in srgb, var(--glass-bg-subtle, var(--bg-primary)) 78%, transparent)',
+  border: '1px solid color-mix(in srgb, var(--glass-border-subtle, var(--border-primary)) 72%, transparent)',
 }
 
 export const MAP_FLOATER_DIVIDER_STYLE: CSSProperties = {

@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   const clientBaseUrl = mode === 'development' ? '/__ft_tms' : '/api/ft-tms'
 
   return {
-    base: mode === 'production' ? 'https://tiger-sight.vercel.app/v10/agentic/control-tower/' : '/',
+    base: '/v10/agentic/control-tower/',
     plugins: [react(), tailwindcss()],
     define: {
       'import.meta.env.VITE_FT_TMS_API_BASE_URL': JSON.stringify(clientBaseUrl),
