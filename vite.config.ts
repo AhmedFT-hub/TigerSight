@@ -126,10 +126,16 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
-        // pnpm on Vercel can't resolve CSS subpath exports — use require.resolve
+        // ft-design-system has a broken symlink: dist/styles.css -> dist/styles.css (circular)
+        // Resolve by finding the actual file via require.resolve on the main entry, then navigating to dist/styles.css
         'ft-design-system/styles.css': (() => {
-          try { return require.resolve('ft-design-system/dist/styles.css') }
-          catch { return path.resolve(__dirname, 'node_modules/ft-design-system/dist/styles.css') }
+          try {
+            const mainEntry = require.resolve('ft-design-system')
+            const pkgDir = path.dirname(path.dirname(mainEntry)) // up from dist/index.js
+            return path.join(pkgDir, 'dist', 'dist', 'styles.css')
+          } catch {
+            return path.resolve(__dirname, 'node_modules/ft-design-system/dist/styles.css')
+          }
         })(),
       },
     },
