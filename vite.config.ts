@@ -126,6 +126,25 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
+        // ft-design-system has a broken symlink (dist/styles.css -> dist/styles.css circular).
+        // The real 181KB CSS lives at dist/dist/styles.css inside the pnpm store.
+        // Use require.resolve on the JS entry to find the package root, then point to the real CSS.
+        'ft-design-system/styles.css': (() => {
+          try {
+            const mainPath = require.resolve('ft-design-system')
+            // mainPath = .../ft-design-system/dist/index.js → go up to package root
+            const pkgRoot = path.resolve(path.dirname(mainPath), '..')
+            const candidates = [
+              path.join(pkgRoot, 'dist', 'dist', 'styles.css'),
+              path.join(pkgRoot, 'dist', 'styles.css'),
+            ]
+            const fs = require('fs')
+            for (const c of candidates) {
+              try { if (fs.statSync(c).size > 0) return c } catch {}
+            }
+          } catch {}
+          return 'ft-design-system/styles.css' // fallback to default resolution
+        })(),
       },
     },
   }
