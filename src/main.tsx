@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FTProvider } from 'ft-design-system'
-import 'ft-design-system/styles.css'
+// ft-design-system styles are injected at runtime by FTProvider
 import App from './App'
 import './index.css'
 import { AuthProvider } from './modules/summary-dashboard/auth/AuthContext'
