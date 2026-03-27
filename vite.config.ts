@@ -126,6 +126,11 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
+        // pnpm on Vercel can't resolve CSS subpath exports — use require.resolve
+        'ft-design-system/styles.css': (() => {
+          try { return require.resolve('ft-design-system/dist/styles.css') }
+          catch { return path.resolve(__dirname, 'node_modules/ft-design-system/dist/styles.css') }
+        })(),
       },
     },
   }
